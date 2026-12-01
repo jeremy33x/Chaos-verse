@@ -805,6 +805,12 @@ export class ArcadeMinigameController {
       pv.group.scale.lerp(new THREE.Vector3(1, 1, 1), Math.min(1, dt * 14));
     }
 
+    // Expressive hit/stun arm-flail reaction during knockbacks or invuln frames
+    const isHit = Boolean(opts?.hit || (r.stun && r.stun > 0) || invuln > 0.15);
+    if (pv.poseMode !== 'celebrate') {
+      pv.poseMode = isHit ? 'hit' : 'idle';
+    }
+
     const spd = Math.hypot(r.vx || 0, r.vz || 0);
     if (spd > 0.35) {
       const targetYaw = Math.atan2(r.vx, r.vz);
@@ -814,10 +820,17 @@ export class ArcadeMinigameController {
       while (diff < -Math.PI) diff += Math.PI * 2;
       pv.group.rotation.y = curY + diff * Math.min(1, dt * 14);
       pv.group.rotation.z = THREE.MathUtils.lerp(pv.group.rotation.z, Math.max(-0.28, Math.min(0.28, -(r.vx || 0) * 0.024)), dt * 10);
+      // Dynamic forward sprint lean!
+      const forwardLean = Math.min(0.28, spd * 0.018);
+      pv.group.rotation.x = THREE.MathUtils.lerp(pv.group.rotation.x, forwardLean, dt * 10);
+      // High-speed dash spark trail!
+      if (spd > 13.5 && Math.random() < 0.35 && this.scene?.spawn3DBurst) {
+        this.scene.spawn3DBurst({ x: r.x, y: yBase + 0.55, z: r.z }, r.pilot.color, 2);
+      }
     } else {
       pv.group.rotation.z = THREE.MathUtils.lerp(pv.group.rotation.z, 0, dt * 10);
+      pv.group.rotation.x = THREE.MathUtils.lerp(pv.group.rotation.x, 0, dt * 10);
     }
-    pv.group.rotation.x = THREE.MathUtils.lerp(pv.group.rotation.x, 0, dt * 10);
   }
 
   _updateLiveHUD(timeLeft, entries) {

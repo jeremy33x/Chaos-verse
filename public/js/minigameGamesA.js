@@ -37,6 +37,31 @@ export const GAMES_GROUP_A = {
     dangerRing.position.y = 0.03;
 
     islandGroup.add(disc, rim, dangerRing);
+
+    // 4 Neon Pinball Bouncer Bumpers around the mid-ring!
+    const bumpers = [];
+    for (let b = 0; b < 4; b++) {
+      const ba = (b / 4) * Math.PI * 2;
+      const bGrp = new THREE.Group();
+      const post = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.75, 0.85, 1.05, 14),
+        new THREE.MeshStandardMaterial({ color: 0xff00c8, emissive: 0xff00c8, emissiveIntensity: 1.15, roughness: 0.25, metalness: 0.4 })
+      );
+      post.position.y = 0.52;
+      const cap = new THREE.Mesh(
+        new THREE.TorusGeometry(0.82, 0.14, 8, 20),
+        new THREE.MeshBasicMaterial({ color: 0xffe600 })
+      );
+      cap.rotation.x = Math.PI / 2;
+      cap.position.y = 0.82;
+      bGrp.add(post, cap);
+      const bx = Math.cos(ba) * 4.5;
+      const bz = Math.sin(ba) * 4.5;
+      bGrp.position.set(bx, 0, bz);
+      islandGroup.add(bGrp);
+      bumpers.push({ grp: bGrp, baseX: bx, baseZ: bz, pulse: 0 });
+    }
+
     ctrl.scene.minigameGroup.add(islandGroup);
 
     // Center Turbo Knockback Orb
@@ -217,9 +242,39 @@ export const GAMES_GROUP_A = {
           ctrl._spawnPopup(r.x, 2.5, r.z, '⚡ TURBO!', '#ffe600');
         }
 
+        // Pinball Bumper Collisions!
+        bumpers.forEach((bm) => {
+          const bwx = bm.baseX * scaleR;
+          const bwz = bm.baseZ * scaleR;
+          const bdx = r.x - bwx;
+          const bdz = r.z - bwz;
+          const bd = Math.hypot(bdx, bdz);
+          const minB = r.r + 0.85 * scaleR;
+          if (bd > 0 && bd < minB) {
+            const nx = bdx / bd;
+            const nz = bdz / bd;
+            r.x = bwx + nx * minB;
+            r.z = bwz + nz * minB;
+            r.vx = nx * 16.5;
+            r.vz = nz * 16.5;
+            bm.pulse = 0.25;
+            sfx.pongHit();
+            ctrl.scene.spawn3DShockwave({ x: bwx, y: 0.4, z: bwz }, '#ff00c8');
+          }
+        });
+
         ctrl._syncMech3D(r, dt, 0.22);
         r.bubble.position.set(r.x, 1.02, r.z);
         ctrl._syncDropShadow(r.shadow, r.x, r.z, 0);
+      });
+
+      bumpers.forEach((bm) => {
+        if (bm.pulse > 0) {
+          bm.pulse = Math.max(0, bm.pulse - dt);
+          bm.grp.scale.setScalar(1 + bm.pulse * 1.4);
+        } else {
+          bm.grp.scale.setScalar(1);
+        }
       });
 
       // Elastic 3D Bumper Collisions!

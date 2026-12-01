@@ -274,9 +274,18 @@ export const GAMES_GROUP_B = {
       { x: -5.4, z: 3.4 }
     ];
     let spotIdx = 0;
+    let nextSpotIdx = 1;
     let zoneX = 0;
     let zoneZ = 0;
     let moveZoneTimer = 5.0;
+    let popAccum = 0;
+
+    // 0.9s Pre-Move Golden Target Preview Ring so players can sprint to intercept the next Crown Zone!
+    const previewRingMat = new THREE.MeshBasicMaterial({ color: 0xffe600, transparent: true, opacity: 0, side: THREE.DoubleSide });
+    const previewRing = new THREE.Mesh(new THREE.RingGeometry(ZONE_R * 0.72, ZONE_R * 0.98, 36), previewRingMat);
+    previewRing.rotation.x = -Math.PI / 2;
+    previewRing.position.y = 0.09;
+    ctrl.scene.minigameGroup.add(previewRing);
 
     const racers = ctrl.allPilots.map((p, i) => ({
       pilot: p,
@@ -305,9 +314,17 @@ export const GAMES_GROUP_B = {
       elapsed += dt;
 
       moveZoneTimer -= dt;
+      if (moveZoneTimer <= 0.95 && moveZoneTimer > 0) {
+        previewRing.position.set(zoneSpots[nextSpotIdx].x, 0.09, zoneSpots[nextSpotIdx].z);
+        previewRingMat.opacity = 0.35 + Math.sin(elapsed * 22) * 0.25;
+      } else {
+        previewRingMat.opacity = 0;
+      }
       if (moveZoneTimer <= 0) {
         moveZoneTimer = 4.8;
-        spotIdx = (spotIdx + 1 + Math.floor(Math.random() * (zoneSpots.length - 1))) % zoneSpots.length;
+        spotIdx = nextSpotIdx;
+        nextSpotIdx = (spotIdx + 1 + Math.floor(Math.random() * (zoneSpots.length - 1))) % zoneSpots.length;
+        previewRingMat.opacity = 0;
         sfx.star();
         ctrl.scene.spawn3DShockwave({ x: zoneSpots[spotIdx].x, y: 0.2, z: zoneSpots[spotIdx].z }, '#ffe600');
         ctrl._spawnPopup(zoneSpots[spotIdx].x, 3.2, zoneSpots[spotIdx].z, '👑 NEW ZONE!', '#ffe600');
@@ -319,8 +336,27 @@ export const GAMES_GROUP_B = {
       crownMesh.rotation.y += 3.5 * dt;
       crownMesh.position.y = 3.2 + Math.sin(elapsed * 5) * 0.3;
 
+      // Dynamic Zone Color Takeover (Solo Owner's Neon Color vs Contested Crimson vs Neutral Gold!)
+      const holders = racers.filter((r) => Math.hypot(r.x - zoneX, r.z - zoneZ) <= ZONE_R);
+      const zoneColorHex = holders.length === 1 ? holders[0].pilot.color : holders.length > 1 ? 0xff2a54 : 0xffe600;
+      zoneDisc.material.color.setHex(zoneColorHex);
+      zoneDisc.material.emissive.setHex(zoneColorHex);
+      zoneRing.material.color.setHex(zoneColorHex);
+      zoneRing.material.emissive.setHex(zoneColorHex);
+      skyBeam.material.color.setHex(zoneColorHex);
+      if (holders.length === 1) {
+        popAccum += dt;
+        if (popAccum >= 0.85) {
+          popAccum = 0;
+          ctrl._spawnPopup(holders[0].x, 2.5, holders[0].z, '👑 +10!', holders[0].pilot.hex);
+        }
+      } else {
+        popAccum = 0;
+      }
+
       racers.forEach((r) => {
         if (r.dashCd > 0) r.dashCd -= dt;
+        if (r.padCd > 0) r.padCd -= dt;
         let dx = 0;
         let dz = 0;
 
@@ -1179,6 +1215,23 @@ export const GAMES_GROUP_B = {
       ball.lastTouchId = null;
     };
 
+    // 4 Glowing Wing Turbo Boost Pads on the Soccer Pitch!
+    const soccerBoostPads = [
+      { x: -5.6, z: -4.8 },
+      { x: 5.6, z: -4.8 },
+      { x: -5.6, z: 4.8 },
+      { x: 5.6, z: 4.8 }
+    ];
+    const chevTex = ctrl._makeChevronTexture('#00ff9d');
+    soccerBoostPads.forEach((bp) => {
+      const pad = new THREE.Mesh(
+        new THREE.BoxGeometry(2.1, 0.1, 2.1),
+        new THREE.MeshBasicMaterial({ map: chevTex || null, color: chevTex ? 0xffffff : 0x00ff9d })
+      );
+      pad.position.set(bp.x, 0.06, bp.z);
+      ctrl.scene.minigameGroup.add(pad);
+    });
+
     const racers = ctrl.allPilots.map((p, i) => ({
       pilot: p,
       seatIdx: ctrl._humanSeatOf(p.id),
@@ -1188,6 +1241,7 @@ export const GAMES_GROUP_B = {
       vx: 0,
       vz: 0,
       dashCd: 0,
+      padCd: 0,
       goals: 0,
       shadow: ctrl._createDropShadow(0.95)
     }));
@@ -1223,6 +1277,7 @@ export const GAMES_GROUP_B = {
 
       racers.forEach((r) => {
         if (r.dashCd > 0) r.dashCd -= dt;
+        if (r.padCd > 0) r.padCd -= dt;
         let dx = 0;
         let dz = 0;
 
@@ -1260,6 +1315,24 @@ export const GAMES_GROUP_B = {
         r.vz *= Math.pow(0.1, dt);
         r.x = Math.max(-W / 2 + 0.9, Math.min(W / 2 - 0.9, r.x + r.vx * dt));
         r.z = Math.max(-D / 2 + 0.9, Math.min(D / 2 - 0.9, r.z + r.vz * dt));
+
+        // Wing Turbo Boost Pad Super-Launch!
+        if (r.padCd <= 0) {
+          for (const bp of soccerBoostPads) {
+            if (Math.hypot(r.x - bp.x, r.z - bp.z) < 1.35) {
+              r.padCd = 1.6;
+              const spd = Math.hypot(r.vx, r.vz);
+              const bx = spd > 0.5 ? r.vx / spd : Math.sign(ball.x - r.x || 1);
+              const bz = spd > 0.5 ? r.vz / spd : Math.sign(ball.z - r.z || 0);
+              r.vx = bx * 21.5;
+              r.vz = bz * 21.5;
+              sfx.boost();
+              ctrl.scene.spawn3DShockwave({ x: bp.x, y: 0.15, z: bp.z }, '#00ff9d');
+              ctrl._spawnPopup(r.x, 2.3, r.z, '⚡ TURBO!', '#00ff9d');
+              break;
+            }
+          }
+        }
 
         // Mech kicks ball!
         const bx = ball.x - r.x;
