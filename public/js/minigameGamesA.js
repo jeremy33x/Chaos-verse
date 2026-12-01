@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { sfx } from './audio.js';
 import { TRIVIA_BANK } from './minigameData.js';
+import { createBomb3D, createFishingTarget3D } from './minigameModels.js';
 
 export const GAMES_GROUP_A = {
   // ==================== 1. 3D BUMPER BALLS KNOCKOUT ====================
@@ -947,16 +948,10 @@ export const GAMES_GROUP_A = {
       let mesh;
       let val = 6;
       if (kind === 'chest') {
-        mesh = new THREE.Mesh(
-          new THREE.BoxGeometry(1.05, 0.85, 0.85),
-          new THREE.MeshStandardMaterial({ color: 0x00e5ff, emissive: 0x00aaff, emissiveIntensity: 1.0, metalness: 0.5, roughness: 0.2 })
-        );
+        mesh = createFishingTarget3D('chest', 1);
         val = 18;
       } else if (kind === 'bomb') {
-        mesh = new THREE.Mesh(
-          new THREE.SphereGeometry(0.68, 14, 12),
-          new THREE.MeshStandardMaterial({ color: 0x18181b, emissive: 0xff2a54, emissiveIntensity: 1.4, metalness: 0.6, roughness: 0.25 })
-        );
+        mesh = createBomb3D(0.95);
         val = -12;
       } else {
         mesh = new THREE.Mesh(

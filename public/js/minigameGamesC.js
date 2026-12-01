@@ -1,6 +1,7 @@
 // Chaos Verse — 8 Iconic Big-3 (Mario Party × LEGO Party × Pummel Party) 3D Mini-Games (Group C)
 import * as THREE from 'three';
 import { sfx } from './audio.js';
+import { createAnvil3D } from './minigameModels.js';
 
 export const GAMES_GROUP_C = {
   // ==================== 17. AVALANCHE BOULDER DODGE (Mario Party Snowball Summit / Pushy Penguins) ====================
@@ -1404,10 +1405,7 @@ export const GAMES_GROUP_C = {
 
       let mesh;
       if (kind === 'anvil') {
-        mesh = new THREE.Mesh(
-          new THREE.BoxGeometry(1.3, 1.1, 1.0),
-          new THREE.MeshStandardMaterial({ color: 0x1e293b, emissive: 0xff2a54, emissiveIntensity: 0.85, metalness: 0.8, roughness: 0.25 })
-        );
+        mesh = createAnvil3D();
       } else {
         mesh = new THREE.Mesh(
           new THREE.OctahedronGeometry(kind === 'diamond' ? 0.78 : 0.62, 0),

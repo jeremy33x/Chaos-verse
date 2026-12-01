@@ -61,6 +61,7 @@ export class ArcadeMinigameController {
     this._texCache = new Map();
     this._popups = [];
     this._beams = [];
+    this._dustPuffs = [];
     this._crowdOrbs = [];
     this._floodlights = [];
     this._stadiumSparks = [];
@@ -445,6 +446,47 @@ export class ArcadeMinigameController {
       sp.mesh.position.y = sp.baseY + Math.sin(elapsed * sp.speed + sp.phase) * 0.75;
       sp.mesh.rotation.y += dt * 1.8;
     }
+
+    // Expand & fade cartoon running footstep dust puffs!
+    for (let i = this._dustPuffs.length - 1; i >= 0; i--) {
+      const d = this._dustPuffs[i];
+      d.life -= dt;
+      d.mesh.position.y += d.vy * dt;
+      const p = 1 - Math.max(0, d.life / d.maxLife);
+      d.mesh.scale.setScalar(0.35 + p * 0.95);
+      d.mat.opacity = Math.max(0, (1 - p) * 0.58);
+      if (d.life <= 0) {
+        this.scene.minigameGroup?.remove(d.mesh);
+        d.mat.dispose();
+        this._dustPuffs.splice(i, 1);
+      }
+    }
+  }
+
+  _spawnDustPuff(x, y, z) {
+    if (!this.scene?.minigameGroup || this._dustPuffs.length > 26) return;
+    if (!this._dustGeo) this._dustGeo = new THREE.SphereGeometry(0.28, 7, 6);
+    const mat = new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.55, depthWrite: false });
+    const mesh = new THREE.Mesh(this._dustGeo, mat);
+    mesh.position.set(x + (Math.random() - 0.5) * 0.35, y + 0.16, z + (Math.random() - 0.5) * 0.35);
+    this.scene.minigameGroup.add(mesh);
+    this._dustPuffs.push({ mesh, mat, life: 0.34, maxLife: 0.34, vy: 1.25 });
+  }
+
+  _enhanceStageShadows() {
+    if (!this.scene?.minigameGroup) return;
+    this.scene.minigameGroup.traverse((obj) => {
+      if (!obj.isMesh) return;
+      const mat = obj.material;
+      if (mat && !mat.transparent) {
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+        // Prevent excessive neon self-illumination from flattening real 3D directional shading & shadows!
+        if (mat.isMeshStandardMaterial && typeof mat.emissiveIntensity === 'number' && mat.emissiveIntensity > 0.72) {
+          mat.emissiveIntensity = 0.52 + (mat.emissiveIntensity - 0.72) * 0.25;
+        }
+      }
+    });
   }
 
   _makeJumbotronTexture(title, accentHex) {
@@ -585,39 +627,131 @@ export class ArcadeMinigameController {
       group.add(flag);
     }
 
-    // Open-Front Floating Stadium Bleacher Rim (back semicircle only — clear foreground view for camera!)
-    const bleacherRing = new THREE.Mesh(
-      new THREE.TorusGeometry(radius + 1.5, 0.72, 10, 36, Math.PI),
-      new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5, metalness: 0.4 })
-    );
-    bleacherRing.rotation.x = -Math.PI / 2;
-    bleacherRing.position.y = -1.6;
-    group.add(bleacherRing);
-
-    const crowdColors = [0x00e5ff, 0xffe600, 0xff2a54, 0x00ff9d, 0xbd00ff];
-    const orbGeo = new THREE.SphereGeometry(0.32, 8, 6);
-    const crowdCount = 16;
-    for (let i = 0; i < crowdCount; i++) {
-      const ang = -Math.PI * 0.96 + (i / (crowdCount - 1)) * (Math.PI * 0.92);
-      const col = crowdColors[i % crowdColors.length];
-      const orb = new THREE.Mesh(
-        orbGeo,
-        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.1 })
-      );
-      const baseY = -0.85;
-      orb.position.set(Math.cos(ang) * (radius + 1.5), baseY, Math.sin(ang) * (radius + 1.5));
-      group.add(orb);
-      this._crowdOrbs.push({ mesh: orb, baseY, speed: 3.5 + (i % 5) * 0.7, phase: i * 0.65 });
+    // REAL 3-TIERED MARIO PARTY / LEGO STADIUM GRANDSTANDS (open-front back semicircle — 0% camera occlusion!)
+    const standStepMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.35 });
+    const standTrimMat = new THREE.MeshStandardMaterial({ color: pal.rim, emissive: pal.rim, emissiveIntensity: 0.35, roughness: 0.3 });
+    for (let tier = 0; tier < 3; tier++) {
+      const tr = radius + 1.3 + tier * 1.35;
+      const ty = -1.6 + tier * 0.95;
+      const bench = new THREE.Mesh(new THREE.TorusGeometry(tr, 0.58, 8, 36, Math.PI), standStepMat);
+      bench.rotation.x = -Math.PI / 2;
+      bench.position.y = ty;
+      const rail = new THREE.Mesh(new THREE.TorusGeometry(tr - 0.36, 0.08, 6, 36, Math.PI), standTrimMat);
+      rail.rotation.x = -Math.PI / 2;
+      rail.position.y = ty + 0.52;
+      group.add(bench, rail);
     }
 
-    // Outer floating energy ring below the arena
-    const outerRing = new THREE.Mesh(
-      new THREE.TorusGeometry(radius + 2.4, 0.14, 8, 56),
-      new THREE.MeshBasicMaterial({ color: pal.rim, transparent: true, opacity: 0.35 })
+    // 30 Sculpted 2-Part Toy Spectators (glossy body + cute bobbing head!) cheering across the 3 grandstand tiers!
+    const crowdColors = [0x00e5ff, 0xffe600, 0xff2a54, 0x00ff9d, 0xbd00ff, 0xf97316];
+    const bodyGeo = new THREE.CylinderGeometry(0.24, 0.28, 0.56, 8);
+    const headGeo = new THREE.SphereGeometry(0.24, 10, 8);
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.35 });
+    for (let tier = 0; tier < 2; tier++) {
+      const count = 15;
+      const tr = radius + 1.3 + tier * 1.35;
+      const baseY = -1.0 + tier * 0.95;
+      for (let i = 0; i < count; i++) {
+        const ang = -Math.PI * 0.95 + (i / (count - 1)) * (Math.PI * 0.9);
+        const col = crowdColors[(i + tier * 3) % crowdColors.length];
+        const fan = new THREE.Group();
+        const body = new THREE.Mesh(bodyGeo, new THREE.MeshStandardMaterial({ color: col, roughness: 0.32 }));
+        body.position.y = 0.28;
+        const head = new THREE.Mesh(headGeo, skinMat);
+        head.position.y = 0.72;
+        fan.add(body, head);
+        fan.position.set(Math.cos(ang) * tr, baseY, Math.sin(ang) * tr);
+        group.add(fan);
+        this._crowdOrbs.push({ mesh: fan, baseY, speed: 3.4 + ((i + tier) % 5) * 0.65, phase: i * 0.55 + tier });
+      }
+    }
+
+    // LUSH GROUNDED 3D BIOME HORIZON WORLD (eliminates floating-in-empty-void Flash look!)
+    const biomeHorizon = {
+      tropical: { sea: 0x0284c7, land: 0x22c55e, rock: 0xd97706, prop: 'palm' },
+      frost: { sea: 0x1d4ed8, land: 0xe0f2fe, rock: 0x64748b, prop: 'pine' },
+      volcano: { sea: 0xb91c1c, land: 0x292524, rock: 0x44403c, prop: 'spire' },
+      sky: { sea: 0x38bdf8, land: 0xfef3c7, rock: 0xf59e0b, prop: 'pillar' },
+      haunted: { sea: 0x1e1b4b, land: 0x3b0764, rock: 0x4c1d95, prop: 'spire' },
+      candy: { sea: 0xf472b6, land: 0xfbcfe8, rock: 0xec4899, prop: 'candy' },
+      cyber: { sea: 0x090d1f, land: 0x1e293b, rock: 0x0f172a, prop: 'tower' },
+      classic_v1: { sea: 0x0c1428, land: 0x1e293b, rock: 0x334155, prop: 'tower' }
+    }[this.biome] || { sea: 0x0284c7, land: 0x22c55e, rock: 0x64748b, prop: 'palm' };
+
+    // Wide grounded ocean / magma / cloud floor plane far below the arena!
+    const horizonFloor = new THREE.Mesh(
+      new THREE.CylinderGeometry(78, 78, 0.8, 36),
+      new THREE.MeshStandardMaterial({
+        color: biomeHorizon.sea,
+        emissive: this.biome === 'volcano' ? 0xdc2626 : biomeHorizon.sea,
+        emissiveIntensity: this.biome === 'volcano' ? 0.45 : 0.14,
+        roughness: 0.22,
+        metalness: 0.28
+      })
     );
-    outerRing.rotation.x = Math.PI / 2;
-    outerRing.position.y = -2.8;
-    group.add(outerRing);
+    horizonFloor.position.y = -4.8;
+    horizonFloor.receiveShadow = true;
+    group.add(horizonFloor);
+
+    // 7 Sculpted Surrounding Biome Islands/Cliffs + Stylized 3D Biome Trees/Props along the back/side horizon!
+    const landMat = new THREE.MeshStandardMaterial({ color: biomeHorizon.land, roughness: 0.65 });
+    const rockMat = new THREE.MeshStandardMaterial({ color: biomeHorizon.rock, roughness: 0.72 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: this.biome === 'frost' ? 0x0f766e : 0x16a34a, roughness: 0.55 });
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8 });
+
+    for (let k = 0; k < 7; k++) {
+      const ka = -Math.PI * 0.98 + (k / 6) * (Math.PI * 0.96);
+      const dist = radius + 11.5 + (k % 2) * 5.0;
+      const ix = Math.cos(ka) * dist;
+      const iz = Math.sin(ka) * dist;
+      const isle = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 6.2, 4.2, 9), rockMat);
+      base.position.y = -2.4;
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.6, 0.85, 9), landMat);
+      cap.position.y = -0.1;
+      isle.add(base, cap);
+
+      // Stylized biome landmark prop on each surrounding island!
+      if (biomeHorizon.prop === 'palm') {
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.38, 4.2, 7), trunkMat);
+        trunk.position.y = 2.1;
+        trunk.rotation.z = k % 2 === 0 ? 0.14 : -0.14;
+        const crown = new THREE.Mesh(new THREE.ConeGeometry(2.1, 1.3, 7), leafMat);
+        crown.position.set(k % 2 === 0 ? -0.35 : 0.35, 4.3, 0);
+        isle.add(trunk, crown);
+      } else if (biomeHorizon.prop === 'pine') {
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, 1.6, 7), trunkMat);
+        trunk.position.y = 0.9;
+        const c1 = new THREE.Mesh(new THREE.ConeGeometry(2.1, 3.0, 7), leafMat);
+        c1.position.y = 2.5;
+        const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.5, 2.5, 7), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }));
+        c2.position.y = 4.1;
+        isle.add(trunk, c1, c2);
+      } else if (biomeHorizon.prop === 'candy') {
+        const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 3.6, 8), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+        stick.position.y = 1.9;
+        const swirl = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.4, 1.4, 0.45, 16),
+          new THREE.MeshStandardMaterial({ color: k % 2 === 0 ? 0xec4899 : 0x2dd4bf, roughness: 0.2 })
+        );
+        swirl.rotation.x = Math.PI / 2;
+        swirl.position.y = 4.0;
+        isle.add(stick, swirl);
+      } else if (biomeHorizon.prop === 'pillar') {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.85, 5.2, 10), new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.35 }));
+        col.position.y = 2.7;
+        isle.add(col);
+      } else {
+        const spire = new THREE.Mesh(
+          new THREE.ConeGeometry(1.8, 5.8, 6),
+          new THREE.MeshStandardMaterial({ color: biomeHorizon.rock, emissive: pal.rim, emissiveIntensity: 0.25, roughness: 0.45 })
+        );
+        spire.position.y = 3.0;
+        isle.add(spire);
+      }
+      isle.position.set(ix, -0.5, iz);
+      group.add(isle);
+    }
 
     this.scene.minigameGroup.add(group);
     return group;
@@ -792,6 +926,7 @@ export class ArcadeMinigameController {
     this.padAnswerHandler = null;
     this._popups = [];
     this._beams = [];
+    this._dustPuffs = [];
     this._crowdOrbs = [];
     this._floodlights = [];
     this._stadiumSparks = [];
@@ -847,6 +982,7 @@ export class ArcadeMinigameController {
 
     const runner = ALL_GAMES[this.gameMeta.id] || ALL_GAMES.BUMPER_BRAWL;
     runner(this);
+    this._enhanceStageShadows();
   }
 
   _humanSeatOf(pilotId) {
@@ -1031,6 +1167,28 @@ export class ArcadeMinigameController {
         return;
       }
       tickFn(dt, elapsed);
+
+      // Subtle Dynamic Mario Party Action Camera (gentle centroid tracking on non-scrolling arenas!)
+      const isChaseCam = ['HOVER_RACE', 'BOULDER_RUN', 'BRIDGE_BALANCE', 'LAVA_CLIMB'].includes(this.gameMeta?.id);
+      if (!isChaseCam && targetCamPos && this.scene.minigameCamera && this.allPilots.length > 0) {
+        let sumX = 0;
+        let sumZ = 0;
+        let cnt = 0;
+        for (const p of this.allPilots) {
+          const pv = this.scene.playerVisuals?.[p.id];
+          if (pv && pv.group.visible && pv.group.position.y > -2) {
+            sumX += pv.group.position.x;
+            sumZ += pv.group.position.z;
+            cnt++;
+          }
+        }
+        if (cnt > 0) {
+          const cx = THREE.MathUtils.clamp((sumX / cnt) * 0.22, -1.8, 1.8);
+          const cz = THREE.MathUtils.clamp((sumZ / cnt) * 0.14, -1.2, 1.2);
+          this.scene.minigameCamera.pos.x = THREE.MathUtils.lerp(this.scene.minigameCamera.pos.x, targetCamPos.x + cx, Math.min(1, dt * 3.2));
+          this.scene.minigameCamera.pos.z = THREE.MathUtils.lerp(this.scene.minigameCamera.pos.z, targetCamPos.z + cz, Math.min(1, dt * 3.2));
+        }
+      }
     };
   }
 
@@ -1042,18 +1200,19 @@ export class ArcadeMinigameController {
     pv.group.visible = invuln > 0 ? Math.floor(invuln * 16) % 2 === 0 : true;
     pv.group.position.set(r.x, yBase, r.z);
 
-    // Subtle jump stretch / landing squash juice
+    // Chunky 1.24x Mario/LEGO Party Hero Scale with jump stretch & landing squash!
+    const BASE_S = 1.24;
     const jumpH = r.jumpH || Math.max(0, yBase - 0.25);
     const wasAir = Boolean(pv._mgWasAir);
     if (jumpH > 0.18) {
-      pv.group.scale.set(0.92, 1.14, 0.92);
+      pv.group.scale.set(BASE_S * 0.9, BASE_S * 1.15, BASE_S * 0.9);
       pv._mgWasAir = true;
     } else if (wasAir) {
-      // Crisp Nintendo/LEGO landing squash!
-      pv.group.scale.set(1.18, 0.82, 1.18);
+      pv.group.scale.set(BASE_S * 1.18, BASE_S * 0.8, BASE_S * 1.18);
       pv._mgWasAir = false;
+      this._spawnDustPuff(r.x, yBase, r.z);
     } else {
-      pv.group.scale.lerp(new THREE.Vector3(1, 1, 1), Math.min(1, dt * 14));
+      pv.group.scale.lerp(new THREE.Vector3(BASE_S, BASE_S, BASE_S), Math.min(1, dt * 14));
     }
 
     // Color-coded Mario Party / LEGO Party 3D Player Ground Ring under every pilot's feet!
@@ -1111,7 +1270,10 @@ export class ArcadeMinigameController {
       // Dynamic forward sprint lean!
       const forwardLean = Math.min(0.28, spd * 0.018);
       pv.group.rotation.x = THREE.MathUtils.lerp(pv.group.rotation.x, forwardLean, dt * 10);
-      // High-speed dash spark trail!
+      // Cartoon running footstep dust puffs + high-speed dash spark trail!
+      if (spd > 5.8 && !r.airborne && Math.random() < 0.22) {
+        this._spawnDustPuff(r.x, yBase, r.z);
+      }
       if (spd > 13.5 && Math.random() < 0.35 && this.scene?.spawn3DBurst) {
         this.scene.spawn3DBurst({ x: r.x, y: yBase + 0.55, z: r.z }, r.pilot.color, 2);
       }

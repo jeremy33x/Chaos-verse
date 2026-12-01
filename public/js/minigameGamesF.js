@@ -11,6 +11,7 @@
 
 import * as THREE from 'three';
 import { sfx } from './audio.js';
+import { createBowlingPin3D } from './minigameModels.js';
 
 export const GAMES_GROUP_F = {
   // ==================== 41. NEON TRICK HALFPIPE (Mario Party / LEGO Party Skate Halfpipe!) ====================
@@ -394,15 +395,12 @@ export const GAMES_GROUP_F = {
         const rows = [[0], [-0.65, 0.65], [-1.3, 0, 1.3]];
         rows.forEach((row, rIdx) => {
           row.forEach((rx) => {
-            const m = new THREE.Mesh(
-              new THREE.CylinderGeometry(0.22, 0.3, 1.35, 10),
-              new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: p.color, emissiveIntensity: 0.2, roughness: 0.25 })
-            );
+            const m = createBowlingPin3D();
             const px = lx + rx;
             const pz = -6.2 - rIdx * 1.1;
-            m.position.set(px, 0.68, pz);
+            m.position.set(px, 0.02, pz);
             ctrl.scene.minigameGroup.add(m);
-            b.pins.push({ x: px, z: pz, y: 0.68, vx: 0, vy: 0, vz: 0, knocked: false, mesh: m });
+            b.pins.push({ x: px, z: pz, y: 0.02, vx: 0, vy: 0, vz: 0, knocked: false, mesh: m });
           });
         });
       };

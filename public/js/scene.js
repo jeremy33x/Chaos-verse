@@ -452,7 +452,9 @@ export class ChaosScene {
     this.dirLight = new THREE.DirectionalLight(0xffffff, 1.15);
     this.dirLight.position.set(16, 38, 20);
     this.dirLight.castShadow = true;
-    this.dirLight.shadow.mapSize.set(1024, 1024);
+    this.dirLight.shadow.mapSize.set(2048, 2048);
+    this.dirLight.shadow.bias = -0.00045;
+    this.dirLight.shadow.normalBias = 0.03;
     this.dirLight.shadow.camera.near = 5;
     this.dirLight.shadow.camera.far = 95;
     this.dirLight.shadow.camera.left = -28;
@@ -2925,6 +2927,9 @@ export class ChaosScene {
       this._savedBloomStrength = this.bloomPass ? this.bloomPass.strength : 0.2;
       this._savedBloomThreshold = this.bloomPass ? this.bloomPass.threshold : 0.85;
       this._savedExposure = this.renderer.toneMappingExposure;
+      this._savedDirIntensity = this.dirLight?.intensity ?? 1.2;
+      this._savedDirColor = this.dirLight?.color?.getHex() ?? 0xffffff;
+      this._savedHemiIntensity = this.hemiLight?.intensity ?? 1.0;
     }
     this.minigameActive = true;
     this.setWaitingDice(null, false);
@@ -2938,13 +2943,24 @@ export class ChaosScene {
     this.mineMeshes.forEach((m) => (m.visible = false));
     this.fluxCacheMeshes.forEach((m) => (m.visible = false));
 
-    // Ultra-crisp stadium visibility: minimal fog & tight bloom threshold (zero white tint!)
-    this.scene.fog.density = 0.0018;
-    if (this.bloomPass) {
-      this.bloomPass.threshold = 0.94;
-      this.bloomPass.strength = 0.14;
+    // Crisp Mario Party / LEGO Party Studio Sunlight & Razor-Sharp Cast Shadows across the arena!
+    this.scene.fog.density = 0.0014;
+    if (this.dirLight) {
+      this.dirLight.color.setHex(0xfff4dc);
+      this.dirLight.intensity = 2.1;
+      this.dirLight.position.set(14, 32, 16);
+      this.dirLight.shadow.camera.left = -19;
+      this.dirLight.shadow.camera.right = 19;
+      this.dirLight.shadow.camera.top = 19;
+      this.dirLight.shadow.camera.bottom = -19;
+      this.dirLight.shadow.camera.updateProjectionMatrix();
     }
-    this.renderer.toneMappingExposure = 0.94;
+    if (this.hemiLight) this.hemiLight.intensity = 1.15;
+    if (this.bloomPass) {
+      this.bloomPass.threshold = 0.96;
+      this.bloomPass.strength = 0.11;
+    }
+    this.renderer.toneMappingExposure = 1.04;
 
     if (players && players.length > 0 && this.playerVisuals.length !== players.length) {
       this.initPlayers(players);
@@ -2952,11 +2968,11 @@ export class ChaosScene {
     this.playerVisuals.forEach((pv) => {
       pv.group.visible = true;
       pv.group.rotation.set(0, 0, 0);
-      pv.group.scale.setScalar(1);
+      pv.group.scale.setScalar(1.24);
       pv.turnBeacon.visible = false;
       pv.shield.visible = false;
       if (pv.leaderCrown) pv.leaderCrown.visible = false;
-      if (pv.nameSprite) pv.nameSprite.visible = true;
+      if (pv.nameSprite) pv.nameSprite.visible = false; // Replaced by crisp Smash/Mario Party P1-P4 overhead badge!
     });
 
     this.minigameCamera = {
@@ -3061,6 +3077,17 @@ export class ChaosScene {
       this.bloomPass.threshold = this._savedBloomThreshold;
     }
     if (this._savedExposure != null) this.renderer.toneMappingExposure = this._savedExposure;
+    if (this.dirLight && this._savedDirIntensity != null) {
+      this.dirLight.intensity = this._savedDirIntensity;
+      this.dirLight.color.setHex(this._savedDirColor ?? 0xffffff);
+      this.dirLight.position.set(16, 38, 20);
+      this.dirLight.shadow.camera.left = -28;
+      this.dirLight.shadow.camera.right = 28;
+      this.dirLight.shadow.camera.top = 28;
+      this.dirLight.shadow.camera.bottom = -28;
+      this.dirLight.shadow.camera.updateProjectionMatrix();
+    }
+    if (this.hemiLight && this._savedHemiIntensity != null) this.hemiLight.intensity = this._savedHemiIntensity;
     this.clearMinigameGroup();
     this.boardGroup.visible = true;
     this.landmarkGroup.visible = true;

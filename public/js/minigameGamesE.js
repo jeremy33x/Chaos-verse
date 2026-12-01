@@ -11,6 +11,7 @@
 
 import * as THREE from 'three';
 import { sfx } from './audio.js';
+import { createCurlingStone3D, createCrate3D } from './minigameModels.js';
 
 export const GAMES_GROUP_E = {
   // ==================== 33. GLACIER TARGET CURLING (Mario Party / LEGO Party Curling!) ====================
@@ -77,18 +78,8 @@ export const GAMES_GROUP_E = {
       if (c.stonesLeft <= 0 || c.launchCd > 0) return;
       c.stonesLeft -= 1;
       c.launchCd = 1.65;
-      const grp = new THREE.Group();
-      const base = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.78, 0.85, 0.45, 18),
-        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.2, metalness: 0.65 })
-      );
-      const handle = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.45, 0.45, 0.28, 14),
-        new THREE.MeshStandardMaterial({ color: c.pilot.color, emissive: c.pilot.color, emissiveIntensity: 1.25 })
-      );
-      handle.position.y = 0.3;
-      grp.add(base, handle);
-      grp.position.set(c.x, 0.24, 7.6);
+      const grp = createCurlingStone3D(c.pilot.color);
+      grp.position.set(c.x, 0.2, 7.6);
       ctrl.scene.minigameGroup.add(grp);
       stones.push({
         owner: c.pilot,
@@ -1089,11 +1080,8 @@ export const GAMES_GROUP_E = {
       const col = kind === 'gold' ? 0xffe600 : kind === 'tnt' ? 0xff2a54 : 0xd97706;
       const cx = (Math.random() - 0.5) * (W - 3.6);
       const cz = (Math.random() - 0.5) * (D - 3.6);
-      const mesh = new THREE.Mesh(
-        new THREE.BoxGeometry(1.35, 1.35, 1.35),
-        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: kind === 'wood' ? 0.2 : 0.75, roughness: 0.45 })
-      );
-      mesh.position.set(cx, 0.7, cz);
+      const mesh = createCrate3D(kind);
+      mesh.position.set(cx, 0.65, cz);
       ctrl.scene.minigameGroup.add(mesh);
       crates.push({ kind, x: cx, z: cz, mesh, val: kind === 'gold' ? 25 : kind === 'tnt' ? -15 : 10 });
     };

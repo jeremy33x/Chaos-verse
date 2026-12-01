@@ -11,6 +11,7 @@
 
 import * as THREE from 'three';
 import { sfx } from './audio.js';
+import { createSheep3D } from './minigameModels.js';
 
 export const GAMES_GROUP_H = {
   // ==================== 57. 3D MOVING ARCHERY RANGE (Mario Party / LEGO / Pummel Archery!) ====================
@@ -242,11 +243,8 @@ export const GAMES_GROUP_H = {
       const isGold = Math.random() < 0.25;
       const sx = (Math.random() - 0.5) * 6.5;
       const sz = (Math.random() - 0.5) * 5.0;
-      const mesh = new THREE.Mesh(
-        new THREE.SphereGeometry(0.62, 12, 10),
-        new THREE.MeshStandardMaterial({ color: isGold ? 0xffe600 : 0xf8fafc, emissive: isGold ? 0xffaa00 : 0x94a3b8, emissiveIntensity: isGold ? 0.9 : 0.2 })
-      );
-      mesh.position.set(sx, 0.62, sz);
+      const mesh = createSheep3D(isGold);
+      mesh.position.set(sx, 0.02, sz);
       ctrl.scene.minigameGroup.add(mesh);
       sheep.push({ isGold, val: isGold ? 28 : 12, x: sx, z: sz, vx: (Math.random() - 0.5) * 2, vz: (Math.random() - 0.5) * 2, mesh });
     };
@@ -331,7 +329,8 @@ export const GAMES_GROUP_H = {
         s.vz *= Math.pow(0.28, dt);
         s.x = Math.max(-W / 2 + 0.8, Math.min(W / 2 - 0.8, s.x + s.vx * dt));
         s.z = Math.max(-D / 2 + 0.8, Math.min(D / 2 - 0.8, s.z + s.vz * dt));
-        s.mesh.position.set(s.x, 0.62 + Math.abs(Math.sin(elapsed * 7 + i)) * 0.28, s.z);
+        s.mesh.position.set(s.x, 0.02 + Math.abs(Math.sin(elapsed * 7 + i)) * 0.28, s.z);
+        if (Math.hypot(s.vx, s.vz) > 0.35) s.mesh.rotation.y = Math.atan2(s.vx, s.vz);
 
         // Check corralled into any player's pen!
         let scored = false;

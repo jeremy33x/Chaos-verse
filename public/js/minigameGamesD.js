@@ -1,6 +1,7 @@
 // Chaos Verse — 8 More Iconic Big-3 (Mario Party × LEGO Party × Pummel Party) 3D Mini-Games (Group D -> 32 Total!)
 import * as THREE from 'three';
 import { sfx } from './audio.js';
+import { createGhost3D, createFishingTarget3D } from './minigameModels.js';
 
 export const GAMES_GROUP_D = {
   // ==================== 25. FACTORY CONVEYOR CHAOS (Mario Party / LEGO Party / Pummel Foundry!) ====================
@@ -283,15 +284,10 @@ export const GAMES_GROUP_D = {
       const golden = Math.random() < 0.28;
       const gx = (Math.random() - 0.5) * (W - 3.5);
       const gz = (Math.random() - 0.5) * (D - 3.5);
-      const gMat = new THREE.MeshStandardMaterial({
-        color: golden ? 0xffe600 : 0x4ade80,
-        emissive: golden ? 0xffaa00 : 0x22c55e,
-        emissiveIntensity: 1.4,
-        transparent: true,
-        opacity: 0.32
-      });
-      const mesh = new THREE.Mesh(new THREE.SphereGeometry(golden ? 0.92 : 0.78, 12, 10), gMat);
-      mesh.position.set(gx, 1.2, gz);
+      const mesh = createGhost3D(golden);
+      const gMat = mesh.children[0].material;
+      gMat.opacity = 0.34;
+      mesh.position.set(gx, 0.45, gz);
       ctrl.scene.minigameGroup.add(mesh);
       ghosts.push({
         x: gx,
@@ -328,7 +324,8 @@ export const GAMES_GROUP_D = {
         g.z += g.vz * dt;
         if (Math.abs(g.x) > W / 2 - 1.2) g.vx *= -1;
         if (Math.abs(g.z) > D / 2 - 1.2) g.vz *= -1;
-        g.mesh.position.set(g.x, 1.15 + Math.sin(elapsed * 5 + idx) * 0.3, g.z);
+        g.mesh.position.set(g.x, 0.35 + Math.sin(elapsed * 5 + idx) * 0.26, g.z);
+        g.mesh.rotation.y = Math.atan2(g.vx, g.vz);
         g.lit = false;
       });
 
@@ -1089,17 +1086,8 @@ export const GAMES_GROUP_D = {
       const dir = Math.random() < 0.5 ? 1 : -1;
       const fx = dir > 0 ? -W / 2 - 1.0 : W / 2 + 1.0;
       const fz = -6.0 + Math.random() * 9.5;
-      const col = kind === 'chest' ? 0xffe600 : kind === 'mine' ? 0xff2a54 : 0x38bdf8;
-      const mesh = new THREE.Mesh(
-        kind === 'chest'
-          ? new THREE.BoxGeometry(1.1, 0.85, 0.85)
-          : kind === 'mine'
-          ? new THREE.DodecahedronGeometry(0.75, 0)
-          : new THREE.ConeGeometry(0.55, 1.45, 8),
-        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.9, roughness: 0.25 })
-      );
-      if (kind === 'fish') mesh.rotation.z = dir > 0 ? -Math.PI / 2 : Math.PI / 2;
-      mesh.position.set(fx, 0.25, fz);
+      const mesh = createFishingTarget3D(kind, dir);
+      mesh.position.set(fx, 0.35, fz);
       ctrl.scene.minigameGroup.add(mesh);
       fish.push({
         kind,
