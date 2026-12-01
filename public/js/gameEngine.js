@@ -1881,14 +1881,40 @@ export class GameEngine {
     if (!this.overdriveActive && this.round >= overdriveStart) {
       this.overdriveActive = true;
       this.scene.setOverdrive(true);
-      this.scene.playCinematicFocus(0, 1200);
+      this.scene.playCinematicFocus(0, 1800);
+      this.scene.spawnShockwave(0, '#ff2a54');
       sfx.overdrive();
       sfx.announce('Final rounds! Chaos Overdrive engaged! Double Flux!');
       sfx.setMusicMode('overdrive');
+
+      // Mario Party Comeback Care Package: Last-place Underdog gets +5⚡ & a free Dual Dice!
+      const ranked = [...this.players].sort((a, b) => b.stars - a.stars || b.flux - a.flux);
+      const underdog = ranked[ranked.length - 1];
+      let underdogNote = 'All Flux tiles, Hubs & Mini-Game rewards are now DOUBLED!';
+      if (underdog) {
+        this._addFlux(underdog, 5, underdog.tileId);
+        let itemMsg = '';
+        if (underdog.items.length < MAX_ITEMS) {
+          underdog.items.push('DUAL_DICE');
+          itemMsg = ' + free 🎲 Dual Dice';
+        }
+        this.scene.spawnFluxOrbs?.(underdog.tileId, 10);
+        this.scene.spawnFloatingText(underdog.tileId, '🎁 UNDERDOG +5⚡!', '#ffe600', underdog.id);
+        underdogNote = `All Flux & Showdown rewards DOUBLED! Comeback Gift: ${underdog.name} received +5⚡${itemMsg}!`;
+        this.ui.log(`🎁 UNDERDOG BOOST: ${underdog.name} received +5⚡${itemMsg} for the Final Rounds!`, '#ffe600');
+      }
+
       this.ui.showBanner('⚡ CHAOS OVERDRIVE — 2× FLUX ACTIVE! ⚡', '#ff2a54');
+      this.ui.showChaosCard(
+        { name: 'OVERDRIVE' },
+        { icon: '🔥', title: 'FINAL OVERDRIVE!', color: '#ff2a54' },
+        underdogNote,
+        `FINAL ${this.maxRounds - this.round + 1} ROUNDS`
+      );
       this.ui.log(`🔥 FINAL ROUNDS OVERDRIVE ENGAGED! All Flux & Nexus payouts DOUBLED!`, '#ff2a54');
       this.ui.renderState(this.getSnapshot());
-      if (!(await this._sleep(2200, sid, 'transition'))) return;
+      if (!(await this._sleep(2800, sid, 'transition'))) return;
+      this.ui.hideChaosCard();
     } else {
       this.ui.showBanner(`ROUND ${this.round} / ${this.maxRounds}`, '#00e5ff');
       this.ui.log(`— Round ${this.round} of ${this.maxRounds} begins! —`, '#00e5ff');

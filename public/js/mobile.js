@@ -248,7 +248,10 @@ function renderLobbyRemote(state) {
       ${
         lobby.minigames?.length
           ? `<hr class="host-divider" />
-             <div class="field-label" style="color:var(--cyan);">🎮 QUICK-PLAY 3D MINI-GAMES (${lobby.minigames.length})</div>
+             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+               <div class="field-label" style="color:var(--cyan); margin:0;">🎮 QUICK-PLAY 3D MINI-GAMES (${lobby.minigames.length})</div>
+               <button class="ctrl-chip" style="border-color:var(--gold); color:var(--gold); padding:4px 9px; font-size:11px;" data-play-mg="RANDOM">🎲 Surprise Me</button>
+             </div>
              <div class="grid-2" style="max-height:210px; overflow-y:auto; padding-right:2px;">
                ${lobby.minigames
                  .map(
@@ -787,9 +790,10 @@ function updateFromTvState(state) {
     const itemsBox = $('ctrl-items-box');
     const utilBox = $('ctrl-util-box');
 
-    $('ctrl-phase-label').textContent = isMyTurn
+    const odTag = state.overdriveActive ? ' · 🔥 2× OVERDRIVE' : '';
+    $('ctrl-phase-label').textContent = (isMyTurn
       ? `YOUR TURN · Round ${state.round}/${state.maxRounds}`
-      : `${state.activePlayerName || 'Rival'}'s Turn · Round ${state.round}/${state.maxRounds}`;
+      : `${state.activePlayerName || 'Rival'}'s Turn · Round ${state.round}/${state.maxRounds}`) + odTag;
 
     // Distinct haptic alert whenever your turn, decision modal, or Duel STRIKE demands attention!
     const turnKey = `${state.round}-${state.turnIndex}-${state.phase}-${state.duel?.state || ''}`;

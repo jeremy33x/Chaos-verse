@@ -859,6 +859,49 @@ export class ChaosScene {
         this.sceneryGroup.add(tower, crown);
       }
     }
+
+    // High-Altitude Drifting 3D Sky Clouds (Daylight) or Celestial Planet/Eclipse (Night/Neon)!
+    const isDaylight = ['tropical', 'frost', 'sky', 'candy'].includes(biome);
+    if (isDaylight) {
+      const cloudMat = new THREE.MeshStandardMaterial({
+        color: biome === 'candy' ? 0xfff1f2 : 0xffffff,
+        roughness: 0.85,
+        metalness: 0.02
+      });
+      for (let c = 0; c < 8; c++) {
+        const ang = (c / 8) * Math.PI * 2 + 0.3;
+        const r = 52 + (c % 3) * 8;
+        const cy = 20 + (c % 3) * 3.8;
+        const cl = new THREE.Group();
+        const p1 = new THREE.Mesh(new THREE.SphereGeometry(3.2, 10, 8), cloudMat);
+        const p2 = new THREE.Mesh(new THREE.SphereGeometry(2.3, 10, 8), cloudMat); p2.position.set(-2.5, -0.4, 0.3);
+        const p3 = new THREE.Mesh(new THREE.SphereGeometry(2.5, 10, 8), cloudMat); p3.position.set(2.4, -0.3, -0.2);
+        cl.add(p1, p2, p3);
+        cl.scale.set(1.3, 0.58, 1.0);
+        cl.position.set(Math.cos(ang) * r, cy, Math.sin(ang) * r);
+        this.sceneryGroup.add(cl);
+        this.ambientProps.push({ mesh: cl, kind: 'float', baseY: cy, amp: 0.75, speed: 0.75, phase: c * 1.1 });
+      }
+    } else {
+      // Dramatic Celestial Body (Volcanic Blood Eclipse / Haunted Full Moon / Ringed Cyber Planet)
+      const celGrp = new THREE.Group();
+      celGrp.position.set(46, 30, -56);
+      const bodyCol = biome === 'volcano' ? 0xff4500 : biome === 'haunted' ? 0xe9d5ff : 0x00e5ff;
+      const body = new THREE.Mesh(
+        new THREE.SphereGeometry(5.6, 20, 16),
+        new THREE.MeshBasicMaterial({ color: bodyCol })
+      );
+      const ringCol = biome === 'volcano' ? 0xffe600 : biome === 'haunted' ? 0x4ade80 : 0xff00c8;
+      const cRing = new THREE.Mesh(
+        new THREE.TorusGeometry(8.8, 0.34, 8, 40),
+        new THREE.MeshBasicMaterial({ color: ringCol, transparent: true, opacity: 0.72 })
+      );
+      cRing.rotation.x = Math.PI / 2.6;
+      cRing.rotation.y = 0.4;
+      celGrp.add(body, cRing);
+      this.sceneryGroup.add(celGrp);
+      this.ambientProps.push({ mesh: cRing, kind: 'spin', speed: 0.35, phase: 0 });
+    }
   }
 
   // ==================== SCULPTED 3D BIOME LANDMASSES & BRIDGE SUPPORTS ====================

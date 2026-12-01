@@ -1831,6 +1831,7 @@ function broadcastTvStateToPhones(state) {
     maxRounds: state.maxRounds,
     turnIndex: state.turnIndex,
     boardName: state.boardName,
+    overdriveActive: Boolean(state.overdriveActive),
     starCost: state.starCostBase,
     usedItemThisTurn: state.usedItemThisTurn,
     cameraOverview,
@@ -2101,8 +2102,14 @@ if (socket) {
         } else if (cmd.action === 'LOBBY_START') {
           $('qr-modal').classList.add('hidden');
           $('btn-start-local').click();
-        } else if (cmd.action === 'LOBBY_PLAY_MINIGAME' && MINIGAME_ROSTER.some((g) => g.id === cmd.gameId)) {
-          launchPracticeMinigame(cmd.gameId);
+        } else if (cmd.action === 'LOBBY_PLAY_MINIGAME') {
+          const pickedId =
+            cmd.gameId === 'RANDOM'
+              ? MINIGAME_ROSTER[Math.floor(Math.random() * MINIGAME_ROSTER.length)].id
+              : cmd.gameId;
+          if (MINIGAME_ROSTER.some((g) => g.id === pickedId)) {
+            launchPracticeMinigame(pickedId);
+          }
         }
       }
       return;
