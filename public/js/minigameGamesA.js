@@ -1714,9 +1714,15 @@ export const GAMES_GROUP_A = {
       }
 
       const holder = racers[holderIdx];
-      const pulse = 1.0 + Math.sin(fuseLeft * (fuseLeft < 2.2 ? 32 : 14)) * 0.22;
+      const panic = fuseLeft < 2.2;
+      const pulse = 1.0 + Math.sin(fuseLeft * (panic ? 32 : 14)) * (panic ? 0.3 : 0.2);
       bombBody.scale.setScalar(pulse);
       fuseTip.rotation.y += 9 * dt;
+      dangerRing.scale.setScalar(panic ? 1.15 + Math.sin(fuseLeft * 28) * 0.28 : 1.0);
+      dangerRing.material.opacity = panic ? 0.92 : 0.58;
+      if (panic && Math.random() < 0.35) {
+        ctrl.scene.spawn3DBurst({ x: holder.x, y: 3.1, z: holder.z }, 0xffe600, 3);
+      }
 
       racers.forEach((r, idx) => {
         if (r.dashCd > 0) r.dashCd -= dt;
@@ -2021,18 +2027,23 @@ export const GAMES_GROUP_A = {
         }
         const pos = mechBasePos[idx];
         const pl = podiumLights[idx];
+        const pv = ctrl.scene.playerVisuals[p.id];
         if (a && a.choice === q.ans) {
           const pts = Math.round(16 + Math.max(0, 1 - a.time / Q_TIME) * 10);
           scoreMap.set(p.id, Math.min(100, (scoreMap.get(p.id) || 0) + pts));
           pl.ringMat.color.setHex(0x00ff9d);
           pl.ringMat.emissive.setHex(0x00ff9d);
           pl.hop = 1.0;
+          pl.wobble = 0;
           pl.targetLift = Math.min(2.4, pl.targetLift + 0.55);
+          if (pv) pv.poseMode = 'celebrate';
           ctrl.scene.spawn3DBurst({ x: pos.x, y: pos.y + pl.curLift + 1.0, z: pos.z }, 0xffe600, 18);
           ctrl._spawnPopup(pos.x, pos.y + pl.curLift + 2.2, pos.z, `✅ +${pts}!`, '#00ff9d');
         } else {
           pl.ringMat.color.setHex(0xff2a54);
           pl.ringMat.emissive.setHex(0xff2a54);
+          pl.wobble = 0.85;
+          if (pv) pv.poseMode = 'hit';
           ctrl.scene.spawn3DShockwave({ x: pos.x, y: pos.y + pl.curLift, z: pos.z }, '#ff2a54');
           ctrl._spawnPopup(pos.x, pos.y + pl.curLift + 2.2, pos.z, '❌ MISS', '#ff2a54');
         }
@@ -2063,8 +2074,14 @@ export const GAMES_GROUP_A = {
           pl.hop = Math.max(0, pl.hop - dt * 1.4);
           jumpY = Math.sin(pl.hop * Math.PI) * 1.8;
           pv.group.rotation.y += 8 * dt;
+          pv.group.rotation.z = 0;
+        } else if (pl.wobble > 0) {
+          pl.wobble = Math.max(0, pl.wobble - dt * 1.5);
+          pv.group.rotation.z = Math.sin(pl.wobble * 24) * 0.35;
         } else {
+          pv.group.rotation.z = 0;
           pv.group.rotation.y = Math.sin(elapsed * 1.4 + idx) * 0.25;
+          if (revealTimer <= 0 && pv.poseMode !== 'idle') pv.poseMode = 'idle';
         }
         pv.group.position.set(base.x, base.y + pl.curLift + jumpY, base.z);
       });

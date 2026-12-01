@@ -3191,6 +3191,80 @@ export class ChaosScene {
     });
   }
 
+  async playSiphonBeamCutscene(fromPlayerIdx, toPlayerIdx, hexColor = '#00ff9d', isStarHeist = false, pace = 1.0) {
+    const pvFrom = this.playerVisuals[fromPlayerIdx];
+    const pvTo = this.playerVisuals[toPlayerIdx];
+    if (!pvFrom || !pvTo) return;
+
+    const a = pvFrom.group.position.clone().add(new THREE.Vector3(0, 1.35, 0));
+    const b = pvTo.group.position.clone().add(new THREE.Vector3(0, 1.35, 0));
+    const dir = new THREE.Vector3().subVectors(b, a);
+    const len = Math.max(0.2, dir.length());
+    const col = new THREE.Color(hexColor);
+    const dur = Math.max(360, Math.round((isStarHeist ? 1050 : 780) / pace));
+
+    // Glowing 3D Energy Tether Beam connecting Victim -> Attacker!
+    const beamMat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85 });
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(isStarHeist ? 0.22 : 0.14, isStarHeist ? 0.22 : 0.14, len, 10), beamMat);
+    beam.position.copy(a).addScaledVector(dir, 0.5);
+    beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+    this.scene.add(beam);
+
+    // Arcing 3D Stolen Star (for Star Siphon) or Golden Flux Orb Cluster!
+    const payload = new THREE.Mesh(
+      new THREE.OctahedronGeometry(isStarHeist ? 0.72 : 0.44, 0),
+      new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffaa00, emissiveIntensity: 1.9, metalness: 0.5, roughness: 0.15 })
+    );
+    payload.position.copy(a);
+    this.scene.add(payload);
+
+    pvFrom.poseMode = 'hit';
+    pvTo.poseMode = 'celebrate';
+    this.spawn3DShockwave(pvFrom.group.position, hexColor);
+    this._spawnBurstAt(a, col.getHex(), 22);
+
+    const mid = new THREE.Vector3().lerpVectors(a, b, 0.5);
+    this.cinematicFocus = {
+      pos: mid.clone(),
+      startTime: performance.now(),
+      endTime: performance.now() + dur + 180,
+      startYaw: this.userYaw
+    };
+
+    const toBaseY = pvTo.group.position.y;
+    await new Promise((resolve) => {
+      this.activeAnimations.push({
+        startTime: performance.now(),
+        duration: dur,
+        update: (t) => {
+          const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+          payload.position.lerpVectors(a, b, ease);
+          payload.position.y += Math.sin(t * Math.PI) * (isStarHeist ? 5.2 : 3.4);
+          payload.rotation.y = t * Math.PI * 6;
+          beamMat.opacity = 0.85 * (1 - t * 0.75);
+          pvFrom.group.rotation.z = Math.sin(t * Math.PI * 6) * 0.35 * (1 - t);
+          if (t > 0.65) {
+            const p = (t - 0.65) / 0.35;
+            pvTo.group.position.y = toBaseY + Math.sin(p * Math.PI) * 1.65;
+          }
+        },
+        done: () => {
+          this.scene.remove(beam, payload);
+          beam.geometry.dispose();
+          beamMat.dispose();
+          payload.geometry.dispose();
+          pvFrom.group.rotation.z = 0;
+          pvTo.group.position.y = toBaseY;
+          pvFrom.poseMode = 'idle';
+          pvTo.poseMode = 'idle';
+          this._spawnBurstAt(b, 0xffe600, isStarHeist ? 38 : 22);
+          this.spawn3DShockwave(pvTo.group.position, '#ffe600');
+          resolve();
+        }
+      });
+    });
+  }
+
   teleportPlayer(playerIdx, toTileId) {
     const pv = this.playerVisuals[playerIdx];
     const dest = this.board.tiles[toTileId];

@@ -995,6 +995,8 @@ export class GameEngine {
           if (stolen > 0) this._addFlux(player, stolen, player.tileId);
           this.scene.triggerShake(0.32, 0.25);
           this.ui.log(`${player.name} siphoned ${stolen}⚡ Flux from ${target.name}!`, '#00ff9d');
+          await this.scene.playSiphonBeamCutscene?.(target.id, player.id, '#00ff9d', false, this.hostFastForward ? 3.2 : 1.0);
+          if (sid !== this.sessionId) return;
         }
         break;
       }
@@ -1054,6 +1056,8 @@ export class GameEngine {
           this.scene.updateLeaderCrown?.(this.players);
           this.ui.showBanner(`🪝 STAR HEIST! ${player.name} STOLE ★ FROM ${target.name}!`, '#ff00c8');
           this.ui.log(`🪝 STAR SIPHON: ${player.name} stole 1 ★ Chaos Star from ${target.name}!`, '#ff00c8');
+          await this.scene.playSiphonBeamCutscene?.(target.id, player.id, '#ff00c8', true, this.hostFastForward ? 3.2 : 1.0);
+          if (sid !== this.sessionId) return;
         }
         break;
       }
