@@ -92,6 +92,7 @@ export class GameEngine {
 
     this.tileMines = new Map();
     this.fluxCaches = new Set();
+    this.usedHiddenTiles = new Set();
     this.starMarketCrashRounds = 0;
 
     this._pendingBranchResolver = null;
@@ -281,6 +282,7 @@ export class GameEngine {
     this.currentBranchOptions = [];
     this.tileMines = new Map();
     this.fluxCaches = new Set();
+    this.usedHiddenTiles = new Set();
     this.starMarketCrashRounds = 0;
 
     this._pendingBranchResolver = null;
@@ -451,6 +453,7 @@ export class GameEngine {
     this.currentBranchOptions = [];
     this.tileMines = new Map(Array.isArray(save.tileMines) ? save.tileMines : []);
     this.fluxCaches = new Set(Array.isArray(save.fluxCaches) ? save.fluxCaches : []);
+    this.usedHiddenTiles = new Set();
     this.starMarketCrashRounds = save.starMarketCrashRounds || 0;
     this.starTileId = save.starTileId ?? this._pickNextStarTile(null);
 
@@ -1566,6 +1569,27 @@ export class GameEngine {
         this.scene.spawnBurst(tile.id, meta.color, 18);
         const tag = sugarBonus ? ' (🍭 Sugar +2⚡)' : altBonus ? ` (Sky +${altBonus}⚡)` : '';
         this.ui.log(`${player.name} harvested +${gain}⚡ Flux${tag}.`, '#00e5ff');
+
+        // Iconic Mario Party Hidden Gold Block Surprise (~15% chance, once per tile per match)!
+        if (chainDepth === 0 && !this.usedHiddenTiles?.has(tile.id) && this.rand() < 0.15) {
+          this.usedHiddenTiles?.add(tile.id);
+          const giveItem = player.items.length < MAX_ITEMS && this.rand() < 0.45;
+          let rewardText = '+10⚡';
+          if (giveItem) {
+            const pool = ['DUAL_DICE', 'SHIELD', 'EMP_MINE'].filter((id) => ITEMS[id]);
+            const dropId = pool[Math.floor(this.rand() * pool.length)] || 'DUAL_DICE';
+            const drop = ITEMS[dropId];
+            player.items.push(drop.id);
+            rewardText = `${drop.icon} ${drop.name}`;
+          } else {
+            this._addFlux(player, 10, tile.id);
+          }
+          sfx.star();
+          this.ui.showBanner(`✨ HIDDEN GOLD BLOCK! ${player.name} FOUND ${rewardText}!`, '#ffe600');
+          this.ui.log(`✨ HIDDEN BLOCK: ${player.name} uncovered ${rewardText} on tile #${tile.id}!`, '#ffe600');
+          this.ui.renderState(this.getSnapshot());
+          await this.scene.playHiddenBlockCutscene?.(player.id, tile.id, rewardText, this.hostFastForward ? 2.6 : 1.0);
+        }
         break;
       }
 

@@ -1002,6 +1002,18 @@ function updateFromTvState(state) {
   }
 }
 
+// Live Emote Reaction Bar (works on your turn AND while watching rivals!)
+let lastEmoteAt = 0;
+document.querySelectorAll('[data-emote]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const now = Date.now();
+    if (now - lastEmoteAt < 500) return;
+    lastEmoteAt = now;
+    buzz(16);
+    socket.emit('mobile:control', { action: 'EMOTE', emoji: btn.dataset.emote });
+  });
+});
+
 // Controller action buttons
 $('btn-ctrl-roll').addEventListener('click', () => {
   buzz(22);

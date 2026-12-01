@@ -2247,6 +2247,16 @@ if (socket) {
       duelUI.strike();
       return;
     }
+    // 1. Live Phone Emote Reactions (works anytime during Lobby or Match!)
+    if (cmd.action === 'EMOTE' && typeof cmd.slot === 'number') {
+      const p = engine.players[cmd.slot] || localConfig[cmd.slot];
+      const hex = p?.hex || '#00e5ff';
+      sfx.click();
+      scene.spawnHeroEmoteBubble?.(cmd.slot, cmd.emoji || '🔥', hex);
+      return;
+    }
+
+    // 1b. Camera Toggle / Orbit (available to any couch player during match!)
     if (cmd.action === 'CAMERA_TOGGLE' && engine.phase !== 'IDLE') {
       $('btn-cam-toggle').click();
       broadcastTvStateToPhones(engine.getSnapshot());

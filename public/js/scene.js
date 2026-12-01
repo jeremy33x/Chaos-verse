@@ -3205,6 +3205,152 @@ export class ChaosScene {
     });
   }
 
+  spawnHeroEmoteBubble(playerIdx, emoji = '🔥', hexColor = '#00e5ff') {
+    const pv = this.playerVisuals[playerIdx];
+    if (!pv || typeof document === 'undefined') return;
+    const clean = String(emoji || '🔥').slice(0, 4);
+
+    // Crisp glossy speech-bubble CanvasTexture for the 3D Emote Sprite!
+    const c = document.createElement('canvas');
+    c.width = 160;
+    c.height = 160;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = 'rgba(11, 16, 36, 0.92)';
+    ctx.strokeStyle = hexColor;
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.arc(80, 74, 58, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.font = '72px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(clean, 80, 78);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+    const sprite = new THREE.Sprite(mat);
+    sprite.renderOrder = 32;
+    const basePos = pv.group.position.clone();
+    sprite.position.set(basePos.x, basePos.y + 3.1, basePos.z);
+    sprite.scale.set(0.1, 0.1, 1);
+    this.scene.add(sprite);
+
+    // Playful mini-hop on the hero + elastic floating emote bubble!
+    const startY = pv.group.position.y;
+    const prevPose = pv.poseMode;
+    if (!this.minigameActive) pv.poseMode = 'celebrate';
+    this.activeAnimations.push({
+      startTime: performance.now(),
+      duration: 2100,
+      update: (t) => {
+        const curP = pv.group.position;
+        const pop = t < 0.14 ? (t / 0.14) * 1.2 : t < 0.24 ? 1.2 - ((t - 0.14) / 0.1) * 0.2 : 1.0;
+        sprite.scale.set(1.85 * pop, 1.85 * pop, 1);
+        sprite.position.set(curP.x + Math.sin(t * 9) * 0.14, curP.y + 3.05 + t * 1.15, curP.z);
+        mat.opacity = t > 0.72 ? Math.max(0, 1 - (t - 0.72) / 0.28) : 1;
+        if (!this.minigameActive && t < 0.18) {
+          pv.group.position.y = startY + Math.sin((t / 0.18) * Math.PI) * 0.55;
+        }
+      },
+      done: () => {
+        this.scene.remove(sprite);
+        tex.dispose();
+        mat.dispose();
+        if (!this.minigameActive) {
+          pv.group.position.y = startY;
+          pv.poseMode = prevPose === 'hit' ? 'idle' : prevPose || 'idle';
+        }
+      }
+    });
+  }
+
+  playHiddenBlockCutscene(playerIdx, tileId, rewardText = '+10⚡', pace = 1.0) {
+    const pv = this.playerVisuals[playerIdx];
+    const tile = this.board.tiles[tileId];
+    if (!pv || !tile) return Promise.resolve();
+
+    // Gleaming Mario Party Golden "?" Hidden Block!
+    let blockTex = null;
+    if (typeof document !== 'undefined') {
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.strokeStyle = '#fffbeb';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(8, 8, 112, 112);
+      ctx.font = '900 84px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#78350f';
+      ctx.fillText('?', 66, 70);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText('?', 62, 66);
+      blockTex = new THREE.CanvasTexture(c);
+      blockTex.colorSpace = THREE.SRGBColorSpace;
+    }
+
+    const blockMat = new THREE.MeshStandardMaterial({
+      map: blockTex,
+      color: blockTex ? 0xffffff : 0xffe600,
+      emissive: 0xffaa00,
+      emissiveIntensity: 0.55,
+      roughness: 0.2,
+      metalness: 0.35
+    });
+    const blockGeo = new THREE.BoxGeometry(1.15, 1.15, 1.15);
+    const block = new THREE.Mesh(blockGeo, blockMat);
+    const basePos = pv.group.position.clone();
+    block.position.set(basePos.x, basePos.y + 2.6, basePos.z);
+    block.scale.setScalar(0.05);
+    this.scene.add(block);
+
+    const dur = Math.max(460, Math.round(1050 / pace));
+    const startY = pv.group.position.y;
+    let smashed = false;
+
+    return new Promise((resolve) => {
+      this.activeAnimations.push({
+        startTime: performance.now(),
+        duration: dur,
+        update: (t) => {
+          if (t < 0.38) {
+            const p = t / 0.38;
+            block.scale.setScalar(0.05 + p * 0.95);
+            block.rotation.y = p * Math.PI * 2;
+          } else if (t < 0.68) {
+            const p = (t - 0.38) / 0.3;
+            pv.group.position.y = startY + Math.sin(p * Math.PI) * 1.55;
+            pv.poseMode = 'celebrate';
+            if (p > 0.45 && !smashed) {
+              smashed = true;
+              block.visible = false;
+              this._spawnBurstAt(new THREE.Vector3(basePos.x, basePos.y + 2.6, basePos.z), 0xffe600, 34);
+              this.spawnShockwave(tileId, '#ffe600');
+              this.triggerShake(0.32, 0.2);
+              this.spawnFloatingText(tileId, `✨ HIDDEN BLOCK! ${rewardText}`, '#ffe600', playerIdx);
+            }
+          } else {
+            pv.group.position.y = startY;
+          }
+        },
+        done: () => {
+          this.scene.remove(block);
+          blockGeo.dispose();
+          blockMat.dispose();
+          if (blockTex) blockTex.dispose();
+          pv.group.position.y = startY;
+          pv.poseMode = 'idle';
+          resolve();
+        }
+      });
+    });
+  }
+
   playHazardHitCutscene(playerIdx, pace = 1.0) {
     const pv = this.playerVisuals[playerIdx];
     if (!pv) return Promise.resolve();
