@@ -861,6 +861,233 @@ export class ChaosScene {
     }
   }
 
+  // ==================== SCULPTED 3D BIOME LANDMASSES & BRIDGE SUPPORTS ====================
+  // Grounds every board in unmistakable LEGO Party / Mario Party 3D terrain islands, mesas, peaks & rooftops!
+  _buildBiomeLandmasses(biome) {
+    const landmasses = this.board?.landmasses || [];
+    if (!landmasses.length) return;
+    const floorY = -4.2;
+
+    landmasses.forEach((lm, idx) => {
+      const g = new THREE.Group();
+      const topY = lm.y - 0.36;
+      const height = Math.max(1.8, topY - floorY);
+      const r = lm.r || 6.8;
+
+      if (lm.kind === 'island') {
+        // 🌴 Layered Tropical Beach Island (Warm Sand Bank + Lush Green Turf Plateau + Rock Ring)
+        const sand = new THREE.Mesh(
+          new THREE.CylinderGeometry(r * 0.96, r * 1.24, height, 14),
+          new THREE.MeshStandardMaterial({ color: 0xf4d58d, roughness: 0.72, metalness: 0.05 })
+        );
+        sand.position.set(lm.x, floorY + height / 2, lm.z);
+        sand.receiveShadow = true;
+
+        const grass = new THREE.Mesh(
+          new THREE.CylinderGeometry(r * 0.82, r * 0.92, 0.55, 14),
+          new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.52, metalness: 0.06 })
+        );
+        grass.position.set(lm.x, topY - 0.08, lm.z);
+        grass.receiveShadow = true;
+
+        const foam = new THREE.Mesh(
+          new THREE.TorusGeometry(r * 1.24, 0.22, 8, 28),
+          new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.78 })
+        );
+        foam.rotation.x = Math.PI / 2;
+        foam.position.set(lm.x, floorY + 0.14, lm.z);
+        g.add(sand, grass, foam);
+      } else if (lm.kind === 'mountain') {
+        // ❄️ Faceted 3D Snow-Capped Glacier Mountain Terrace + Translucent Ice Band!
+        const rockBase = new THREE.Mesh(
+          new THREE.CylinderGeometry(r * 0.86, r * 1.38, height, 7),
+          new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.65, metalness: 0.15, flatShading: true })
+        );
+        rockBase.position.set(lm.x, floorY + height / 2, lm.z);
+        rockBase.receiveShadow = true;
+
+        const snowCap = new THREE.Mesh(
+          new THREE.CylinderGeometry(r * 0.89, r * 0.96, 0.95, 7),
+          new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.32, metalness: 0.08, flatShading: true })
+        );
+        snowCap.position.set(lm.x, topY - 0.32, lm.z);
+        snowCap.receiveShadow = true;
+
+        const iceCollar = new THREE.Mesh(
+          new THREE.TorusGeometry(r * 0.95, 0.28, 6, 14),
+          new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x38bdf8, emissiveIntensity: 0.45, roughness: 0.15, metalness: 0.3 })
+        );
+        iceCollar.rotation.x = Math.PI / 2;
+        iceCollar.position.set(lm.x, topY - 0.9, lm.z);
+        g.add(rockBase, snowCap, iceCollar);
+      } else if (lm.kind === 'mesa') {
+        // 🌋 Jagged Volcanic Basalt Fortress Mesa + Glowing Molten Lava Base Collar!
+        const basalt = new THREE.Mesh(
+          new THREE.CylinderGeometry(r * 0.88, r * 1.28, height, 6),
+          new THREE.MeshStandardMaterial({ color: 0x261513, roughness: 0.85, metalness: 0.25, flatShading: true })
+        );
+        basalt.position.set(lm.x, floorY + height / 2, lm.z);
+        basalt.receiveShadow = true;
+
+        const magmaRing = new THREE.Mesh(
+          new THREE.TorusGeometry(r * 1.24, 0.34, 8, 18),
+          new THREE.MeshBasicMaterial({ color: 0xff5500 })
+        );
+        magmaRing.rotation.x = Math.PI / 2;
+        magmaRing.position.set(lm.x, floorY + 0.22, lm.z);
+
+        const capTrim = new THREE.Mesh(
+          new THREE.TorusGeometry(r * 0.88, 0.14, 6, 12),
+          new THREE.MeshBasicMaterial({ color: 0xffaa00 })
+        );
+        capTrim.rotation.x = Math.PI / 2;
+        capTrim.position.set(lm.x, topY - 0.06, lm.z);
+        g.add(basalt, magmaRing, capTrim);
+      } else if (lm.kind === 'cloud') {
+        // ☁️ Fluffy Multi-Puff 3D Floating Cloud Island + Golden Marble Courtyard Disc!
+        const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72, metalness: 0.02 });
+        const slab = new THREE.Mesh(
+          new THREE.CylinderGeometry(r * 0.82, r * 0.76, 0.55, 20),
+          new THREE.MeshStandardMaterial({ color: 0xfef9c3, roughness: 0.28, metalness: 0.2 })
+        );
+        slab.position.set(lm.x, topY - 0.12, lm.z);
+        slab.receiveShadow = true;
+        g.add(slab);
+
+        const goldRim = new THREE.Mesh(
+          new THREE.TorusGeometry(r * 0.82, 0.14, 8, 28),
+          new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 0.5, metalness: 0.7, roughness: 0.2 })
+        );
+        goldRim.rotation.x = Math.PI / 2;
+        goldRim.position.set(lm.x, topY + 0.02, lm.z);
+        g.add(goldRim);
+
+        for (let p = 0; p < 7; p++) {
+          const pa = (p / 7) * Math.PI * 2;
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(r * 0.42, 12, 10), cloudMat);
+          puff.scale.set(1.15, 0.62, 1.15);
+          puff.position.set(lm.x + Math.cos(pa) * r * 0.62, topY - 1.05 - (p % 2) * 0.35, lm.z + Math.sin(pa) * r * 0.62);
+          g.add(puff);
+        }
+        const corePuff = new THREE.Mesh(new THREE.SphereGeometry(r * 0.62, 12, 10), cloudMat);
+        corePuff.scale.set(1.1, 0.55, 1.1);
+        corePuff.position.set(lm.x, topY - 1.35, lm.z);
+        g.add(corePuff);
+      } else if (lm.kind === 'manor') {
+        // 🎃 Gothic Cobblestone Manor Wing Plinth + Eerie Emerald Trim!
+        const plinth = new THREE.Mesh(
+          new THREE.CylinderGeometry(r * 0.9, r * 1.08, height, 4),
+          new THREE.MeshStandardMaterial({ color: 0x261c38, roughness: 0.8, metalness: 0.2, flatShading: true })
+        );
+        plinth.rotation.y = Math.PI / 4;
+        plinth.position.set(lm.x, floorY + height / 2, lm.z);
+        plinth.receiveShadow = true;
+
+        const ghostTrim = new THREE.Mesh(
+          new THREE.TorusGeometry(r * 0.92, 0.14, 6, 4),
+          new THREE.MeshBasicMaterial({ color: idx % 2 === 0 ? 0x4ade80 : 0xf97316 })
+        );
+        ghostTrim.rotation.x = Math.PI / 2;
+        ghostTrim.rotation.z = Math.PI / 4;
+        ghostTrim.position.set(lm.x, topY - 0.05, lm.z);
+        g.add(plinth, ghostTrim);
+      } else if (lm.kind === 'cake') {
+        // 🍭 Layered Pastel Frosted Cake Island + Chunky White Icing Rim!
+        const cakeCols = [0xff85c0, 0xfde047, 0x5eead4];
+        const sponge = new THREE.Mesh(
+          new THREE.CylinderGeometry(r * 0.92, r * 0.98, Math.min(height, 4.4), 20),
+          new THREE.MeshStandardMaterial({ color: cakeCols[idx % cakeCols.length], roughness: 0.38, metalness: 0.05 })
+        );
+        const cakeH = Math.min(height, 4.4);
+        sponge.position.set(lm.x, topY - cakeH / 2, lm.z);
+        sponge.receiveShadow = true;
+
+        const icing = new THREE.Mesh(
+          new THREE.TorusGeometry(r * 0.91, 0.36, 10, 24),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.22, metalness: 0.08 })
+        );
+        icing.rotation.x = Math.PI / 2;
+        icing.position.set(lm.x, topY - 0.08, lm.z);
+        g.add(sponge, icing);
+      } else if (lm.kind === 'rooftop') {
+        // 🌃 Sleek Dark Metallic Skyscraper Rooftop Deck + Glowing Neon Edge Strip!
+        const roofW = r * 1.72;
+        const bldg = new THREE.Mesh(
+          new THREE.BoxGeometry(roofW, height, roofW),
+          new THREE.MeshStandardMaterial({ color: 0x0d1428, roughness: 0.32, metalness: 0.78 })
+        );
+        bldg.position.set(lm.x, floorY + height / 2, lm.z);
+        bldg.receiveShadow = true;
+
+        const neonEdge = new THREE.Mesh(
+          new THREE.BoxGeometry(roofW + 0.16, 0.22, roofW + 0.16),
+          new THREE.MeshBasicMaterial({ color: idx % 2 === 0 ? 0x00e5ff : 0xff00c8 })
+        );
+        neonEdge.position.set(lm.x, topY - 0.14, lm.z);
+        g.add(bldg, neonEdge);
+      } else {
+        // 💠 Classic v1.0 Floating Retro Holographic Prism Pedestal!
+        const prism = new THREE.Mesh(
+          new THREE.CylinderGeometry(r * 0.85, r * 0.45, Math.min(height, 3.8), 6),
+          new THREE.MeshStandardMaterial({ color: 0x161f38, roughness: 0.25, metalness: 0.82 })
+        );
+        const pH = Math.min(height, 3.8);
+        prism.position.set(lm.x, topY - pH / 2, lm.z);
+
+        const holo = new THREE.Mesh(
+          new THREE.TorusGeometry(r * 0.88, 0.12, 6, 6),
+          new THREE.MeshBasicMaterial({ color: idx % 2 === 0 ? 0x00e5ff : 0xff2a54 })
+        );
+        holo.rotation.x = Math.PI / 2;
+        holo.position.set(lm.x, topY - 0.06, lm.z);
+        g.add(prism, holo);
+      }
+
+      this.boardGroup.add(g);
+    });
+  }
+
+  // Drops biome-styled bridge stilts / marble columns / lava struts / neon pylons under elevated roads!
+  _buildBridgeSupports(biome) {
+    const tiles = this.board?.tiles || [];
+    const landmasses = this.board?.landmasses || [];
+    const floorY = -4.2;
+
+    const pillarCol =
+      biome === 'tropical'
+        ? 0x7c4a1d
+        : biome === 'frost'
+        ? 0x93c5fd
+        : biome === 'volcano'
+        ? 0x2a1814
+        : biome === 'sky'
+        ? 0xf5f5f4
+        : biome === 'haunted'
+        ? 0x322548
+        : biome === 'candy'
+        ? 0xffffff
+        : 0x1e293b;
+
+    const pillarMat = new THREE.MeshStandardMaterial({
+      color: pillarCol,
+      roughness: biome === 'cyber' || biome === 'classic_v1' ? 0.3 : 0.65,
+      metalness: biome === 'cyber' || biome === 'classic_v1' ? 0.78 : 0.15
+    });
+
+    tiles.forEach((t, idx) => {
+      // Place support stilts on every 2nd bridge tile not already resting on a landmass!
+      if (idx % 2 !== 0 && t.type !== 'NEXUS') return;
+      if (biome === 'sky' && t.y > 4.0) return; // Upper cloud bridges float magically!
+      const insideLand = landmasses.some((lm) => Math.hypot(t.x - lm.x, t.z - lm.z) < lm.r * 0.88);
+      if (insideLand) return;
+      const h = t.y - 0.25 - floorY;
+      if (h < 1.0) return;
+      const stilt = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, h, 8), pillarMat);
+      stilt.position.set(t.x, floorY + h / 2, t.z);
+      this.boardGroup.add(stilt);
+    });
+  }
+
   // ==================== ORGANIC INTERIOR BOARD DIORAMA PROPS ====================
   // Scatters Mario/Pummel/LEGO-style 3D props into open pockets INSIDE the board roads (never overlapping tiles!)
   _buildInteriorDioramaProps(biome, wScale = 1.0) {
@@ -1107,6 +1334,8 @@ export class ChaosScene {
         child.position.z *= wScale;
       });
     }
+    this._buildBiomeLandmasses(this.board.biome);
+    this._buildBridgeSupports(this.board.biome);
     this._buildInteriorDioramaProps(this.board.biome, wScale);
 
     // Configure Live Biome Weather Particles
@@ -1279,33 +1508,34 @@ export class ChaosScene {
       this.landmarkGroup.add(v1Torus, v1Strip);
       this.nexusRings.push(v1Torus, v1Strip);
     } else {
-      // Cyber Metro Central Monolith Tower
+      // Cyber Metro Central Monolith Core (sits cleanly beneath the elevated Sky Monorail!)
       const monolith = new THREE.Mesh(
-        new THREE.BoxGeometry(2.8, 12, 2.8),
+        new THREE.BoxGeometry(2.8, 6.4, 2.8),
         new THREE.MeshStandardMaterial({ color: 0x0b152a, metalness: 0.9, roughness: 0.2 })
       );
-      monolith.position.set(0, 0.2, 0);
+      monolith.position.set(0, -1.6, 0);
       this.landmarkGroup.add(monolith);
 
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < 3; i++) {
         const ring = new THREE.Mesh(
           new THREE.TorusGeometry(2.6 + i * 0.45, 0.06, 8, 4),
           new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x00ffea : 0xffe600, transparent: true, opacity: 0.72 })
         );
         ring.rotation.x = Math.PI / 2;
-        ring.position.y = -2.2 + i * 2.5;
+        ring.position.y = -2.4 + i * 1.65;
         this.landmarkGroup.add(ring);
         this.nexusRings.push(ring);
       }
     }
 
     // Build Biome-Styled Tracks (Wood / Ice / Obsidian / Marble / Slate / Cyber)
+    const isCityGrid = this.board.layoutStyle === 'city_grid';
     this.board.tracks.forEach((tr) => {
       const pts = tr.ids.map((id) => {
         const t = this.board.tiles[id];
         return new THREE.Vector3(t.x, t.y - 0.25, t.z);
       });
-      const curve = new THREE.CatmullRomCurve3(pts, tr.closed, 'catmullrom', 0.45);
+      const curve = new THREE.CatmullRomCurve3(pts, tr.closed, 'catmullrom', isCityGrid ? 0.08 : 0.45);
       const trackMesh = new THREE.Mesh(
         new THREE.TubeGeometry(curve, tr.closed ? 120 : 64, 0.56, 10, tr.closed),
         new THREE.MeshStandardMaterial({
@@ -1320,7 +1550,7 @@ export class ChaosScene {
         const t = this.board.tiles[id];
         return new THREE.Vector3(t.x, t.y + 0.08, t.z);
       });
-      const railCurve = new THREE.CatmullRomCurve3(railPts, tr.closed, 'catmullrom', 0.45);
+      const railCurve = new THREE.CatmullRomCurve3(railPts, tr.closed, 'catmullrom', isCityGrid ? 0.08 : 0.45);
       const railMesh = new THREE.Mesh(
         new THREE.TubeGeometry(railCurve, tr.closed ? 120 : 64, 0.1, 8, tr.closed),
         new THREE.MeshBasicMaterial({ color: tr.color })
@@ -1328,23 +1558,37 @@ export class ChaosScene {
       this.boardGroup.add(railMesh);
     });
 
+    // Biome-Specific Sculpted Tile Pad Shapes (Hexagons / Flagstones / Cookies / Marble Medallions / Cyber Squares!)
+    const padShapeByBiome = {
+      tropical: { sides: 16, rimSides: 24, rot: 0 },
+      frost: { sides: 6, rimSides: 6, rot: Math.PI / 6 },
+      volcano: { sides: 5, rimSides: 5, rot: 0 },
+      sky: { sides: 20, rimSides: 28, rot: 0 },
+      haunted: { sides: 4, rimSides: 4, rot: Math.PI / 4 },
+      candy: { sides: 12, rimSides: 24, rot: 0 },
+      cyber: { sides: 4, rimSides: 4, rot: Math.PI / 4 },
+      classic_v1: { sides: 4, rimSides: 4, rot: Math.PI / 4 }
+    };
+    const padShape = padShapeByBiome[this.board.biome] || { sides: 8, rimSides: 24, rot: 0 };
+
     // Build Biome-Styled Tile Pads
     this.board.tiles.forEach((tile) => {
       const meta = TILE_TYPES[tile.type];
       const isNexus = tile.type === 'NEXUS';
-      const padRadius = isNexus ? 1.68 : 1.16;
+      const padRadius = isNexus ? 1.72 : 1.18;
 
       const tileGroup = new THREE.Group();
       tileGroup.position.set(tile.x, tile.y, tile.z);
 
       const baseMesh = new THREE.Mesh(
-        new THREE.CylinderGeometry(padRadius, padRadius * 1.1, 0.44, 8),
+        new THREE.CylinderGeometry(padRadius, padRadius * 1.12, 0.46, padShape.sides),
         new THREE.MeshStandardMaterial({
           color: theme.padBase ?? 0x141d38,
-          roughness: theme.daylight ? 0.5 : 0.28,
-          metalness: theme.daylight ? 0.18 : 0.85
+          roughness: theme.daylight ? 0.42 : 0.26,
+          metalness: theme.daylight ? 0.18 : 0.82
         })
       );
+      baseMesh.rotation.y = padShape.rot;
       baseMesh.receiveShadow = true;
       baseMesh.castShadow = true;
       baseMesh.position.y = -0.02;
@@ -1353,7 +1597,7 @@ export class ChaosScene {
       this.tilePickTargets.push(baseMesh);
 
       const topDisc = new THREE.Mesh(
-        new THREE.CircleGeometry(padRadius * 0.9, 24),
+        new THREE.CircleGeometry(padRadius * 0.84, 24),
         new THREE.MeshBasicMaterial({ map: createTileLabelTexture(meta.short, meta.hex, theme.padTopBg || '#0d1226') })
       );
       topDisc.rotation.x = -Math.PI / 2;
@@ -1365,8 +1609,9 @@ export class ChaosScene {
         emissive: meta.color,
         emissiveIntensity: isNexus ? 1.9 : 1.3
       });
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(padRadius * 0.98, isNexus ? 0.11 : 0.08, 10, 24), rimMat);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(padRadius * 0.98, isNexus ? 0.11 : 0.08, 10, padShape.rimSides), rimMat);
       rim.rotation.x = Math.PI / 2;
+      rim.rotation.z = padShape.rot;
       rim.position.y = 0.17;
       tileGroup.add(rim);
 

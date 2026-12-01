@@ -167,9 +167,16 @@ const duelUI = {
 };
 
 // ==================== PREVIEW SCENE HELPER ====================
-function refreshLobbyPreview(boardId = selectedBoardId, boardSize = selectedBoardSize) {
-  scene.loadBoard(boardId, boardSize);
-  const b = getBoard(boardId, boardSize);
+let previewBoardSeed = Math.floor(Math.random() * 900000) + 100000;
+
+function rerollPreviewSeed() {
+  previewBoardSeed = Math.floor(Math.random() * 900000) + 100000;
+  return previewBoardSeed;
+}
+
+function refreshLobbyPreview(boardId = selectedBoardId, boardSize = selectedBoardSize, seed = previewBoardSeed) {
+  scene.loadBoard(boardId, boardSize, seed);
+  const b = getBoard(boardId, boardSize, seed);
   sfx.setBiome(b.biome);
   document.documentElement.style.setProperty('--cyan', b.accent || '#00e5ff');
   const previewPlayers = localConfig.map((p, idx) => ({
@@ -264,14 +271,15 @@ function renderBoardPickers() {
 
   renderInto('local-board-picker', selectedBoardId, (id) => {
     selectedBoardId = id;
+    rerollPreviewSeed();
     renderBoardPickers();
-    refreshLobbyPreview(id, selectedBoardSize);
+    refreshLobbyPreview(id, selectedBoardSize, previewBoardSeed);
     broadcastTvStateToPhones(engine.getSnapshot());
   });
 
-  const activeBoard = getBoard(selectedBoardId, selectedBoardSize);
+  const activeBoard = getBoard(selectedBoardId, selectedBoardSize, previewBoardSeed);
   const sizeMeta = BOARD_SIZES[selectedBoardSize] || BOARD_SIZES.standard;
-  $('local-board-gimmick').textContent = `${sizeMeta.icon} ${activeBoard.tiles.length} Tiles (${sizeMeta.label}) · ⚡ ${activeBoard.gimmick}`;
+  $('local-board-gimmick').textContent = `${sizeMeta.icon} ${activeBoard.tiles.length} Tiles (${sizeMeta.label}) · 🎲 Map #${previewBoardSeed} · ⚡ ${activeBoard.gimmick}`;
 
   if (currentRoom) {
     renderInto('online-board-picker', currentRoom.boardId, (id) => {
@@ -1127,6 +1135,26 @@ $('btn-classic-preset').addEventListener('click', () => {
   uiCallbacks.showBanner('💠 CLASSIC v1.0 MAYHEM PRESET LOADED!', '#ff2a54');
 });
 
+$('btn-random-world')?.addEventListener('click', () => {
+  sfx.diceLand(6);
+  const others = BOARD_LIST.filter((b) => b.id !== selectedBoardId);
+  const pick = others[Math.floor(Math.random() * others.length)] || BOARD_LIST[0];
+  selectedBoardId = pick.id;
+  rerollPreviewSeed();
+  renderBoardPickers();
+  refreshLobbyPreview(selectedBoardId, selectedBoardSize, previewBoardSeed);
+  broadcastTvStateToPhones(engine.getSnapshot());
+  uiCallbacks.showBanner(`🎲 ${pick.name} (#${previewBoardSeed})!`, pick.accent || '#ffe600');
+});
+
+$('btn-reroll-map')?.addEventListener('click', () => {
+  sfx.diceLand(4);
+  rerollPreviewSeed();
+  renderBoardPickers();
+  refreshLobbyPreview(selectedBoardId, selectedBoardSize, previewBoardSeed);
+  uiCallbacks.showBanner(`🎲 NEW RANDOM LAYOUT #${previewBoardSeed}!`, '#00e5ff');
+});
+
 $('local-round-picker').querySelectorAll('.round-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     sfx.click();
@@ -1210,6 +1238,8 @@ $('btn-start-local').addEventListener('click', () => {
     mutators: { ...localMutators }
   };
   enterGameUI(null);
+  const matchSeed = previewBoardSeed;
+  rerollPreviewSeed();
   engine.startMatch({
     players,
     boardId: selectedBoardId,
@@ -1220,7 +1250,7 @@ $('btn-start-local').addEventListener('click', () => {
     teamMode: localTeamMode,
     mutators: { ...localMutators },
     mode: 'local',
-    seed: Date.now()
+    seed: matchSeed
   });
 });
 
@@ -1957,9 +1987,10 @@ if (socket) {
       if (cmd.slot === 0) {
         if (cmd.action === 'LOBBY_SET_BOARD' && BOARD_LIST.some((b) => b.id === cmd.boardId)) {
           selectedBoardId = cmd.boardId;
+          rerollPreviewSeed();
           sfx.click();
           renderBoardPickers();
-          refreshLobbyPreview(selectedBoardId, selectedBoardSize);
+          refreshLobbyPreview(selectedBoardId, selectedBoardSize, previewBoardSeed);
           broadcastTvStateToPhones(engine.getSnapshot());
         } else if (cmd.action === 'LOBBY_SET_SIZE' && BOARD_SIZES[cmd.boardSize]) {
           selectedBoardSize = cmd.boardSize;
