@@ -386,8 +386,8 @@ function renderMinigameController(mg, me = null) {
     return;
   }
 
-  // 1. FULL-SCREEN 2×2 NETFLIX / JACKBOX TRIVIA DECK
-  if (gameId === 'TRIVIA_BLITZ' && mg?.trivia) {
+  // 1. FULL-SCREEN 2×2 NETFLIX / JACKBOX TRIVIA & FLAG SIGNAL DECK
+  if ((gameId === 'TRIVIA_BLITZ' || gameId === 'SHY_FLAG_COPY') && mg?.trivia) {
     renderedMgMode = 'TRIVIA';
     const tr = mg.trivia;
     const myPick = tr.pickedBySlot?.[mySlot];

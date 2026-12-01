@@ -9,12 +9,14 @@ import { getMedalForScore, recordArcadeHighScore } from './profile.js';
 import { MINIGAME_ROSTER, BIOME_3D_MATS } from './minigameData.js';
 import { GAMES_GROUP_A } from './minigameGamesA.js';
 import { GAMES_GROUP_B } from './minigameGamesB.js';
+import { GAMES_GROUP_C } from './minigameGamesC.js';
 
 export { MINIGAME_ROSTER };
 
 const ALL_GAMES = {
   ...GAMES_GROUP_A,
-  ...GAMES_GROUP_B
+  ...GAMES_GROUP_B,
+  ...GAMES_GROUP_C
 };
 
 export class ArcadeMinigameController {

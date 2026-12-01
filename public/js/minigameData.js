@@ -179,6 +179,95 @@ export const MINIGAME_ROSTER = [
     color: '#f43f5e',
     controlMode: 'DRAW',
     actionLabel: '⚡ DRAW!'
+  },
+  // ==================== 8 BIG-3 EXPANSION CLASSICS (MARIO · LEGO · PUMMEL) ====================
+  {
+    id: 'SNOWBALL_SUMMIT',
+    title: 'AVALANCHE BOULDER DODGE',
+    shortName: 'Avalanche Dodge',
+    icon: '❄️',
+    subtitle: 'Weave between giant rolling 3D boulders, JUMP small ice balls & scoop Golden Flags!',
+    badge: '3D · DODGE',
+    color: '#7dd3fc',
+    controlMode: 'STICK',
+    actionLabel: '🦘 JUMP'
+  },
+  {
+    id: 'SAFE_ZONE_SHUFFLE',
+    title: 'CEILING CRUSH CUTOUT',
+    shortName: 'Ceiling Crush',
+    icon: '🏗️',
+    subtitle: 'Sprint & shove rivals out of the shrinking green safe cutouts before the 3D press SLAMS down!',
+    badge: '3D · SURVIVAL',
+    color: '#00ff9d',
+    controlMode: 'STICK',
+    actionLabel: '💥 SHOVE'
+  },
+  {
+    id: 'TANK_ARENA',
+    title: 'RICOCHET HOVER-TANKS',
+    shortName: 'Hover-Tanks',
+    icon: '💥',
+    subtitle: 'Fire bouncing 3D plasma shells off arena cover walls to knock out rival hover-tanks!',
+    badge: '3D · BATTLE',
+    color: '#f97316',
+    controlMode: 'STICK',
+    actionLabel: '🔥 FIRE'
+  },
+  {
+    id: 'LIGHTNING_SNAKE',
+    title: 'NEON LIGHT-CYCLES',
+    shortName: 'Light-Cycles',
+    icon: '🏍️',
+    subtitle: 'Leave glowing 3D energy walls behind you! Boost to cut rivals off without crashing!',
+    badge: '3D · TRON',
+    color: '#00e5ff',
+    controlMode: 'STICK',
+    actionLabel: '⚡ BOOST'
+  },
+  {
+    id: 'BOULDER_RUN',
+    title: 'TEMPLE BOULDER ESCAPE',
+    shortName: 'Boulder Escape',
+    icon: '🪨',
+    subtitle: 'Outrun a colossal spinning 3D temple boulder! Dodge floor spikes, grab idols & DASH to the gate!',
+    badge: '3D · CHASE',
+    color: '#f59e0b',
+    controlMode: 'STICK',
+    actionLabel: '💨 DASH'
+  },
+  {
+    id: 'SHY_FLAG_COPY',
+    title: 'CAPTAIN FLAG SIGNAL',
+    shortName: 'Flag Signal',
+    icon: '🚩',
+    subtitle: 'Match the 3D Robot Captain’s raised color flag fastest on Phone 4-Pad, Xbox (X/Y/A/B) or Keys 1–4!',
+    badge: '3D · REFLEX',
+    color: '#ec4899',
+    controlMode: 'TRIVIA',
+    actionLabel: '🚩 MATCH'
+  },
+  {
+    id: 'RING_DIVE',
+    title: 'SKY-RING FREEFALL',
+    shortName: 'Sky-Ring Dive',
+    icon: '🪂',
+    subtitle: 'Skydive through glowing Cyan & Gold 3D sky rings while dodging crackling Red Storm Clouds!',
+    badge: '3D · FREEFALL',
+    color: '#38bdf8',
+    controlMode: 'STICK',
+    actionLabel: '🚀 DIVE'
+  },
+  {
+    id: 'FRUIT_CATCH',
+    title: 'ANVIL & DIAMOND RAIN',
+    shortName: 'Diamond Rain',
+    icon: '💎',
+    subtitle: 'Catch falling 3D Stars & Rainbow Diamonds — dodge Iron Anvils & shove rivals under red shadows!',
+    badge: '3D · COLLECT',
+    color: '#ffe600',
+    controlMode: 'STICK',
+    actionLabel: '💥 SHOVE'
   }
 ];
 
