@@ -1160,6 +1160,10 @@ export class ChaosScene {
           const flame = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
           flame.position.y = 4.4;
           g.add(pole, flame);
+          this.ambientProps.push({ mesh: flame, kind: 'float', baseY: 4.4, amp: 0.16, speed: 6.5, phase: idx });
+        }
+        if (idx % 2 === 0) {
+          this.ambientProps.push({ mesh: g, kind: 'sway', amp: 0.055, speed: 1.7, phase: idx * 0.9 });
         }
       } else if (biome === 'frost') {
         const snowMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 });
@@ -1190,6 +1194,7 @@ export class ChaosScene {
         );
         crystal.position.y = 4.9;
         g.add(spire, crystal);
+        this.ambientProps.push({ mesh: crystal, kind: 'spinFloat', baseY: 4.9, amp: 0.28, speed: 2.8, phase: idx });
       } else if (biome === 'sky') {
         const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92 });
         for (let c = 0; c < 3; c++) {
@@ -1205,6 +1210,8 @@ export class ChaosScene {
         const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
         orb.position.y = 5.4;
         g.add(pillar, orb);
+        this.ambientProps.push({ mesh: orb, kind: 'spinFloat', baseY: 5.4, amp: 0.3, speed: 2.6, phase: idx });
+        this.ambientProps.push({ mesh: g, kind: 'float', baseY: -3.6, amp: 0.25, speed: 1.4, phase: idx * 0.8 });
       } else if (biome === 'haunted') {
         if (idx % 2 === 0) {
           const pump = new THREE.Mesh(
@@ -1224,6 +1231,7 @@ export class ChaosScene {
           const wisp = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), new THREE.MeshBasicMaterial({ color: 0x4ade80 }));
           wisp.position.set(0, 3.8, 0);
           g.add(stone, wisp);
+          this.ambientProps.push({ mesh: wisp, kind: 'float', baseY: 3.8, amp: 0.42, speed: 3.0, phase: idx * 1.1 });
         }
       } else if (biome === 'candy') {
         const cols = [0xff4da6, 0x2dd4bf, 0xfbbf24, 0xc084fc];
@@ -1238,6 +1246,7 @@ export class ChaosScene {
           head.rotation.x = Math.PI / 2;
           head.position.y = 4.6;
           g.add(stick, head);
+          this.ambientProps.push({ mesh: head, kind: 'spin', speed: 1.5, phase: idx });
         } else {
           const gum = new THREE.Mesh(
             new THREE.SphereGeometry(1.5, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
@@ -1258,6 +1267,7 @@ export class ChaosScene {
         ring.rotation.x = Math.PI / 2;
         ring.position.y = 4.5;
         g.add(spire, ring);
+        this.ambientProps.push({ mesh: ring, kind: 'spinFloat', baseY: 4.5, amp: 0.24, speed: 2.4, phase: idx });
       }
 
       this.sceneryGroup.add(g);
@@ -1279,6 +1289,7 @@ export class ChaosScene {
     this.portalRings = [];
     this.portalUniforms = [];
     this.nexusRings = [];
+    this.ambientProps = [];
     this.highlightedTileIds.clear();
     this._clearBranchArrows();
     this.syncTileMines(new Map());
@@ -3648,6 +3659,23 @@ export class ChaosScene {
     this.portalRings.forEach((ring, i) => {
       ring.rotation.y = elapsed * (i % 2 === 0 ? 1.6 : -1.6);
     });
+
+    // Living Biome Ambient Motion (Swaying Palms, Spinning Lollipops, Floating Wisps & Magma Crystals!)
+    if (this.ambientProps && this.ambientProps.length > 0 && !this.minigameActive) {
+      for (let i = 0; i < this.ambientProps.length; i++) {
+        const ap = this.ambientProps[i];
+        if (ap.kind === 'sway') {
+          ap.mesh.rotation.z = Math.sin(elapsed * ap.speed + ap.phase) * ap.amp;
+        } else if (ap.kind === 'float') {
+          ap.mesh.position.y = ap.baseY + Math.sin(elapsed * ap.speed + ap.phase) * ap.amp;
+        } else if (ap.kind === 'spin') {
+          ap.mesh.rotation.y = elapsed * ap.speed + ap.phase;
+        } else if (ap.kind === 'spinFloat') {
+          ap.mesh.rotation.y = elapsed * ap.speed + ap.phase;
+          ap.mesh.position.y = ap.baseY + Math.sin(elapsed * ap.speed + ap.phase) * ap.amp;
+        }
+      }
+    }
 
     // Bob & gently spin the Mario-Party Ready-to-Punch 3D Dice Block(s) above the active player!
     if (this.readyDiceGroup && this.readyDiceGroup.visible && !this.minigameActive && this.readyDicePlayerIdx != null) {

@@ -1870,6 +1870,7 @@ function broadcastTvStateToPhones(state) {
       shape: p.shape,
       stars: p.stars || 0,
       flux: p.flux ?? 12,
+      distToStar: state.starDistances?.[idx] ?? null,
       ultCharge: p.ultCharge || 0,
       ultName: p.ultName || 'ULTIMATE',
       items: (p.items || []).map((id) => ({ id, icon: ITEMS[id]?.icon || '📦', name: ITEMS[id]?.name || id }))

@@ -1693,14 +1693,20 @@ export const GAMES_GROUP_B = {
 
     duelists.forEach((d) => ctrl._syncDropShadow(d.shadow, d.x, 0, 0));
 
-    // Animated 3D Decoy Bird that swoops across the screen on FAKE-OUTS!
+    // Animated 3D Decoy Bird + Spaghetti-Western Rolling Tumbleweed!
     const decoyBird = new THREE.Mesh(
       new THREE.OctahedronGeometry(0.65, 0),
       new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffaa00, emissiveIntensity: 1.5 })
     );
     decoyBird.visible = false;
-    ctrl.scene.minigameGroup.add(decoyBird);
+    const tumbleweed = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(0.62, 0),
+      new THREE.MeshStandardMaterial({ color: 0xd97706, wireframe: true })
+    );
+    tumbleweed.position.set(-12, 0.7, 3.2);
+    ctrl.scene.minigameGroup.add(decoyBird, tumbleweed);
     let decoyX = -14;
+    let tumbleX = -12;
 
     let round = 0;
     let phase = 'WAIT'; // 'WAIT' | 'FAKE' | 'DRAW' | 'REVEAL'
@@ -1747,6 +1753,12 @@ export const GAMES_GROUP_B = {
         decoyBird.rotation.y += 8 * dt;
         if (decoyX > 15) decoyBird.visible = false;
       }
+
+      // Gently roll western tumbleweed across foreground during tense standoff wait!
+      tumbleX += (phase === 'WAIT' ? 2.6 : 6.0) * dt;
+      if (tumbleX > 13) tumbleX = -13;
+      tumbleweed.position.set(tumbleX, 0.65 + Math.abs(Math.sin(elapsed * 4.5)) * 0.45, 3.4);
+      tumbleweed.rotation.z -= 4.2 * dt;
 
       // Dramatic spaghetti-western camera zoom!
       if (ctrl.scene.minigameCamera) {

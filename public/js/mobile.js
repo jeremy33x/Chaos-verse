@@ -722,8 +722,12 @@ function updateFromTvState(state) {
 
   if (role === 'controller') {
     const me = pilots[mySlot] || pilots[0];
+    const sortedStandings = [...pilots].sort((a, b) => (b.stars - a.stars) || (b.flux - a.flux));
+    const myRank = Math.max(1, sortedStandings.findIndex((p) => p.id === me.id) + 1);
+    const rankTag = state.phase === 'IDLE' ? '' : ` · #${myRank}`;
+    const distTag = state.phase !== 'IDLE' && typeof me.distToStar === 'number' && me.distToStar < 99 ? ` · ★${me.distToStar} away` : '';
     $('ctrl-seat-badge').textContent =
-      mySlot === 0 ? '👑 SEAT #1 · HOST CONTROLLER' : `📱 SEAT #${mySlot + 1} · PHONE CONTROLLER`;
+      (mySlot === 0 ? '👑 SEAT #1 · HOST' : `📱 SEAT #${mySlot + 1}`) + rankTag + distTag;
     $('ctrl-pilot-name').textContent = me.name;
     $('ctrl-pilot-name').style.color = me.hex;
     $('ctrl-banner').style.setProperty('--pilot-hex', me.hex);
@@ -787,11 +791,16 @@ function updateFromTvState(state) {
       ? `YOUR TURN · Round ${state.round}/${state.maxRounds}`
       : `${state.activePlayerName || 'Rival'}'s Turn · Round ${state.round}/${state.maxRounds}`;
 
-    // Haptic ping once when your turn starts!
-    const turnKey = `${state.round}-${state.turnIndex}-${state.phase}`;
-    if (isMyTurn && state.phase === 'WAIT_ROLL' && lastTurnBuzzKey !== turnKey) {
-      lastTurnBuzzKey = turnKey;
-      buzz([35, 30, 50]);
+    // Distinct haptic alert whenever your turn, decision modal, or Duel STRIKE demands attention!
+    const turnKey = `${state.round}-${state.turnIndex}-${state.phase}-${state.duel?.state || ''}`;
+    if (lastTurnBuzzKey !== turnKey) {
+      if (state.phase === 'DUEL' && state.duel?.state === 'STRIKE') {
+        lastTurnBuzzKey = turnKey;
+        buzz([25, 20, 25, 20, 80]);
+      } else if (isMyTurn && ['WAIT_ROLL', 'WAIT_BRANCH', 'WAIT_STAR', 'WAIT_SHOP'].includes(state.phase)) {
+        lastTurnBuzzKey = turnKey;
+        buzz(state.phase === 'WAIT_STAR' ? [45, 35, 85] : [35, 30, 50]);
+      }
     }
 
     // Hide giant Roll button when an active decision prompt (Shop / Branch / Star / Duel) is taking priority
