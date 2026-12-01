@@ -1629,6 +1629,12 @@ body {
   filter: grayscale(0.75);
 }
 
+.mg-score-chip.leading {
+  border-color: var(--gold);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 0 22px rgba(255, 230, 0, 0.45);
+  transform: translateY(-2px);
+}
+
 .mg-3d-signal {
   align-self: center;
   padding: 15px 38px;

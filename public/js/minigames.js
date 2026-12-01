@@ -65,8 +65,10 @@ export class ArcadeMinigameController {
     this._floodlights = [];
     this._stadiumSparks = [];
     this._playerRings = new Map();
+    this._playerTags = new Map();
     this._urgentMode = false;
     this._lastUrgentSec = 99;
+    this._hitStopTimer = 0;
 
     this._bindInputs();
   }
@@ -248,6 +250,19 @@ export class ArcadeMinigameController {
     deck.receiveShadow = true;
     g.add(deck);
 
+    // Sculptural dark-metallic beveled Arena Pedestal Under-Skirt & glowing under-rim!
+    const skirt = new THREE.Mesh(
+      new THREE.BoxGeometry(w + 0.65, 1.35, d + 0.65),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.45, metalness: 0.65 })
+    );
+    skirt.position.y = -1.55;
+    const underTrim = new THREE.Mesh(
+      new THREE.BoxGeometry(w + 0.78, 0.16, d + 0.78),
+      new THREE.MeshBasicMaterial({ color: pal.rim, transparent: true, opacity: 0.65 })
+    );
+    underTrim.position.y = -1.05;
+    g.add(skirt, underTrim);
+
     // Glowing perimeter bumper rails
     const railMat = new THREE.MeshStandardMaterial({ color: pal.rim, emissive: pal.rim, emissiveIntensity: 0.95, roughness: 0.3 });
     const fb = new THREE.BoxGeometry(w + 0.5, 0.42, 0.34);
@@ -258,13 +273,22 @@ export class ArcadeMinigameController {
     const right = new THREE.Mesh(lr, railMat); right.position.set(w / 2, 0.14, 0);
     g.add(top, bot, left, right);
 
-    // 4 Corner Stadium Beacons
-    const postMat = new THREE.MeshStandardMaterial({ color: pal.pillar, emissive: pal.pillar, emissiveIntensity: 0.55, roughness: 0.35 });
+    // 4 Corner Stadium Totem Beacons (metallic post + glowing orb + neon halo ring)
+    const postMat = new THREE.MeshStandardMaterial({ color: pal.pillar, emissive: pal.pillar, emissiveIntensity: 0.55, roughness: 0.35, metalness: 0.45 });
+    const orbMat = new THREE.MeshStandardMaterial({ color: pal.accent || pal.rim, emissive: pal.accent || pal.rim, emissiveIntensity: 1.5, roughness: 0.2 });
+    const ringMat = new THREE.MeshBasicMaterial({ color: pal.rim });
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+      const cx = (sx * w) / 2;
+      const cz = (sz * d) / 2;
       const p = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 2.5, 10), postMat);
-      p.position.set((sx * w) / 2, 1.25, (sz * d) / 2);
+      p.position.set(cx, 1.25, cz);
       p.castShadow = true;
-      g.add(p);
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), orbMat);
+      orb.position.set(cx, 2.75, cz);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.06, 8, 18), ringMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(cx, 2.45, cz);
+      g.add(p, orb, ring);
     });
 
     this.scene.minigameGroup.add(g);
@@ -772,8 +796,10 @@ export class ArcadeMinigameController {
     this._floodlights = [];
     this._stadiumSparks = [];
     this._playerRings = new Map();
+    this._playerTags = new Map();
     this._urgentMode = false;
     this._lastUrgentSec = 99;
+    this._hitStopTimer = 0;
     this.remoteInputs.forEach((r) => {
       r.dx = 0; r.dy = 0; r.actionHeld = false; r.dashPressed = false;
     });
@@ -903,13 +929,76 @@ export class ArcadeMinigameController {
     return false;
   }
 
+  _makePlayerTagTexture(slotIdx, name, hexColor) {
+    if (typeof document === 'undefined') return null;
+    const key = `ptag:${slotIdx}:${name}:${hexColor}`;
+    if (this._texCache.has(key)) return this._texCache.get(key);
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 96;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = 'rgba(8, 12, 28, 0.86)';
+    ctx.strokeStyle = hexColor;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.roundRect(14, 8, 228, 54, 27);
+    ctx.fill();
+    ctx.stroke();
+    // Crisp Smash/Mario Party downward pointer triangle
+    ctx.fillStyle = hexColor;
+    ctx.beginPath();
+    ctx.moveTo(114, 66);
+    ctx.lineTo(142, 66);
+    ctx.lineTo(128, 86);
+    ctx.closePath();
+    ctx.fill();
+    ctx.font = '900 28px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(`P${slotIdx + 1} ${String(name || '').slice(0, 7)}`, 128, 36);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this._texCache.set(key, tex);
+    return tex;
+  }
+
   _startWith3DCountdown(tickFn, syncStartFn = null) {
     let cd = 2.4;
     let lastShown = 4;
     if (syncStartFn) syncStartFn();
     const targetCamPos = this.scene.minigameCamera?.pos?.clone() || null;
+
+    // Wrap scene.triggerShake temporarily so heavy knockouts trigger a punchy 42ms Triple-A Hit-Stop!
+    if (this.scene && !this._origTriggerShake && typeof this.scene.triggerShake === 'function') {
+      this._origTriggerShake = this.scene.triggerShake.bind(this.scene);
+      this.scene.triggerShake = (intensity, duration) => {
+        this._origTriggerShake(intensity, duration);
+        if (this.active && intensity >= 0.4) {
+          this._hitStopTimer = Math.max(this._hitStopTimer, 0.042);
+        }
+      };
+    }
+
+    const mode = this.gameMeta?.controlMode || 'STICK';
+    const actLbl = this.gameMeta?.actionLabel || 'ACTION';
+    const ctrlHint =
+      mode === 'TRIVIA'
+        ? `🎮 4-PAD / X·Y·A·B / 1–4`
+        : mode === 'JUMP'
+        ? `⚡ TAP [A] / SPACE / PHONE PAD: ${actLbl}`
+        : mode === 'SPRINT'
+        ? `🟢 HOLD [A] / PHONE PAD ON GREEN`
+        : mode === 'DRAW'
+        ? `🤠 WAIT FOR DRAW — THEN TAP [A]!`
+        : `🕹️ MOVE + [A] ${actLbl}`;
+
     this.scene.onMinigameTick = (dt, elapsed) => {
       if (!this.active) return;
+      if (this._hitStopTimer > 0) {
+        this._hitStopTimer = Math.max(0, this._hitStopTimer - dt);
+        return;
+      }
       this._tickJuice(dt, elapsed);
       if (cd > 0) {
         cd -= dt;
@@ -929,8 +1018,7 @@ export class ArcadeMinigameController {
             this.dom.signalBanner.classList.remove('hidden');
             this.dom.signalBanner.style.color = step === 0 ? '#00ff9d' : '#ffe600';
             this.dom.signalBanner.style.borderColor = step === 0 ? '#00ff9d' : '#ffe600';
-            const actHint = this.gameMeta?.actionLabel ? ` · [A] ${this.gameMeta.actionLabel}` : '';
-            this.dom.signalBanner.textContent = step === 0 ? '⚡ GO!' : step === 3 ? `⏱️ 3${actHint}` : `⏱️ ${step}...`;
+            this.dom.signalBanner.textContent = step === 0 ? '⚡ GO!' : `⏱️ ${step}  ·  ${ctrlHint}`;
           }
           if (step === 0) sfx.quickDrawGo();
           else sfx.diceTick();
@@ -986,6 +1074,23 @@ export class ArcadeMinigameController {
       const spdNow = Math.hypot(r.vx || 0, r.vz || 0);
       const ringScale = spdNow > 12 ? 1.14 : 1.0;
       ring.scale.setScalar(ringScale);
+
+      // Floating Mario Party / Smash-style 3D Overhead P1–P4 Player Nameplate Tag!
+      let tag = this._playerTags.get(r.pilot.id);
+      if (!tag) {
+        const tagTex = this._makePlayerTagTexture(r.pilot.id, r.pilot.name, r.pilot.hex || '#00e5ff');
+        if (tagTex) {
+          tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tagTex, transparent: true, depthTest: false }));
+          tag.scale.set(2.05, 0.76, 1);
+          tag.renderOrder = 22;
+          this.scene.minigameGroup.add(tag);
+          this._playerTags.set(r.pilot.id, tag);
+        }
+      }
+      if (tag) {
+        tag.visible = pv.group.visible && (r.alive !== false);
+        tag.position.set(r.x, yBase + 2.45, r.z);
+      }
     }
 
     // Expressive hit/stun arm-flail reaction during knockbacks or invuln frames
@@ -1035,13 +1140,25 @@ export class ArcadeMinigameController {
       this.dom.timer.classList?.toggle('urgent', isUrgent);
     }
     if (this.dom.liveScores) {
+      // Detect the current numeric leader so we crown them live on the TV scoreboard!
+      const nums = entries.map((e) => {
+        if (e.out) return -Infinity;
+        const m = String(e.val || '').match(/-?\d+(\.\d+)?/);
+        return m ? parseFloat(m[0]) : -Infinity;
+      });
+      const maxNum = Math.max(...nums);
+      const hasLeader = Number.isFinite(maxNum) && maxNum > 0 && nums.filter((v) => v === maxNum).length < entries.length;
+
       this.dom.liveScores.innerHTML = entries
         .map(
-          (e) => `
-          <div class="mg-score-chip ${e.out ? 'out' : ''}" style="--chip-col:${e.hex}">
-            <span class="mg-chip-name" style="color:${e.hex}">${e.name}</span>
+          (e, idx) => {
+            const isLeader = hasLeader && nums[idx] === maxNum;
+            return `
+          <div class="mg-score-chip ${e.out ? 'out' : ''} ${isLeader ? 'leading' : ''}" style="--chip-col:${e.hex}">
+            <span class="mg-chip-name" style="color:${e.hex}">${isLeader ? '👑 ' : ''}${e.name}</span>
             <span class="mg-chip-val">${e.val}</span>
-          </div>`
+          </div>`;
+          }
         )
         .join('');
     }
