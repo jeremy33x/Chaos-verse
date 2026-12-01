@@ -3,6 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { getBoard, TILE_TYPES } from './boardData.js';
 import { gamepad } from './gamepad.js';
@@ -412,6 +413,14 @@ export class ChaosScene {
     this.renderer.toneMappingExposure = 1.12;
     this.renderer.domElement.style.touchAction = 'none';
     this.container.appendChild(this.renderer.domElement);
+
+    // Real Studio PBR Reflections (LEGO Party / Mario Party glossy toybox lighting!)
+    try {
+      const pmrem = new THREE.PMREMGenerator(this.renderer);
+      this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      this.scene.environmentIntensity = 0.65;
+      pmrem.dispose();
+    } catch (_) {}
   }
 
   _initPostProcessing() {
@@ -1388,13 +1397,60 @@ export class ChaosScene {
       }
 
       if (tile.type === 'SHOP') {
-        const shopCrystal = new THREE.Mesh(
-          new THREE.OctahedronGeometry(0.4, 0),
-          new THREE.MeshBasicMaterial({ color: 0x00ffea, wireframe: true })
+        // Miniature 3D Merchant Arch + Spinning Emerald Crystal!
+        const shopArch = new THREE.Mesh(
+          new THREE.TorusGeometry(1.15, 0.1, 8, 22, Math.PI),
+          new THREE.MeshStandardMaterial({ color: 0x00ffea, emissive: 0x00ffea, emissiveIntensity: 0.9, roughness: 0.2, metalness: 0.4 })
         );
-        shopCrystal.position.y = 1.75;
-        tileGroup.add(shopCrystal);
+        shopArch.position.y = 0.25;
+        const shopCrystal = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.42, 0),
+          new THREE.MeshStandardMaterial({ color: 0x00ffea, emissive: 0x00ffea, emissiveIntensity: 1.4, metalness: 0.3, roughness: 0.15 })
+        );
+        shopCrystal.position.y = 1.85;
+        tileGroup.add(shopArch, shopCrystal);
         this.portalRings.push(shopCrystal);
+      } else if (tile.type === 'BONUS') {
+        // Spinning 3D Golden Treasure Vault Gem!
+        const gem = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.38, 0),
+          new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffaa00, emissiveIntensity: 1.2, metalness: 0.6, roughness: 0.12 })
+        );
+        gem.position.y = 1.45;
+        tileGroup.add(gem);
+        this.portalRings.push(gem);
+      } else if (tile.type === 'CHAOS') {
+        // Floating 3D Ultraviolet Chaos Orb + Tilted Halo!
+        const orbGrp = new THREE.Group();
+        orbGrp.position.y = 1.5;
+        const orb = new THREE.Mesh(
+          new THREE.IcosahedronGeometry(0.32, 0),
+          new THREE.MeshStandardMaterial({ color: 0xbd00ff, emissive: 0xbd00ff, emissiveIntensity: 1.35, metalness: 0.4, roughness: 0.2 })
+        );
+        const halo = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.045, 8, 20), new THREE.MeshBasicMaterial({ color: 0xe0aaff }));
+        halo.rotation.x = Math.PI / 3;
+        orbGrp.add(orb, halo);
+        tileGroup.add(orbGrp);
+        this.portalRings.push(orbGrp);
+      } else if (tile.type === 'TRAP') {
+        // 4 Sculpted Crimson Hazard Spikes around the pad rim!
+        const spikeMat = new THREE.MeshStandardMaterial({ color: 0xff2a54, emissive: 0xff0033, emissiveIntensity: 0.9, roughness: 0.25, metalness: 0.5 });
+        for (let s = 0; s < 4; s++) {
+          const sa = (s / 4) * Math.PI * 2 + Math.PI / 4;
+          const sp = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.52, 6), spikeMat);
+          sp.position.set(Math.cos(sa) * 0.95, 0.44, Math.sin(sa) * 0.95);
+          tileGroup.add(sp);
+        }
+      } else if (tile.type === 'BOOST') {
+        // Glowing 3D Forward Boost Chevron hovering over the pad!
+        const chev = new THREE.Mesh(
+          new THREE.ConeGeometry(0.36, 0.72, 4),
+          new THREE.MeshStandardMaterial({ color: 0x00ff9d, emissive: 0x00ff9d, emissiveIntensity: 1.4, metalness: 0.3, roughness: 0.2 })
+        );
+        chev.rotation.z = -Math.PI / 2;
+        chev.position.y = 1.25;
+        tileGroup.add(chev);
+        this.portalRings.push(chev);
       }
 
       const zoneColor = this.board.zones[tile.zone]?.color || '#00e5ff';
@@ -1618,13 +1674,49 @@ export class ChaosScene {
     this.diceMaterials = [1, 2, 3, 4, 5, 6].map(
       (n) => new THREE.MeshBasicMaterial({ map: createDiceFaceTexture(n, '#00e5ff') })
     );
+    // Mario Party / LEGO Party Floating Ready-to-Punch 3D Dice Block above the active player!
+    this.readyDiceMesh = new THREE.Mesh(new THREE.BoxGeometry(1.12, 1.12, 1.12), this.diceMaterials);
+    const wire = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(1.18, 1.18, 1.18)),
+      new THREE.LineBasicMaterial({ color: 0xffe600 })
+    );
+    this.readyDiceMesh.add(wire);
+    this.readyDiceMesh.visible = false;
+    this.readyDicePlayerIdx = null;
+    this.scene.add(this.readyDiceMesh);
   }
 
-  // ==================== PHYSICAL 3D TUMBLING DICE ====================
+  setWaitingDice(playerIdx, show = true) {
+    if (!this.readyDiceMesh) return;
+    this.readyDicePlayerIdx = show ? playerIdx : null;
+    this.readyDiceMesh.visible = Boolean(show && !this.minigameActive);
+  }
+
+  // ==================== PHYSICAL 3D PUNCH-UP TUMBLING DICE ====================
   async rollDice3D(values, playerIdx, durationMs = 720) {
+    this.setWaitingDice(null, false);
     this._clearDice3D();
     const pv = this.playerVisuals[playerIdx];
     const anchor = pv ? pv.group.position.clone() : new THREE.Vector3(0, 1, 0);
+
+    // Mario Party / LEGO Party Mech Punch-Up Hop to strike the floating 3D Dice Block!
+    if (pv) {
+      const startY = pv.group.position.y;
+      this.activeAnimations.push({
+        startTime: performance.now(),
+        duration: 280,
+        update: (t) => {
+          const arc = Math.sin(t * Math.PI);
+          pv.group.position.y = startY + arc * 1.45;
+          pv.chassis.scale.set(1 - arc * 0.12, 1 + arc * 0.24, 1 - arc * 0.12);
+        },
+        done: () => {
+          pv.group.position.y = startY;
+          pv.chassis.scale.setScalar(1);
+        }
+      });
+      this._spawnBurstAt(new THREE.Vector3(anchor.x, anchor.y + 2.6, anchor.z), 0xffe600, 14);
+    }
 
     const count = values.length;
     const cubes = values.map((val, idx) => {
@@ -2171,6 +2263,7 @@ export class ChaosScene {
       this._savedExposure = this.renderer.toneMappingExposure;
     }
     this.minigameActive = true;
+    this.setWaitingDice(null, false);
     this.clearMinigameGroup();
     this.boardGroup.visible = false;
     this.landmarkGroup.visible = false;
@@ -2339,23 +2432,170 @@ export class ChaosScene {
     this.shockwaves.push({ mesh: ring, mat, life: 0, maxLife: 0.65 });
   }
 
+  // ==================== LEGO / MARIO PARTY ANIMATED 3D CUTSCENES ====================
+  async playStarCelebrationCutscene(playerIdx, oldStarTileId, nextStarTileId, pace = 1.0) {
+    const pv = this.playerVisuals[playerIdx];
+    const starTile = this.board.tiles[oldStarTileId] || this.board.tiles[0];
+    const nextTile = this.board.tiles[nextStarTileId] || this.board.tiles[0];
+    const dur1 = Math.max(420, Math.round(1350 / pace));
+    const dur2 = Math.max(380, Math.round(1150 / pace));
+
+    // Act 1: Golden Victory Spotlight Pillar + 720° Barrel-Spin Celebration Jump + Fireworks!
+    const spotMat = new THREE.MeshBasicMaterial({
+      color: 0xffe600,
+      transparent: true,
+      opacity: 0.24,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const spotBeam = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.2, 22, 20, 1, true), spotMat);
+    spotBeam.position.set(starTile.x, starTile.y + 11, starTile.z);
+    this.scene.add(spotBeam);
+
+    this.cinematicFocus = {
+      pos: new THREE.Vector3(starTile.x, starTile.y + 1.8, starTile.z),
+      startTime: performance.now(),
+      endTime: performance.now() + dur1,
+      startYaw: this.userYaw
+    };
+
+    const fwColors = [0xffe600, 0x00e5ff, 0xff2a54, 0x00ff9d];
+    let burstWave = 0;
+    const baseY = pv ? pv.group.position.y : starTile.y + 0.22;
+
+    await new Promise((resolve) => {
+      this.activeAnimations.push({
+        startTime: performance.now(),
+        duration: dur1,
+        update: (t) => {
+          if (pv) {
+            pv.group.position.y = baseY + Math.sin(t * Math.PI) * 3.1;
+            pv.group.rotation.y = t * Math.PI * 4; // Joyous 720° celebration spin!
+            const sc = 1 + Math.sin(t * Math.PI) * 0.22;
+            pv.chassis.scale.setScalar(sc);
+          }
+          spotMat.opacity = 0.28 * (1 - t * 0.65);
+          const wave = Math.floor(t * 3);
+          if (wave > burstWave) {
+            burstWave = wave;
+            const col = fwColors[wave % fwColors.length];
+            this._spawnBurstAt(new THREE.Vector3(starTile.x + (Math.random() - 0.5) * 3, starTile.y + 3.8, starTile.z + (Math.random() - 0.5) * 3), col, 22);
+          }
+        },
+        done: () => {
+          if (pv) {
+            pv.group.position.y = baseY;
+            pv.chassis.scale.setScalar(1);
+          }
+          this.scene.remove(spotBeam);
+          spotBeam.geometry.dispose();
+          spotMat.dispose();
+          resolve();
+        }
+      });
+    });
+
+    // Act 2: Cinematic Pan to New Chaos Star Descending from the Sky!
+    this.setStarTile(nextStarTileId, false);
+    this.cinematicFocus = {
+      pos: new THREE.Vector3(nextTile.x, nextTile.y + 1.6, nextTile.z),
+      startTime: performance.now(),
+      endTime: performance.now() + dur2,
+      startYaw: this.userYaw + 0.4
+    };
+
+    await new Promise((resolve) => {
+      this.activeAnimations.push({
+        startTime: performance.now(),
+        duration: dur2,
+        update: (t) => {
+          const ease = 1 - Math.pow(1 - t, 3);
+          this.starGroup.position.set(nextTile.x, nextTile.y + (1 - ease) * 14.0, nextTile.z);
+          this.starGroup.scale.setScalar(0.5 + 0.5 * ease);
+        },
+        done: () => {
+          this.starGroup.position.set(nextTile.x, nextTile.y, nextTile.z);
+          this.starGroup.scale.setScalar(1);
+          this.spawnBurst(nextStarTileId, 0xffe600, 36);
+          this.spawnShockwave(nextStarTileId, '#ffe600');
+          this.triggerShake(0.32, 0.22);
+          resolve();
+        }
+      });
+    });
+  }
+
+  playHazardHitCutscene(playerIdx, pace = 1.0) {
+    const pv = this.playerVisuals[playerIdx];
+    if (!pv) return Promise.resolve();
+    const baseY = pv.group.position.y;
+    const dur = Math.max(260, Math.round(620 / pace));
+
+    // Scatter flying golden Flux coins out of the hit player!
+    this._spawnBurstAt(pv.group.position.clone().add(new THREE.Vector3(0, 1.4, 0)), 0xffe600, 16);
+    this._spawnBurstAt(pv.group.position.clone().add(new THREE.Vector3(0, 1.0, 0)), 0xff2a54, 18);
+
+    return new Promise((resolve) => {
+      this.activeAnimations.push({
+        startTime: performance.now(),
+        duration: dur,
+        update: (t) => {
+          const hop = Math.sin(t * Math.PI) * 2.1;
+          pv.group.position.y = baseY + hop;
+          pv.group.rotation.z = Math.sin(t * Math.PI * 4) * 0.65 * (1 - t);
+          pv.group.rotation.x = Math.sin(t * Math.PI * 3) * 0.45 * (1 - t);
+        },
+        done: () => {
+          pv.group.position.y = baseY;
+          pv.group.rotation.z = 0;
+          pv.group.rotation.x = 0;
+          resolve();
+        }
+      });
+    });
+  }
+
   teleportPlayer(playerIdx, toTileId) {
     const pv = this.playerVisuals[playerIdx];
     const dest = this.board.tiles[toTileId];
     if (!pv || !dest) return Promise.resolve();
 
-    this._spawnBurstAt(pv.group.position, 0xff00c8, 26);
-    pv.group.position.set(dest.x, dest.y + 0.22, dest.z);
-    pv.baseY = dest.y + 0.22;
-    this._spawnBurstAt(pv.group.position, 0x00e5ff, 28);
+    const startPos = pv.group.position.clone();
+    const endPos = new THREE.Vector3(dest.x, dest.y + 0.22, dest.z);
+    this._spawnBurstAt(startPos, 0xff00c8, 28);
+    this.spawn3DShockwave(startPos, '#ff00c8');
 
+    let warped = false;
     return new Promise((resolve) => {
       this.activeAnimations.push({
         startTime: performance.now(),
-        duration: 360,
-        update: (t) => pv.group.scale.setScalar(0.15 + 0.85 * Math.min(1, t * 1.3)),
+        duration: 680,
+        update: (t) => {
+          if (t < 0.48) {
+            // Spiral lift-off into magenta warp vortex!
+            const p = t / 0.48;
+            pv.group.position.set(startPos.x, startPos.y + p * 3.4, startPos.z);
+            pv.group.rotation.y += 0.55;
+            pv.group.scale.setScalar(Math.max(0.08, 1 - p * 0.92));
+          } else {
+            if (!warped) {
+              warped = true;
+              pv.group.position.set(endPos.x, endPos.y + 3.4, endPos.z);
+              pv.baseY = endPos.y;
+              this._spawnBurstAt(endPos, 0x00e5ff, 32);
+              this.spawn3DShockwave(endPos, '#00e5ff');
+            }
+            const p = (t - 0.48) / 0.52;
+            const ease = 1 - Math.pow(1 - p, 2);
+            pv.group.position.set(endPos.x, endPos.y + (1 - ease) * 3.4, endPos.z);
+            pv.group.rotation.y += 0.35 * (1 - p);
+            pv.group.scale.setScalar(0.1 + 0.9 * ease);
+          }
+        },
         done: () => {
+          pv.group.position.copy(endPos);
           pv.group.scale.setScalar(1);
+          pv.baseY = endPos.y;
           resolve();
         }
       });
@@ -2585,8 +2825,22 @@ export class ChaosScene {
     }
 
     this.portalRings.forEach((ring, i) => {
-      ring.rotation.y = elapsed * (i % 2 === 0 ? 1.5 : -1.5);
+      ring.rotation.y = elapsed * (i % 2 === 0 ? 1.6 : -1.6);
     });
+
+    // Bob & gently spin the Mario-Party Ready-to-Punch 3D Dice Block above the active player!
+    if (this.readyDiceMesh && this.readyDiceMesh.visible && !this.minigameActive && this.readyDicePlayerIdx != null) {
+      const rpv = this.playerVisuals[this.readyDicePlayerIdx];
+      if (rpv) {
+        this.readyDiceMesh.position.set(
+          rpv.group.position.x,
+          rpv.group.position.y + 3.05 + Math.sin(elapsed * 4.2) * 0.28,
+          rpv.group.position.z
+        );
+        this.readyDiceMesh.rotation.y = elapsed * 1.6;
+        this.readyDiceMesh.rotation.x = Math.sin(elapsed * 2.1) * 0.28;
+      }
+    }
 
     this.highlightedTileIds.forEach((id) => {
       const tm = this.tileMeshes[id];

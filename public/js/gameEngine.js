@@ -509,6 +509,7 @@ export class GameEngine {
   abortMatch() {
     this.sessionId += 1;
     this.phase = 'IDLE';
+    this.scene.setWaitingDice?.(null, false);
     this.overdriveActive = false;
     this.tileMines.clear();
     this.fluxCaches.clear();
@@ -803,6 +804,7 @@ export class GameEngine {
     this.usedItemThisTurn = false;
 
     this.scene.setActivePlayer(this.turnIndex);
+    this.scene.setWaitingDice?.(this.turnIndex, true);
     this.scene.highlightBranches([]);
     this._saveCheckpoint();
     this.ui.renderState(this.getSnapshot());
@@ -1208,25 +1210,31 @@ export class GameEngine {
       player.stars += 1;
       player.starDiscount = false;
       player.stats.starsBought += 1;
+      const oldStarTileId = this.starTileId;
       sfx.star();
       sfx.announce(`${player.name} captured a Chaos Star!`);
-      this.scene.playCinematicFocus(this.starTileId, 1300);
-      this.scene.spawnFluxOrbs?.(this.starTileId, 10);
+      this.scene.spawnFluxOrbs?.(oldStarTileId, 12);
       this.scene.triggerShake(0.38, 0.35);
-      this.scene.spawnBurst(this.starTileId, 0xffe600, 42);
-      this.scene.spawnFloatingText(this.starTileId, '★ CHAOS STAR! ★', '#ffe600', player.id);
+      this.scene.spawnBurst(oldStarTileId, 0xffe600, 42);
+      this.scene.spawnFloatingText(oldStarTileId, '★ CHAOS STAR! ★', '#ffe600', player.id);
       this.scene.updateLeaderCrown?.(this.players);
       this.ui.showBanner(`★ ${player.name} CAPTURED A CHAOS STAR! ★`, '#ffe600');
       this.ui.log(`${player.name} claimed a Chaos Star for ${cost}⚡! (Total: ${player.stars} ★)`, '#ffe600');
 
-      const nextStar = this._pickNextStarTile(this.starTileId);
+      const nextStar = this._pickNextStarTile(oldStarTileId);
       this.starTileId = nextStar;
-      this.scene.setStarTile(this.starTileId, true);
       const nextZone = this.board.zones[this.board.tiles[nextStar]?.zone]?.name || 'the circuit';
       this.ui.log(`A new Chaos Star warped to ${nextZone}!`, '#ffe600');
       this.ui.onOutcome?.({ kind: 'STAR_WIN', winnerId: player.id, winnerName: player.name });
       this.ui.renderState(this.getSnapshot());
-      await this._sleep(1800, sid, 'transition');
+
+      if (this.scene.playStarCelebrationCutscene) {
+        const pace = this.hostFastForward ? 3.2 : 1.0;
+        await this.scene.playStarCelebrationCutscene(player.id, oldStarTileId, nextStar, pace);
+      } else {
+        this.scene.setStarTile(this.starTileId, true);
+        await this._sleep(1800, sid, 'transition');
+      }
     } else {
       this.ui.log(`${player.name} skipped the Chaos Star.`, '#94a3b8');
     }
@@ -1299,6 +1307,7 @@ export class GameEngine {
       player.stats.trapsHit += 1;
       this.ui.showBanner(`💥 EMP MINE DETONATED! -${loss}⚡`, '#ff2a54');
       this.ui.log(`${player.name} triggered ${owner?.name || 'an'} EMP Mine (-${loss}⚡)!`, '#ff2a54');
+      await this.scene.playHazardHitCutscene?.(player.id, this.hostFastForward ? 3.2 : 1.0);
     }
     this.ui.renderState(this.getSnapshot());
     await this._sleep(480, sid);
@@ -1553,6 +1562,7 @@ export class GameEngine {
           this.scene.triggerShake(0.45, 0.32);
           this.scene.spawnBurst(tile.id, 0xff2a54, 24);
           this.ui.log(`${player.name} hit a Hazard (-${loss}⚡)!`, '#ff2a54');
+          await this.scene.playHazardHitCutscene?.(player.id, this.hostFastForward ? 3.2 : 1.0);
 
           // VOLCANO KEEP Quirk: Trap eruption showers +2⚡ Ember Sparks onto all rivals!
           if (this.board.quirks?.emberSplashOnTrap) {
