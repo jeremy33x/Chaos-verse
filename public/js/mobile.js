@@ -161,24 +161,42 @@ function updateFromTvState(state) {
     ultBtn.classList.toggle('hidden', !canUlt);
     if (canUlt) ultBtn.textContent = `⚡ UNLEASH ${me.ultName || 'ULTIMATE'}!`;
 
-    // Items bar
+    // Items bar (with inline 1–6 Precision Rig picker on phone!)
     if (isMyTurn && state.phase === 'WAIT_ROLL' && me.items?.length && !state.usedItemThisTurn) {
       itemsBox.innerHTML = me.items
         .map(
           (it, idx) =>
-            `<button class="btn btn-ghost" style="padding:10px 6px; font-size:12px;" data-use-idx="${idx}">${it.icon} ${it.name}</button>`
+            `<button class="btn btn-ghost" style="padding:10px 6px; font-size:12px;" data-use-idx="${idx}" data-use-id="${it.id}">${it.icon} ${it.name}</button>`
         )
         .join('');
       itemsBox.querySelectorAll('button').forEach((b) => {
         b.addEventListener('click', () => {
-          socket.emit('mobile:control', { action: 'USE_ITEM', itemIndex: Number(b.dataset.useIdx) });
+          const itemIndex = Number(b.dataset.useIdx);
+          if (b.dataset.useId === 'PRECISION_DIE') {
+            dynBox.classList.remove('hidden');
+            dynBox.innerHTML = `
+              <div class="field-label" style="margin-top:0; color:var(--gold); text-align:center;">🎯 PRECISION RIG — PICK ROLL (1–6)</div>
+              <div style="display:grid; grid-template-columns:repeat(6,1fr); gap:6px; margin-bottom:8px;">
+                ${[1, 2, 3, 4, 5, 6]
+                  .map((n) => `<button class="btn btn-gold" style="padding:12px 0; font-size:16px;" data-prec="${n}">${n}</button>`)
+                  .join('')}
+              </div>`;
+            dynBox.querySelectorAll('[data-prec]').forEach((pb) => {
+              pb.addEventListener('click', () => {
+                socket.emit('mobile:control', { action: 'USE_ITEM', itemIndex, precisionValue: Number(pb.dataset.prec) });
+                dynBox.classList.add('hidden');
+              });
+            });
+          } else {
+            socket.emit('mobile:control', { action: 'USE_ITEM', itemIndex });
+          }
         });
       });
     } else {
       itemsBox.innerHTML = '';
     }
 
-    // Dynamic context prompts (Branch / Star / Shop / Duel)
+    // Dynamic context prompts (Branch / Star / Shop / Duel / Minigame)
     dynBox.innerHTML = '';
     dynBox.classList.add('hidden');
 
@@ -194,6 +212,34 @@ function updateFromTvState(state) {
         b.addEventListener('click', () =>
           socket.emit('mobile:control', { action: 'BRANCH', targetTileId: Number(b.dataset.branch) })
         );
+      });
+    } else if (isMyTurn && state.phase === 'WAIT_SHOP' && state.shopItems?.length) {
+      dynBox.classList.remove('hidden');
+      dynBox.innerHTML = `
+        <div class="field-label" style="margin-top:0; color:#00ffea;">🛒 ITEM SHOP (You have ${me.flux}⚡)</div>
+        <div class="grid-2" style="margin-bottom:8px;">
+          ${state.shopItems
+            .map((it) => {
+              const canBuy = me.flux >= it.cost;
+              return `
+                <button class="btn btn-ghost" style="text-align:left; padding:10px; border-color:${it.color}; opacity:${canBuy ? 1 : 0.4};" data-shop-id="${it.id}" ${canBuy ? '' : 'disabled'}>
+                  <div style="display:flex; justify-content:space-between; font-size:12.5px; color:${it.color};">
+                    <span>${it.icon} ${it.name}</span>
+                    <span style="color:var(--gold);">${it.cost}⚡</span>
+                  </div>
+                  <div style="font-size:10.5px; color:var(--muted); font-weight:600; margin-top:3px; line-height:1.25;">${it.desc}</div>
+                </button>`;
+            })
+            .join('')}
+        </div>
+        <button class="btn btn-ghost" id="m-shop-skip" style="padding:10px;">Leave Shop</button>`;
+      dynBox.querySelectorAll('[data-shop-id]').forEach((b) => {
+        b.addEventListener('click', () => {
+          socket.emit('mobile:control', { action: 'SHOP', itemId: b.dataset.shopId });
+        });
+      });
+      $('m-shop-skip').addEventListener('click', () => {
+        socket.emit('mobile:control', { action: 'SHOP', itemId: null });
       });
     } else if (isMyTurn && state.phase === 'WAIT_STAR') {
       dynBox.classList.remove('hidden');

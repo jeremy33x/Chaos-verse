@@ -1585,6 +1585,7 @@ function getMobileJoinUrl() {
 
 function broadcastTvStateToPhones(state) {
   if (!socket || !getActiveJoinCode() || !state) return;
+  const shopDiscount = engine.board?.shopDiscount || 0;
   socket.emit('couch:tv_state', {
     phase: state.phase,
     round: state.round,
@@ -1595,6 +1596,14 @@ function broadcastTvStateToPhones(state) {
     usedItemThisTurn: state.usedItemThisTurn,
     activePlayerName: state.activePlayer?.name || '',
     branchOptions: engine.currentBranchOptions || [],
+    shopItems: ITEM_LIST.map((it) => ({
+      id: it.id,
+      name: it.name,
+      icon: it.icon,
+      color: it.color,
+      desc: it.desc,
+      cost: Math.max(1, it.cost - shopDiscount)
+    })),
     players: (state.players || []).map((p) => ({
       id: p.id,
       name: p.name,
@@ -1714,7 +1723,7 @@ if (socket) {
     if (engine.turnIndex !== cmd.slot) return;
     if (cmd.action === 'ROLL') engine.requestRoll();
     else if (cmd.action === 'ULTIMATE') engine.requestUseUltimate();
-    else if (cmd.action === 'USE_ITEM') engine.requestUseItem(cmd.itemIndex, 5);
+    else if (cmd.action === 'USE_ITEM') engine.requestUseItem(cmd.itemIndex, cmd.precisionValue || 5);
     else if (cmd.action === 'BRANCH') engine.requestBranchChoice(cmd.targetTileId);
     else if (cmd.action === 'STAR') engine.requestStarDecision(Boolean(cmd.buy));
     else if (cmd.action === 'SHOP') engine.requestShopDecision(cmd.itemId || null);
