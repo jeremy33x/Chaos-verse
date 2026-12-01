@@ -1486,7 +1486,7 @@ gamepad.onEvent((evt) => {
       ? count > 1
         ? `🎮 ${count} XBOX CONTROLLERS CONNECTED`
         : '🎮 XBOX CONTROLLER CONNECTED'
-      : '7 Worlds · 12 Arcade · 2v2 Ready';
+      : '8 Worlds · 16 3D Mini-Games · 2v2 Ready';
     if (evt.connected) {
       uiCallbacks.showBanner(count > 1 ? `🎮 ${count} CONTROLLERS CONNECTED!` : '🎮 CONTROLLER CONNECTED!', '#00ff9d');
     }

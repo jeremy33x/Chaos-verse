@@ -409,17 +409,99 @@ function renderMinigameController(mg) {
     return;
   }
 
-  // 3. ALL 6 ACTION 3D ARENAS — SMOOTH 360° TOUCH-DRAG JOYSTICK + ACTION/DASH BUTTON (PERSISTENT!)
+  // 3. LASER JUMP ROPE — GIANT ZERO-LATENCY JUMP BUTTON!
+  if (mg?.controlMode === 'JUMP' || gameId === 'LASER_ROPE') {
+    if (renderedMgMode !== 'JUMP') {
+      renderedMgMode = 'JUMP';
+      box.innerHTML = `
+        <div class="field-label" style="margin-top:0; color:var(--gold); text-align:center;">
+          ${mg?.icon || '⚡'} ${mg?.title || 'LASER JUMP ROPE'}
+        </div>
+        <button class="sprint-pedal" id="m-jump-pad" style="border-color:var(--gold); background:linear-gradient(135deg,#ffe600,#ff9900); color:#1a1000;">
+          🦘 TAP TO JUMP!
+        </button>
+        <div style="text-align:center; font-size:12px; color:var(--muted); margin-top:10px; font-weight:700;">
+          Time your jump over the spinning 3D laser beam!
+        </div>`;
+
+      const jp = $('m-jump-pad');
+      jp.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        jp.classList.add('held');
+        buzz(24);
+        socket.emit('mobile:mg_input', { fire: true });
+      });
+      const rel = () => jp.classList.remove('held');
+      jp.addEventListener('pointerup', rel);
+      jp.addEventListener('pointercancel', rel);
+    }
+    return;
+  }
+
+  // 4. HIGH-NOON QUICK DRAW — LIVE SYNCED STANDOFF BUTTON WITH FAKE-OUTS!
+  if (mg?.controlMode === 'DRAW' || gameId === 'QUICK_DRAW') {
+    if (renderedMgMode !== 'DRAW') {
+      renderedMgMode = 'DRAW';
+      box.innerHTML = `
+        <div class="field-label" id="m-draw-label" style="margin-top:0; color:var(--crimson); text-align:center;">
+          🤠 HIGH-NOON QUICK DRAW
+        </div>
+        <button class="sprint-pedal signal-red" id="m-draw-pad">
+          ⏳ HOLD STEADY...
+        </button>
+        <div style="text-align:center; font-size:12px; color:var(--muted); margin-top:10px; font-weight:700;">
+          Don’t flinch on FAKE-OUTS — slam when GREEN ⚡ DRAW flashes!
+        </div>`;
+
+      const dp = $('m-draw-pad');
+      dp.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        dp.classList.add('held');
+        buzz(30);
+        socket.emit('mobile:mg_input', { fire: true });
+      });
+      const rel = () => dp.classList.remove('held');
+      dp.addEventListener('pointerup', rel);
+      dp.addEventListener('pointercancel', rel);
+    }
+
+    const dp = $('m-draw-pad');
+    const lbl = $('m-draw-label');
+    if (dp) {
+      const sig = mg?.signal || 'WAIT';
+      if (sig === 'DRAW' && lastDuelState !== 'MG_DRAW') {
+        lastDuelState = 'MG_DRAW';
+        buzz(90);
+      } else if (sig !== 'DRAW') {
+        lastDuelState = '';
+      }
+      dp.classList.toggle('signal-red', sig === 'WAIT');
+      dp.classList.toggle('signal-yellow', sig === 'FAKE' || sig === 'REVEAL');
+      dp.textContent =
+        sig === 'DRAW'
+          ? '⚡ DRAW! FIRE NOW!'
+          : sig === 'FAKE'
+          ? '🐦 FAKE-OUT! HOLD!'
+          : sig === 'REVEAL'
+          ? '✨ NEXT ROUND...'
+          : '⏳ HOLD STEADY...';
+      if (lbl && mg?.signalLabel) lbl.textContent = mg.signalLabel;
+    }
+    return;
+  }
+
+  // 5. ALL STICK / AIM 3D ARENAS — SMOOTH 360° TOUCH-DRAG JOYSTICK + CONTEXT ACTION BUTTON (PERSISTENT!)
   const stickModeKey = `STICK:${gameId}`;
   if (renderedMgMode === stickModeKey) return;
   renderedMgMode = stickModeKey;
 
-  const isBumper = gameId === 'BUMPER_BRAWL';
-  const actionLabel = isBumper ? '💥 RAM<br/><small>DASH HIT!</small>' : '⚡ BOOST<br/><small>ACTION</small>';
+  const isAim = mg?.controlMode === 'AIM';
+  const rawAct = mg?.actionLabel || '⚡ ACTION';
+  const actionLabel = `${rawAct}<br/><small>${isAim ? 'TAP TO SHOOT!' : 'TAP TO TRIGGER'}</small>`;
 
   box.innerHTML = `
     <div class="field-label" style="margin-top:0; color:${mg?.color || 'var(--gold)'}; text-align:center;">
-      ${mg?.icon || '🎮'} ${mg?.title || '3D SHOWDOWN'} — DRAG JOYSTICK!
+      ${mg?.icon || '🎮'} ${mg?.title || '3D SHOWDOWN'} — ${isAim ? 'AIM RETICLE & FIRE!' : 'DRAG JOYSTICK!'}
     </div>
     <div style="display:flex; align-items:center; justify-content:space-around; gap:14px; margin:12px 0 6px;">
       <div id="m-stick-base" style="position:relative; width:146px; height:146px; border-radius:50%; background:rgba(0,229,255,0.1); border:2.5px solid var(--cyan); touch-action:none; flex-shrink:0;">

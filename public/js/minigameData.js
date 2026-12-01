@@ -1,0 +1,245 @@
+// Chaos Verse — 16-Game 3D Party Mini-Game Catalog, Biome Palettes & Trivia Bank
+
+export const MINIGAME_ROSTER = [
+  // ==================== 8 UPGRADED CLASSICS ====================
+  {
+    id: 'BUMPER_BRAWL',
+    title: 'BUMPER BALLS KNOCKOUT',
+    shortName: 'Bumper Balls',
+    icon: '🏐',
+    subtitle: 'Ram rivals off the shrinking 3D stadium! Grab center Turbo Orbs for mega knockback!',
+    badge: '3D · KNOCKOUT',
+    color: '#ff5e00',
+    controlMode: 'STICK',
+    actionLabel: '💥 RAM DASH'
+  },
+  {
+    id: 'HEX_COLLAPSE',
+    title: 'CRUMBLE FLOOR LEAP',
+    shortName: 'Crumble Leap',
+    icon: '🧱',
+    subtitle: 'Leap across crumbling 3D slabs with JUMP (A / Space / Phone) and grab floating Gold Gems!',
+    badge: '3D · SURVIVAL',
+    color: '#00e5ff',
+    controlMode: 'STICK',
+    actionLabel: '🦘 JUMP'
+  },
+  {
+    id: 'HAZARD_GAUNTLET',
+    title: 'LASER & METEOR GAUNTLET',
+    shortName: 'Hazard Gauntlet',
+    icon: '☄️',
+    subtitle: 'Jump over sweeping 3D lasers & dodge fiery meteors while collecting Gold Stars!',
+    badge: '3D · DODGE',
+    color: '#ff2a54',
+    controlMode: 'STICK',
+    actionLabel: '🦘 JUMP'
+  },
+  {
+    id: 'TREASURE_RUSH',
+    title: 'TREASURE RUSH BRAWL',
+    shortName: 'Treasure Rush',
+    icon: '💰',
+    subtitle: 'Scoop Gold Coins & Diamond Chests — Ram-Dash rivals to knock coins loose!',
+    badge: '3D · COLLECT',
+    color: '#ffe600',
+    controlMode: 'STICK',
+    actionLabel: '💥 TACKLE'
+  },
+  {
+    id: 'TURF_TRAIL',
+    title: 'TURF WAR PAINT BRAWL',
+    shortName: 'Turf War',
+    icon: '🎨',
+    subtitle: 'Paint the 3D arena in your neon color! Detonate Paint Bombs & ram rivals to steal turf!',
+    badge: '3D · TERRITORY',
+    color: '#38bdf8',
+    controlMode: 'STICK',
+    actionLabel: '🎨 SPLASH'
+  },
+  {
+    id: 'RED_LIGHT_DASH',
+    title: 'RED LIGHT, CHAOS LIGHT',
+    shortName: 'Red Light Dash',
+    icon: '🚦',
+    subtitle: 'HOLD sprint on 🟢 GREEN — FREEZE on 🔴 RED! Hit Turbo Pads for massive bursts!',
+    badge: '3D · TIMING',
+    color: '#00ff9d',
+    controlMode: 'SPRINT',
+    actionLabel: '🟢 SPRINT'
+  },
+  {
+    id: 'BOMB_TAG',
+    title: 'HOT POTATO CHAOS BOMB',
+    shortName: 'Hot Potato',
+    icon: '💣',
+    subtitle: '3 escalating detonations! Use Dash-Lunge to pass the ticking 3D bomb before BOOM!',
+    badge: '3D · TAG',
+    color: '#ff00c8',
+    controlMode: 'STICK',
+    actionLabel: '💨 LUNGE'
+  },
+  {
+    id: 'TRIVIA_BLITZ',
+    title: 'CHAOS TRIVIA BLITZ',
+    shortName: 'Trivia Blitz',
+    icon: '🧠',
+    subtitle: '4-Round 3D Game Show! Answer A/B/C/D fast on Phone, Xbox (X/Y/A/B), or Keys 1–4!',
+    badge: '3D · JACKBOX',
+    color: '#bd00ff',
+    controlMode: 'TRIVIA',
+    actionLabel: 'A/B/C/D'
+  },
+
+  // ==================== 8 BRAND-NEW 3D MINI-GAMES ====================
+  {
+    id: 'LASER_ROPE',
+    title: 'LASER JUMP ROPE',
+    shortName: 'Laser Rope',
+    icon: '⚡',
+    subtitle: 'Time your 3D JUMPS over the accelerating & reversing dual laser sweeper — last mech standing!',
+    badge: '3D · RHYTHM',
+    color: '#facc15',
+    controlMode: 'JUMP',
+    actionLabel: '🦘 JUMP!'
+  },
+  {
+    id: 'KING_OF_HILL',
+    title: 'KING OF THE CROWN ZONE',
+    shortName: 'King of Hill',
+    icon: '👑',
+    subtitle: 'Fight inside the shifting Golden Crown Beam! Ram rivals out to rack up crown points!',
+    badge: '3D · BRAWL',
+    color: '#fbbf24',
+    controlMode: 'STICK',
+    actionLabel: '💥 SHOVE'
+  },
+  {
+    id: 'HOVER_RACE',
+    title: 'CYBER HOVER-KART DASH',
+    shortName: 'Hover-Kart',
+    icon: '🏎️',
+    subtitle: 'High-speed 3D highway! Steer across lanes, hit Turbo Chevrons & JUMP over barriers!',
+    badge: '3D · RACING',
+    color: '#22d3ee',
+    controlMode: 'STICK',
+    actionLabel: '🦘 JUMP'
+  },
+  {
+    id: 'CANNON_BLITZ',
+    title: 'CANNON TARGET GALLERY',
+    shortName: 'Cannon Blitz',
+    icon: '🎯',
+    subtitle: 'Aim your 3D reticle & fire plasma cannonballs at Gold Targets & UFOs — avoid Red Bombs!',
+    badge: '3D · SHOOTER',
+    color: '#fb7185',
+    controlMode: 'AIM',
+    actionLabel: '🔥 FIRE!'
+  },
+  {
+    id: 'MEMORY_FLOOR',
+    title: 'NEON MEMORY FLOOR',
+    shortName: 'Memory Floor',
+    icon: '🧩',
+    subtitle: 'Check the giant 3D JumboTron symbol — scramble onto a matching safe tile before the floor drops!',
+    badge: '3D · MEMORY',
+    color: '#a855f7',
+    controlMode: 'STICK',
+    actionLabel: '💨 DASH'
+  },
+  {
+    id: 'MECH_SOCCER',
+    title: 'TURBO MECH SOCCER',
+    shortName: 'Mech Soccer',
+    icon: '⚽',
+    subtitle: 'Blast the bouncy 3D Neon Ball into the glowing Jackpot Goal! Watch for the 2× Golden Ball!',
+    badge: '3D · SPORTS',
+    color: '#34d399',
+    controlMode: 'STICK',
+    actionLabel: '⚽ KICK!'
+  },
+  {
+    id: 'LAVA_CLIMB',
+    title: 'RISING LAVA TOWER',
+    shortName: 'Lava Climb',
+    icon: '🌋',
+    subtitle: 'Run & JUMP upward across spiraling 3D stone platforms above rising magma to reach the summit!',
+    badge: '3D · CLIMB',
+    color: '#f97316',
+    controlMode: 'STICK',
+    actionLabel: '🦘 JUMP'
+  },
+  {
+    id: 'QUICK_DRAW',
+    title: 'HIGH-NOON QUICK DRAW',
+    shortName: 'Quick Draw',
+    icon: '🤠',
+    subtitle: '3-Round Cyber Standoff! Don’t flinch on FAKE-OUTS — slam FIRE the instant ⚡ DRAW flashes!',
+    badge: '3D · REFLEX',
+    color: '#f43f5e',
+    controlMode: 'DRAW',
+    actionLabel: '⚡ DRAW!'
+  }
+];
+
+export const BIOME_3D_MATS = {
+  tropical: { deck: 0xb6864c, deckAlt: 0x9b6d37, rim: 0x0284c7, tile: 0xc9965b, pillar: 0xd97706, accent: 0x38bdf8 },
+  frost: { deck: 0x3b6e9c, deckAlt: 0x2b557a, rim: 0x38bdf8, tile: 0x4f86b8, pillar: 0x0284c7, accent: 0x7dd3fc },
+  volcano: { deck: 0x2b120e, deckAlt: 0x1e0b08, rim: 0xff5500, tile: 0x3f1914, pillar: 0xff4500, accent: 0xfb923c },
+  sky: { deck: 0x475569, deckAlt: 0x334155, rim: 0xfacc15, tile: 0x64748b, pillar: 0xf59e0b, accent: 0xfde047 },
+  haunted: { deck: 0x26153d, deckAlt: 0x1a0e2b, rim: 0x4ade80, tile: 0x361f54, pillar: 0x9333ea, accent: 0xc084fc },
+  candy: { deck: 0x9d174d, deckAlt: 0x831843, rim: 0xfef08a, tile: 0xbe185d, pillar: 0x2dd4bf, accent: 0xf9a8d4 },
+  classic_v1: { deck: 0x162038, deckAlt: 0x0f172a, rim: 0x00e5ff, tile: 0x1e293b, pillar: 0xff2a54, accent: 0x00e5ff },
+  cyber: { deck: 0x0f172e, deckAlt: 0x090f20, rim: 0x00ffea, tile: 0x16203c, pillar: 0x00e5ff, accent: 0x00ffea }
+};
+
+export const TRIVIA_BANK = [
+  { q: 'Which planet in our solar system has the most moons?', opts: ['Jupiter', 'Saturn', 'Uranus', 'Neptune'], ans: 1 },
+  { q: 'In Mario Kart, which shell specifically targets the racer in 1st place?', opts: ['Red Shell', 'Green Shell', 'Blue Spiny Shell', 'Gold Shell'], ans: 2 },
+  { q: 'What is the fastest land animal on Earth?', opts: ['Cheetah', 'Pronghorn', 'Greyhound', 'Ostrich'], ans: 0 },
+  { q: 'Which gas makes up about 78% of Earth’s atmosphere?', opts: ['Oxygen', 'Carbon Dioxide', 'Argon', 'Nitrogen'], ans: 3 },
+  { q: 'In Minecraft, what tool tier is required to mine Obsidian?', opts: ['Iron Pickaxe', 'Gold Pickaxe', 'Diamond Pickaxe', 'Stone Pickaxe'], ans: 2 },
+  { q: 'How many hearts does an octopus have?', opts: ['One', 'Two', 'Three', 'Four'], ans: 2 },
+  { q: 'Which console launched the 4-player couch party board game genre in 1998?', opts: ['PlayStation 1', 'Nintendo 64', 'Sega Saturn', 'Dreamcast'], ans: 1 },
+  { q: 'What is the hardest naturally occurring substance on Earth?', opts: ['Titanium', 'Quartz', 'Obsidian', 'Diamond'], ans: 3 },
+  { q: 'Which country is home to the Great Barrier Reef?', opts: ['Brazil', 'Australia', 'Indonesia', 'Mexico'], ans: 1 },
+  { q: 'In Chess, which piece can ONLY move diagonally?', opts: ['Rook', 'Knight', 'Bishop', 'Queen'], ans: 2 },
+  { q: 'What color is a giraffe’s tongue?', opts: ['Pink', 'Purple-Black', 'Yellow', 'Bright Red'], ans: 1 },
+  { q: 'Which iconic hero is famous for collecting Gold Rings?', opts: ['Crash Bandicoot', 'Sonic', 'Pac-Man', 'Mega Man'], ans: 1 },
+  { q: 'Which metal is liquid at standard room temperature?', opts: ['Mercury', 'Lead', 'Aluminum', 'Zinc'], ans: 0 },
+  { q: 'What is the tallest mountain above sea level on Earth?', opts: ['K2', 'Kilimanjaro', 'Mount Everest', 'Denali'], ans: 2 },
+  { q: 'Which of these fruits is botanically classified as a berry?', opts: ['Strawberry', 'Banana', 'Raspberry', 'Cherry'], ans: 1 },
+  { q: 'In Pokémon, which type is super effective against Water?', opts: ['Fire', 'Ground', 'Electric', 'Ice'], ans: 2 },
+  { q: 'Which ocean is the largest and deepest on Earth?', opts: ['Atlantic', 'Indian', 'Arctic', 'Pacific'], ans: 3 },
+  { q: 'How many strings does a standard acoustic guitar have?', opts: ['4', '5', '6', '8'], ans: 2 },
+  { q: 'In bowling, what are three consecutive strikes called?', opts: ['Eagle', 'Hat Trick', 'Turkey', 'Jackpot'], ans: 2 },
+  { q: 'Which Chaos Verse tactical item steals a Chaos Star from a rival?', opts: ['Dual Dice', 'EMP Mine', 'Star Siphon', 'Precision Rig'], ans: 2 },
+  { q: 'Which video game character is a pink puffball who copies enemy powers?', opts: ['Jigglypuff', 'Kirby', 'Yoshi', 'Boo'], ans: 1 },
+  { q: 'What is the chemical symbol for Gold?', opts: ['Gd', 'Go', 'Au', 'Ag'], ans: 2 },
+  { q: 'Which city hosted the 2024 Summer Olympics?', opts: ['Tokyo', 'Paris', 'London', 'Los Angeles'], ans: 1 },
+  { q: 'In Tetris, what is the maximum number of lines cleared by a single piece?', opts: ['2', '3', '4', '5'], ans: 2 },
+  { q: 'Which animal is known to sleep while floating on its back holding hands?', opts: ['Dolphin', 'Sea Otter', 'Seal', 'Walrus'], ans: 1 },
+  { q: 'How many players from one team are on the field in a standard soccer match?', opts: ['9', '10', '11', '12'], ans: 2 },
+  { q: 'Which planet is famous for its Giant Red Spot storm?', opts: ['Mars', 'Jupiter', 'Saturn', 'Venus'], ans: 1 },
+  { q: 'In Pac-Man, what is the name of the red ghost?', opts: ['Inky', 'Pinky', 'Blinky', 'Clyde'], ans: 2 },
+  { q: 'What is the only mammal capable of true sustained flight?', opts: ['Flying Squirrel', 'Sugar Glider', 'Bat', 'Colugo'], ans: 2 },
+  { q: 'Which instrument has 88 keys on a standard full-size model?', opts: ['Accordion', 'Harpsichord', 'Piano', 'Pipe Organ'], ans: 2 },
+  { q: 'Which desert is the largest hot desert in the world?', opts: ['Gobi', 'Kalahari', 'Sahara', 'Arabian'], ans: 2 },
+  { q: 'In Super Smash Bros., what item lets a fighter unleash their Final Smash?', opts: ['Master Ball', 'Smash Ball', 'Star Rod', 'Warp Star'], ans: 1 },
+  { q: 'How many sides does a standard dodecahedron (d12 die) have?', opts: ['10', '12', '16', '20'], ans: 1 },
+  { q: 'Which spice is the most expensive in the world by weight?', opts: ['Vanilla', 'Cardamom', 'Saffron', 'Cinnamon'], ans: 2 },
+  { q: 'In Star Wars, what is the name of Han Solo’s ship?', opts: ['Star Destroyer', 'X-Wing', 'Millennium Falcon', 'Razor Crest'], ans: 2 },
+  { q: 'What is the boiling point of water at sea level in Celsius?', opts: ['90°C', '100°C', '112°C', '212°C'], ans: 1 },
+  { q: 'Which studio created Toy Story, the first fully CGI feature film?', opts: ['DreamWorks', 'Pixar', 'Illumination', 'Blue Sky'], ans: 1 },
+  { q: 'What is a group of crows famously called?', opts: ['A Pack', 'A Parliament', 'A Murder', 'A Swarm'], ans: 2 },
+  { q: 'In The Legend of Zelda, what is the name of the golden relic made of three triangles?', opts: ['Master Relic', 'Triforce', 'Ocarina', 'Hylian Crest'], ans: 1 },
+  { q: 'Which human organ uses roughly 20% of the body’s total energy?', opts: ['Heart', 'Liver', 'Brain', 'Lungs'], ans: 2 },
+  { q: 'How many degrees are in the interior angles of a triangle?', opts: ['90°', '180°', '270°', '360°'], ans: 1 },
+  { q: 'Which country invented modern sushi?', opts: ['China', 'South Korea', 'Japan', 'Thailand'], ans: 2 },
+  { q: 'In Halo, what is the name of Master Chief’s AI companion?', opts: ['GLaDOS', 'Cortana', 'VEGA', 'EDI'], ans: 1 },
+  { q: 'Which blood type is known as the universal red-cell donor?', opts: ['AB+', 'A-', 'O-', 'B+'], ans: 2 },
+  { q: 'Which arcade game features a barrel-throwing ape at the top of construction girders?', opts: ['Rampage', 'Donkey Kong', 'Frogger', 'Q*bert'], ans: 1 },
+  { q: 'What is the smallest country in the world by land area?', opts: ['Monaco', 'San Marino', 'Vatican City', 'Liechtenstein'], ans: 2 },
+  { q: 'Which gemstone is the green variety of the mineral beryl?', opts: ['Jade', 'Peridot', 'Emerald', 'Malachite'], ans: 2 },
+  { q: 'In Chaos Verse, how much does a standard Chaos Star cost on most worlds?', opts: ['10⚡', '15⚡', '20⚡', '25⚡'], ans: 2 }
+];
