@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#070a17" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <title>Chaos Verse — Phone Controller &amp; Crowd Spectator</title>
+  <link rel="stylesheet" href="/css/mobile.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <div class="top-brand">
+      <div class="pill" id="top-status-pill">📱 Phone Companion</div>
+      <h1>CHAOS VERSE</h1>
+    </div>
+
+    <div class="toast-bar hidden" id="mobile-toast"></div>
+
+    <!-- ==================== JOIN / ROLE PICKER SCREEN ==================== -->
+    <div id="screen-join" class="panel">
+      <div class="field-label" style="margin-top:0;">Room Code</div>
+      <input class="text-input" id="input-room-code" placeholder="4-LETTER CODE" maxlength="4" />
+
+      <div class="field-label">Your Name</div>
+      <input class="text-input" id="input-player-name" value="PLAYER" maxlength="12" />
+
+      <div id="room-info-box" style="font-size:12.5px; color:var(--muted); margin: 12px 0; text-align:center;">
+        Enter or scan the TV Room Code to connect.
+      </div>
+
+      <button class="btn btn-play" id="btn-join-controller" style="margin-bottom: 10px;">
+        📱 Join as Phone Controller
+      </button>
+      <button class="btn btn-spectate" id="btn-join-spectator">
+        👁️ Join as Crowd Spectator (100 🪙)
+      </button>
+
+      <div class="error-msg" id="join-error"></div>
+    </div>
+
+    <!-- ==================== PHONE CONTROLLER SCREEN ==================== -->
+    <div id="screen-controller" class="hidden">
+      <div class="pilot-banner" id="ctrl-banner">
+        <div>
+          <div style="font-size:11px; color:var(--muted); font-weight:800;">PHONE CONTROLLER</div>
+          <div style="font-size:20px; font-weight:900;" id="ctrl-pilot-name">NOVA</div>
+        </div>
+        <div style="text-align:right; font-weight:900; font-size:15px;">
+          <div style="color:var(--gold);" id="ctrl-stars">★ 0</div>
+          <div style="color:var(--cyan);" id="ctrl-flux">⚡ 12</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div style="font-size:12px; font-weight:800; color:var(--muted); text-align:center; margin-bottom:10px;" id="ctrl-phase-label">
+          Waiting for match to start on TV...
+        </div>
+
+        <button class="big-roll-btn" id="btn-ctrl-roll" disabled>🎲 ROLL DICE</button>
+
+        <button class="btn btn-gold hidden" id="btn-ctrl-ult" style="margin-bottom: 10px;">⚡ UNLEASH ULTIMATE!</button>
+
+        <div id="ctrl-dynamic-box" class="hidden" style="margin-bottom: 10px;"></div>
+
+        <div id="ctrl-items-box" class="grid-2" style="margin-bottom: 10px;"></div>
+
+        <div class="field-label">Send 3D Emote to TV</div>
+        <div class="grid-4">
+          <button class="emote-pad-btn" data-emote="🔥">🔥</button>
+          <button class="emote-pad-btn" data-emote="😈">😈</button>
+          <button class="emote-pad-btn" data-emote="⚡">⚡</button>
+          <button class="emote-pad-btn" data-emote="👑">👑</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== CROWD SPECTATOR SCREEN ==================== -->
+    <div id="screen-spectator" class="hidden">
+      <div class="wallet-header">
+        <div>
+          <div style="font-size:11px; color:var(--muted); font-weight:800;" id="spec-name-label">👁️ CROWD SPECTATOR</div>
+          <div style="font-size:12px; color:var(--cyan); font-weight:700;" id="spec-tv-status">Watching Live Match</div>
+        </div>
+        <div style="text-align:right;">
+          <div class="wallet-amount" id="spec-credits">100 🪙</div>
+          <div style="font-size:10px; color:var(--muted);">+10 🪙 / round · 3× bets</div>
+        </div>
+      </div>
+
+      <div class="tab-bar">
+        <button class="tab-pill active" id="spec-tab-bet">🎰 Bet (3×)</button>
+        <button class="tab-pill" id="spec-tab-chaos">😈 Chaos</button>
+        <button class="tab-pill" id="spec-tab-earn">🕹️ Earn 🪙</button>
+      </div>
+
+      <!-- LIVE CROWD MINI-GAME VOTING POLL -->
+      <div id="spec-poll-card" class="panel hidden" style="border-color: var(--gold); background: rgba(255,230,0,0.08);">
+        <div class="field-label" style="margin-top:0; color:var(--gold);">🗳️ CROWD VOTE: PICK NEXT MINI-GAME (+5 🪙)!</div>
+        <div id="spec-poll-options" style="display:flex; flex-direction:column; gap:7px;"></div>
+      </div>
+
+      <!-- TAB 1: BETTING PARLOR -->
+      <div id="spec-panel-bet">
+        <div class="panel">
+          <div class="field-label" style="margin-top:0;">1. Pick Pilot to Back</div>
+          <div class="grid-2" id="bet-pilot-grid"></div>
+
+          <div class="field-label">2. Wager Credits (Pays 3× on Win!)</div>
+          <div class="grid-4" id="bet-wager-row">
+            <button class="wager-chip" data-wager="10">10 🪙</button>
+            <button class="wager-chip active" data-wager="25">25 🪙</button>
+            <button class="wager-chip" data-wager="50">50 🪙</button>
+            <button class="wager-chip" data-wager="100">100 🪙</button>
+          </div>
+
+          <div class="grid-2" style="margin-top: 12px;">
+            <button class="btn btn-play" id="btn-bet-showdown" style="font-size:12.5px; padding:12px 8px;">🎮 Bet Next Showdown</button>
+            <button class="btn btn-gold" id="btn-bet-star" style="font-size:12.5px; padding:12px 8px;">⭐ Bet Next Star</button>
+          </div>
+
+          <div id="spec-active-bets"></div>
+          <div class="error-msg" id="bet-error"></div>
+        </div>
+
+        <div class="panel">
+          <div class="field-label" style="margin-top:0;">🏆 Crowd VIP Leaderboard</div>
+          <div id="crowd-leaderboard"></div>
+        </div>
+      </div>
+
+      <!-- TAB 2: CROWD CHAOS POWERS -->
+      <div id="spec-panel-chaos" class="hidden">
+        <div class="panel">
+          <div class="field-label" style="margin-top:0;">Target Pilot</div>
+          <div class="grid-2" id="chaos-pilot-grid" style="margin-bottom: 12px;"></div>
+
+          <div class="field-label">Spend Credits to Mess With the Live 3D Board!</div>
+
+          <button class="chaos-power-btn" style="--pwr-col:#00ff9d" data-power="BLESS">
+            <div>
+              <div style="font-weight:900; color:#00ff9d;">🎁 Bless Pilot (+4⚡ Flux)</div>
+              <small style="color:var(--muted);">Send a crowd gift directly to your pick!</small>
+            </div>
+            <strong style="color:var(--gold);">20 🪙</strong>
+          </button>
+
+          <button class="chaos-power-btn" style="--pwr-col:#ff2a54" data-power="MINE">
+            <div>
+              <div style="font-weight:900; color:#ff2a54;">💣 Drop 3D EMP Mine Ahead</div>
+              <small style="color:var(--muted);">Arms a real EMP Mine 2 tiles ahead of target (-5⚡)!</small>
+            </div>
+            <strong style="color:var(--gold);">25 🪙</strong>
+          </button>
+
+          <button class="chaos-power-btn" style="--pwr-col:#ffe600" data-power="CACHE">
+            <div>
+              <div style="font-weight:900; color:#ffe600;">☄️ Drop Golden Cache (+5⚡)</div>
+              <small style="color:var(--muted);">Spawns a spinning +5⚡ treasure crystal on the board!</small>
+            </div>
+            <strong style="color:var(--gold);">30 🪙</strong>
+          </button>
+
+          <button class="chaos-power-btn" style="--pwr-col:#bd00ff" data-power="HEX">
+            <div>
+              <div style="font-weight:900; color:#e0aaff;">🌀 Crowd Chaos Hex (-3⚡)</div>
+              <small style="color:var(--muted);">Shakes the TV screen &amp; drains 3⚡ from target!</small>
+            </div>
+            <strong style="color:var(--gold);">35 🪙</strong>
+          </button>
+
+          <div class="field-label">Crowd Cheer / Boo Banner (5 🪙)</div>
+          <div class="grid-4">
+            <button class="emote-pad-btn" data-crowd-hype="🔥">🔥</button>
+            <button class="emote-pad-btn" data-crowd-hype="😈">😈</button>
+            <button class="emote-pad-btn" data-crowd-hype="😱">😱</button>
+            <button class="emote-pad-btn" data-crowd-hype="👏">👏</button>
+          </div>
+          <div class="error-msg" id="chaos-error"></div>
+        </div>
+      </div>
+
+      <!-- TAB 3: SPECTATOR FLASH MINI-GAMES (EARN CROWD COINS!) -->
+      <div id="spec-panel-earn" class="hidden">
+        <div class="panel">
+          <div class="field-label" style="margin-top:0; color:var(--gold);">🕹️ Crowd Arcade — Play to Earn Coins (up to +30 🪙!)</div>
+          <div class="grid-3" id="spec-game-picker" style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:10px;">
+            <button class="wager-chip active" data-sgame="PULSE">⏱️ Pulse</button>
+            <button class="wager-chip" data-sgame="TARGET">🎯 Targets</button>
+            <button class="wager-chip" data-sgame="ORBIT">🌀 Orbit</button>
+          </div>
+          <canvas id="spec-arcade-canvas" width="320" height="200" style="width:100%; border-radius:12px; background:#090d1f; border:1.5px solid var(--cyan); display:block; touch-action:none;"></canvas>
+          <div id="spec-arcade-status" style="font-size:12px; font-weight:800; color:var(--cyan); text-align:center; margin:8px 0;">
+            Tap START to play a quick flash game &amp; earn Crowd Coins!
+          </div>
+          <button class="btn btn-gold" id="btn-spec-arcade-start" style="padding:12px;">▶ PLAY FOR COINS (+🪙)</button>
+          <div class="error-msg" id="earn-error"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/js/mobile.js"></script>
+</body>
+</html>

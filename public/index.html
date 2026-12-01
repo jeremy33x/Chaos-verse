@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#060814" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <title>Chaos Verse — Multiverse Party Game</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three/three.module.js",
+        "three/addons/": "/vendor/three-addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div id="ui-root">
+    <!-- ==================== LOBBY / START SCREEN ==================== -->
+    <div id="lobby-screen">
+      <div class="lobby-card interactive">
+        <div class="lobby-header-row">
+          <div class="brand-pill" id="gamepad-lobby-pill" style="margin-bottom: 0;">8 Worlds · 8 Party Mini-Games</div>
+          <div style="display:flex; gap:6px;">
+            <button class="career-pill" id="btn-open-qr" style="border-color:var(--cyan); color:var(--cyan); background:rgba(0,229,255,0.12);">📱 QR / Crowd</button>
+            <button class="career-pill" id="btn-open-career">⭐ LVL 1</button>
+          </div>
+        </div>
+        <h1 class="lobby-title">CHAOS VERSE</h1>
+        <p class="lobby-sub">Explore 8 distinct 3D worlds — Sunburst Atoll, Glacier Peak, Magma Citadel, Cloud Temple, Haunted Manor, Sugar Rush Kingdom, Cyber Metro &amp; Classic v1.0!</p>
+
+        <div class="tab-row">
+          <button class="tab-btn active" id="tab-local">Local / Bots</button>
+          <button class="tab-btn" id="tab-online">Online Room</button>
+          <button class="tab-btn" id="tab-arcade">🎮 Mini-Games (8)</button>
+        </div>
+
+        <!-- LOCAL / SOLO VS BOTS -->
+        <div id="panel-local">
+          <div class="resume-banner hidden" id="resume-match-banner">
+            <div style="flex:1; min-width:0;">
+              <div style="font-size:10px; font-weight:900; letter-spacing:1px; color:var(--emerald); text-transform:uppercase;">💾 Saved Local Match Found</div>
+              <div style="font-size:12px; font-weight:800; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" id="resume-match-info">Round 4/10 · Sunburst Atoll</div>
+            </div>
+            <button class="btn-primary" id="btn-resume-saved" style="width:auto; padding:7px 13px; font-size:11.5px; margin-top:0;">▶ Resume</button>
+            <button class="btn-secondary" id="btn-discard-saved" title="Discard saved match" style="padding:7px 9px; font-size:11px;">✕</button>
+          </div>
+
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div class="section-label">Select World — 8 Biomes (Live 3D)</div>
+            <button class="btn-secondary" id="btn-classic-preset" style="padding:4px 9px; font-size:10px;">⚡ Classic v1.0 Preset</button>
+          </div>
+          <div class="board-picker" id="local-board-picker"></div>
+          <div class="board-gimmick-note" id="local-board-gimmick"></div>
+
+          <div class="section-label">Map Size (Median of Mario Party · Pummel · Jackbox)</div>
+          <div class="round-picker" id="local-size-picker" style="margin-bottom: 10px;">
+            <button class="round-btn" data-size="compact">⚡ Compact<br /><small>~28 tiles · Blitz</small></button>
+            <button class="round-btn active" data-size="standard">⚖️ Standard<br /><small>~49 tiles · Median</small></button>
+            <button class="round-btn" data-size="grand">🗺️ Grand<br /><small>~68 tiles · Epic</small></button>
+          </div>
+
+          <div class="section-label">Pilot Roster &amp; Signature Passives</div>
+          <div class="pilot-setup-list" id="local-pilots-list"></div>
+
+          <div class="section-label">Match Format &amp; Custom Rule Mutators</div>
+          <div class="round-picker" id="local-mode-picker" style="grid-template-columns: 1fr 1fr; margin-bottom: 8px;">
+            <button class="round-btn active" data-team="0">⚔️ Free-For-All<br /><small>Every Pilot Solo</small></button>
+            <button class="round-btn" data-team="1">🤝 2v2 Team Battle<br /><small>Alpha vs Omega</small></button>
+          </div>
+          <div class="mutator-grid" id="local-mutator-picker"></div>
+
+          <div class="section-label">Match Length &amp; Showdown Cadence</div>
+          <div class="round-picker" id="local-round-picker" style="margin-bottom: 8px;">
+            <button class="round-btn" data-rounds="5">5 Rounds<br /><small>Blitz</small></button>
+            <button class="round-btn active" data-rounds="10">10 Rounds<br /><small>Standard</small></button>
+            <button class="round-btn" data-rounds="15">15 Rounds<br /><small>Epic</small></button>
+          </div>
+          <div class="round-picker" id="local-showdown-picker" style="margin-bottom: 8px;">
+            <button class="round-btn" data-every="1">Showdown:<br /><small>Every Round</small></button>
+            <button class="round-btn active" data-every="2">Showdown:<br /><small>Every 2 Rounds</small></button>
+            <button class="round-btn" data-every="3">Showdown:<br /><small>Every 3 Rounds</small></button>
+          </div>
+          <div class="round-picker" id="local-ai-picker">
+            <button class="round-btn" data-ai="chill">AI: Chill<br /><small>Casual</small></button>
+            <button class="round-btn active" data-ai="pro">AI: Pro<br /><small>Balanced</small></button>
+            <button class="round-btn" data-ai="chaos">AI: Chaos<br /><small>Ruthless</small></button>
+          </div>
+
+          <button class="btn-primary" id="btn-start-local">Launch Match</button>
+        </div>
+
+        <!-- DIRECT MINI-GAME QUICK-PLAY (ALL 8 BOARD PARTY SHOWDOWNS) -->
+        <div id="panel-arcade" class="hidden">
+          <div class="section-label">Practice Any Board Mini-Game (4-Player Live Arena)</div>
+          <p style="font-size: 12px; color: var(--muted); margin: 0 0 10px;">
+            These are the exact 8 Party Mini-Games played between board rounds (inspired by Mario Party, Pummel Party &amp; Jackbox) — themed to your selected World!
+          </p>
+          <div class="arcade-grid" id="arcade-roster-grid"></div>
+        </div>
+
+        <!-- ONLINE MULTIPLAYER ROOM -->
+        <div id="panel-online" class="hidden">
+          <div id="online-entry">
+            <div class="section-label">Your Pilot Callsign</div>
+            <input class="pilot-input" id="online-name" value="NOVA" maxlength="12" style="width: 100%; margin-bottom: 12px;" />
+
+            <button class="btn-primary" id="btn-create-room">Create Online Room</button>
+
+            <div class="section-label" style="margin-top: 16px;">Or Join via Room Code</div>
+            <div class="online-join-row">
+              <input class="pilot-input" id="join-code-input" placeholder="CODE (e.g. K7MX)" maxlength="4" />
+              <button class="btn-secondary" id="btn-join-room">Join</button>
+            </div>
+            <div class="status-error" id="online-error"></div>
+          </div>
+
+          <div id="online-waiting" class="hidden">
+            <div class="room-code-box">
+              <div>
+                <div style="font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px;">Room Code</div>
+                <div class="room-code-value" id="display-room-code">----</div>
+              </div>
+              <button class="btn-secondary" id="btn-copy-code">Copy</button>
+            </div>
+
+            <div class="section-label">Connected Pilots (Empty slots fill with AI)</div>
+            <div class="pilot-setup-list" id="online-members-list"></div>
+
+            <div id="online-host-controls" class="hidden">
+              <div class="section-label">Multiverse Arena (8 Worlds)</div>
+              <div class="board-picker" id="online-board-picker"></div>
+
+              <div class="section-label">Map Size</div>
+              <div class="round-picker" id="online-size-picker" style="margin-bottom: 8px;">
+                <button class="round-btn" data-size="compact">⚡ Compact</button>
+                <button class="round-btn active" data-size="standard">⚖️ Standard</button>
+                <button class="round-btn" data-size="grand">🗺️ Grand</button>
+              </div>
+
+              <div class="section-label">Match Format &amp; Rule Mutators</div>
+              <div class="round-picker" id="online-mode-picker" style="grid-template-columns: 1fr 1fr; margin-bottom: 8px;">
+                <button class="round-btn active" data-team="0">⚔️ Free-For-All</button>
+                <button class="round-btn" data-team="1">🤝 2v2 Teams</button>
+              </div>
+              <div class="mutator-grid" id="online-mutator-picker"></div>
+
+              <div class="section-label">Match Length</div>
+              <div class="round-picker" id="online-round-picker">
+                <button class="round-btn" data-rounds="5">5 Rounds</button>
+                <button class="round-btn active" data-rounds="10">10 Rounds</button>
+                <button class="round-btn" data-rounds="15">15 Rounds</button>
+              </div>
+              <button class="btn-primary" id="btn-start-online">Launch Online Match</button>
+            </div>
+
+            <p id="online-guest-wait" class="hidden" style="color: var(--cyan); font-size: 12.5px; margin: 12px 0 6px; text-align: center;">
+              Arena: <strong id="online-guest-board">Figure-8 Neon Circuit</strong> · Waiting for host...
+            </p>
+
+            <!-- Online Lobby Chat -->
+            <div class="chat-panel">
+              <div class="chat-messages" id="lobby-chat-messages"></div>
+              <div class="chat-input-row">
+                <input class="chat-input" id="lobby-chat-input" placeholder="Send lobby message..." maxlength="120" />
+                <button class="btn-secondary" id="btn-lobby-chat-send" style="padding: 6px 10px;">Send</button>
+              </div>
+            </div>
+
+            <button class="btn-secondary" id="btn-leave-room" style="width: 100%; margin-top: 10px;">Leave Room</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== IN-GAME HUD ==================== -->
+    <div id="game-hud" class="hidden">
+      <div>
+        <div class="hud-top">
+          <div class="hud-meta interactive">
+            <div class="hud-logo" id="hud-board-title">CHAOS VERSE</div>
+            <div class="hud-divider"></div>
+            <div>
+              <div class="hud-round" id="hud-round">ROUND 1 / 10</div>
+              <div class="hud-phase" id="hud-phase">Roll &amp; Move</div>
+            </div>
+            <div class="star-indicator" id="hud-star-loc">★ STAR: WEST</div>
+            <div class="overdrive-pill hidden" id="hud-overdrive">⚡ 2× OVERDRIVE</div>
+            <div class="star-indicator hidden" id="hud-ff-badge" style="border-color: var(--gold); color: var(--gold); background: rgba(255,230,0,0.16);">⏩ HOST FF</div>
+            <div class="star-indicator hidden" id="hud-mutators-badge" style="border-color: #bd00ff; color: #e0aaff; background: rgba(189,0,255,0.16);"></div>
+            <div class="star-indicator hidden" id="hud-gamepad-badge" style="border-color: var(--emerald); color: var(--emerald); background: rgba(0,255,157,0.14);">🎮 XBOX PAD</div>
+            <div class="star-indicator hidden" id="hud-room-badge" style="border-color: var(--cyan); color: var(--cyan); background: rgba(0,229,255,0.12);">ROOM</div>
+          </div>
+
+          <div class="hud-tools interactive">
+            <button class="icon-btn" id="btn-hud-qr" title="Phone Controller &amp; Crowd Spectator QR Code">📱 QR / 👁️0</button>
+            <button class="icon-btn" id="btn-speed-toggle" title="Host Only: Fast-Forward Transitions &amp; AI Turns (Press or Hold F)">⏩ FF [F]</button>
+            <button class="icon-btn" id="btn-cam-toggle" title="Toggle Camera (C)">🎥 Follow</button>
+            <button class="icon-btn" id="btn-music-toggle" title="Toggle Music">🎵</button>
+            <button class="icon-btn" id="btn-mute-toggle" title="Mute All Audio (M)">🔊</button>
+            <button class="icon-btn" id="btn-legend-toggle" title="Tile &amp; Item Guide">? Guide</button>
+            <button class="icon-btn" id="btn-exit-lobby" title="Return to Lobby">✕ Lobby</button>
+          </div>
+        </div>
+
+        <div class="team-hud-banner interactive hidden" id="hud-team-banner"></div>
+        <div class="scoreboard interactive" id="scoreboard"></div>
+      </div>
+
+      <div class="hud-bottom">
+        <div class="emote-dock interactive">
+          <div class="minimap-box" id="minimap-box" title="Live Radar (Click to toggle Overview Camera)">
+            <canvas id="minimap-canvas" width="152" height="114"></canvas>
+          </div>
+          <div class="emote-row">
+            <button class="emote-btn" data-emote="🔥">🔥</button>
+            <button class="emote-btn" data-emote="😈">😈</button>
+            <button class="emote-btn" data-emote="⚡">⚡</button>
+            <button class="emote-btn" data-emote="👑">👑</button>
+          </div>
+        </div>
+
+        <div class="center-controls interactive">
+          <div class="item-bar" id="item-bar"></div>
+          <div class="action-dock">
+            <div class="dice-box" id="dice-box">?</div>
+            <div class="turn-info">
+              <div class="turn-pilot-label" id="turn-status-label">ACTIVE PILOT</div>
+              <div class="turn-pilot-name" id="turn-pilot-name">NOVA</div>
+            </div>
+            <button class="btn-roll" id="btn-roll">Roll Dice [Space]</button>
+          </div>
+        </div>
+
+        <div class="log-stack interactive">
+          <div class="event-log" id="event-log"></div>
+          <div class="chat-input-row hidden" id="ingame-chat-row">
+            <input class="chat-input" id="ingame-chat-input" placeholder="Room chat..." maxlength="120" />
+            <button class="btn-secondary" id="btn-ingame-chat-send" style="padding: 6px 10px;">Send</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TILE GUIDE POPOVER ==================== -->
+    <div id="legend-panel" class="interactive hidden">
+      <div class="section-label" style="margin-top: 0;">Board Tile Guide</div>
+      <div id="legend-list"></div>
+      <div class="controls-hint">
+        <strong>Controls:</strong> Drag to orbit · Scroll to zoom · <strong>Space</strong> Roll/Lock · <strong>1/2/3</strong> Junction Branch · <strong>C</strong> Camera · <strong>M</strong> Mute
+      </div>
+    </div>
+
+    <!-- ==================== FLASH BANNER & 3D TILE INSPECTOR ==================== -->
+    <div id="flash-banner"></div>
+    <div id="tile-inspector" class="hidden"></div>
+
+    <!-- ==================== HEAD-TO-HEAD CYBER DUEL MODAL ==================== -->
+    <div id="duel-modal" class="modal-backdrop interactive hidden">
+      <div class="modal-box" style="border-color: var(--crimson); box-shadow: 0 0 54px rgba(255,42,84,0.5);">
+        <div class="brand-pill" style="border-color: var(--crimson); color: var(--crimson); background: rgba(255,42,84,0.16);">⚔️ Head-to-Head Tile Duel</div>
+        <h2 id="duel-matchup" style="color: #fff;">NOVA vs CYBER-X</h2>
+        <p id="duel-wager-text">Winner steals 5⚡ Flux + 20% Ultimate Charge!</p>
+        <button class="duel-strike-pad" id="btn-duel-strike">HOLD STEADY...</button>
+        <div id="duel-status" style="margin-top: 10px; font-weight: 800; font-size: 13px; color: var(--muted);">Wait for STRIKE! Then press SPACE / Tap / Xbox A!</div>
+      </div>
+    </div>
+
+    <!-- ==================== QR PHONE CONTROLLER & CROWD SPECTATOR MODAL ==================== -->
+    <div id="qr-modal" class="modal-backdrop interactive hidden">
+      <div class="modal-box" style="border-color: var(--cyan); max-width: 490px;">
+        <div class="brand-pill">Phone Controller &amp; Crowd Chaos</div>
+        <h2 style="color: var(--cyan);">SCAN TO PLAY OR SPECTATE!</h2>
+        <p style="margin-bottom: 12px;">
+          Scan with any <strong>iPhone or Android camera</strong> on Wi-Fi to turn your phone into a wireless controller — or join <strong>Crowd Spectator Mode</strong> (100 🪙) to bet 3× on winners &amp; drop Mines, Blessings &amp; Hexes!
+        </p>
+
+        <div style="display:flex; flex-direction:column; align-items:center; gap:10px; margin-bottom:14px;">
+          <div style="background:#fff; padding:10px; border-radius:14px; box-shadow:0 0 28px rgba(0,229,255,0.4);">
+            <canvas id="qr-canvas" width="208" height="208" style="display:block;"></canvas>
+          </div>
+          <div style="font-size:24px; font-weight:900; letter-spacing:5px; color:var(--gold);" id="qr-room-code">----</div>
+          <div style="font-size:12px; color:var(--cyan); word-break:break-all;" id="qr-url-label">Loading Wi-Fi URL...</div>
+        </div>
+
+        <div class="bonus-awards-box" style="margin-bottom:12px;">
+          <div style="font-size:10.5px; font-weight:900; color:#e0aaff; letter-spacing:1px; text-transform:uppercase;">
+            Connected Phones · <span id="qr-crowd-summary">0 Controllers · 0 Spectators</span>
+          </div>
+          <div id="qr-crowd-list" style="font-size:12px; color:var(--muted);">Scan the QR code to connect!</div>
+        </div>
+
+        <div class="modal-actions">
+          <button class="btn-secondary" id="btn-copy-qr-url">Copy Phone Link</button>
+          <button class="btn-primary" id="btn-close-qr" style="width:auto; padding:10px 24px;">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== CAREER PROFILE & AURA UNLOCKS MODAL ==================== -->
+    <div id="career-modal" class="modal-backdrop interactive hidden">
+      <div class="modal-box" style="border-color: var(--gold); max-width: 520px;">
+        <div class="brand-pill" style="border-color: var(--gold); color: var(--gold); background: rgba(255,230,0,0.14);">Pilot Career Profile</div>
+        <h2 id="career-rank-title" style="color: var(--gold);">LVL 1 · ROOKIE PILOT</h2>
+        <div style="font-size: 12px; color: var(--muted);" id="career-xp-label">0 / 150 XP to Next Rank</div>
+        <div class="xp-bar-track"><div class="xp-bar-fill" id="career-xp-fill" style="width: 0%;"></div></div>
+
+        <div class="career-stats-grid" id="career-stats-grid"></div>
+
+        <div class="section-label" style="text-align: left;">3D Hover-Mech Cosmetic Auras</div>
+        <div class="aura-grid" id="career-aura-grid"></div>
+
+        <div class="section-label" style="text-align: left;">Career Trophies &amp; Achievements (<span id="career-trophy-count">0/10</span>)</div>
+        <div class="trophy-grid" id="career-trophy-grid"></div>
+
+        <button class="btn-primary" id="btn-close-career">Done</button>
+      </div>
+    </div>
+
+    <!-- ==================== PRECISION DIE PICKER MODAL ==================== -->
+    <div id="precision-modal" class="modal-backdrop interactive hidden">
+      <div class="modal-box" style="border-color: var(--gold); max-width: 440px;">
+        <div class="brand-pill" style="border-color: var(--gold); color: var(--gold); background: rgba(255,230,0,0.14);">Precision Rig</div>
+        <h2 style="color: var(--gold);">HACK YOUR ROLL</h2>
+        <p>Select the exact number (1–6) you want to roll this turn.</p>
+        <div class="precision-grid" id="precision-grid">
+          <button class="precision-num-btn" data-val="1">1</button>
+          <button class="precision-num-btn" data-val="2">2</button>
+          <button class="precision-num-btn" data-val="3">3</button>
+          <button class="precision-num-btn" data-val="4">4</button>
+          <button class="precision-num-btn" data-val="5">5</button>
+          <button class="precision-num-btn" data-val="6">6</button>
+        </div>
+        <button class="btn-secondary" id="btn-precision-cancel">Cancel</button>
+      </div>
+    </div>
+
+    <!-- ==================== CYBER SHOP MODAL ==================== -->
+    <div id="shop-modal" class="modal-backdrop interactive hidden">
+      <div class="modal-box" style="border-color: #00ffea; max-width: 540px;">
+        <div class="brand-pill" style="border-color: #00ffea; color: #00ffea; background: rgba(0,255,234,0.14);">Black Market Drone</div>
+        <h2 style="color: #00ffea;">CYBER ITEM SHOP</h2>
+        <p id="shop-desc">Purchase 1 tactical item to deploy before future rolls.</p>
+        <div class="shop-grid" id="shop-grid"></div>
+        <button class="btn-secondary" id="btn-shop-skip">Leave Shop</button>
+      </div>
+    </div>
+
+    <!-- ==================== DYNAMIC 2-WAY / 3-WAY BRANCH MODAL ==================== -->
+    <div id="branch-modal" class="modal-backdrop interactive hidden">
+      <div class="modal-box" style="max-width: 560px;">
+        <div class="brand-pill">Multiverse Crossroads</div>
+        <h2 id="branch-title">Choose Your Path</h2>
+        <p id="branch-desc">Select which branch of the arena to enter.</p>
+        <div class="branch-grid" id="branch-grid"></div>
+      </div>
+    </div>
+
+    <!-- ==================== CHAOS STAR PURCHASE MODAL ==================== -->
+    <div id="star-modal" class="modal-backdrop interactive hidden">
+      <div class="modal-box" style="border-color: var(--gold); box-shadow: 0 0 46px rgba(255,230,0,0.35);">
+        <div style="font-size: 46px; margin-bottom: 4px;">⭐</div>
+        <h2 style="color: var(--gold);">CHAOS STAR DISCOVERED!</h2>
+        <p id="star-modal-desc">Exchange 15⚡ Flux to capture this Chaos Star?</p>
+        <div class="modal-actions">
+          <button class="btn-primary" id="btn-buy-star" style="background: linear-gradient(135deg, #ffd000, #ff8800); color: #120c00; box-shadow: 0 0 24px rgba(255,210,0,0.55);">Claim Chaos Star</button>
+          <button class="btn-secondary" id="btn-skip-star">Skip</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== CHAOS CARD / BOSS EVENT MODAL ==================== -->
+    <div id="chaos-modal" class="modal-backdrop interactive hidden">
+      <div class="modal-box" style="border-color: var(--violet); box-shadow: 0 0 50px rgba(189,0,255,0.45);">
+        <div class="brand-pill" id="chaos-badge" style="border-color: var(--violet); color: #e0aaff; background: rgba(189,0,255,0.18);">Chaos Rift Activated</div>
+        <div class="chaos-icon" id="chaos-icon">⚡</div>
+        <h2 id="chaos-title" style="color: var(--gold);">FLUX SURGE</h2>
+        <p id="chaos-outcome" style="color: #fff; font-size: 15px; font-weight: 700;"></p>
+      </div>
+    </div>
+
+    <!-- ==================== FULL-SCREEN 3D PARTY MINI-GAME BROADCAST HUD ==================== -->
+    <div id="minigame-modal" class="mg-3d-overlay hidden">
+      <div class="mg-3d-top">
+        <div class="mg-3d-title-card">
+          <div class="brand-pill" id="mg-badge" style="border-color: var(--gold); color: var(--gold); background: rgba(255,230,0,0.16); margin-bottom:4px;">3D PARTY SHOWDOWN</div>
+          <div class="mg-3d-title" id="mg-title">🏐 BUMPER BALLS KNOCKOUT</div>
+          <div class="mg-3d-sub" id="mg-subtitle">Move + SPACE / Xbox A / Phone Action to ram rivals off the shrinking 3D island!</div>
+        </div>
+
+        <div class="mg-3d-timer-pill" id="mg-timer">12.0s</div>
+
+        <div class="mg-3d-scores" id="mg-live-scores"></div>
+      </div>
+
+      <div class="mg-3d-signal hidden" id="mg-signal-banner">🟢 GREEN LIGHT — SPRINT!</div>
+
+      <div class="mg-3d-bottom">
+        <div id="mg-play-area" style="width:100%; display:flex; flex-direction:column; align-items:center; gap:8px;">
+          <div class="mg-3d-pilot-bar" id="mg-active-pilot"></div>
+
+          <!-- Jackbox-Style 3D Game-Show Trivia Broadcast Bar -->
+          <div id="mg-trivia-deck" class="mg-trivia-deck interactive hidden">
+            <div class="mg-trivia-q" id="mg-trivia-q">Question loading...</div>
+            <div class="mg-trivia-grid" id="mg-trivia-grid"></div>
+          </div>
+
+          <div id="mg-feedback" class="mg-3d-feedback"></div>
+          <div class="modal-actions interactive hidden" id="mg-practice-controls">
+            <button class="btn-primary" id="btn-mg-replay" style="width:auto; padding:10px 22px; margin-top:0;">▶ Play Again</button>
+            <button class="btn-secondary" id="btn-mg-exit" style="padding:10px 18px;">Back to Lobby</button>
+          </div>
+        </div>
+
+        <div id="mg-results-area" class="modal-box interactive hidden" style="border-color: var(--gold); max-width: 480px; margin-bottom: 18px;">
+          <div class="brand-pill" style="border-color: var(--gold); color: var(--gold); background: rgba(255,230,0,0.16);">🏆 SHOWDOWN RESULTS</div>
+          <div class="podium-list" id="mg-results-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== LIVE TV CROWD VOTE MODAL ==================== -->
+    <div id="tv-poll-modal" class="modal-backdrop interactive hidden">
+      <div class="modal-box" style="border-color: var(--gold); max-width: 480px;">
+        <div class="brand-pill" style="border-color: var(--gold); color: var(--gold); background: rgba(255,230,0,0.16);">🗳️ Live Crowd Vote</div>
+        <h2 style="color: var(--gold);">SPECTATORS CHOOSE NEXT GAME!</h2>
+        <p style="margin-bottom: 12px;">Vote on your phone now (+5 🪙) — locking in 5 seconds!</p>
+        <div id="tv-poll-bars" style="display:flex; flex-direction:column; gap:10px; text-align:left;"></div>
+      </div>
+    </div>
+
+    <!-- ==================== VICTORY, BONUS STARS & CAREER XP MODAL ==================== -->
+    <div id="victory-modal" class="modal-backdrop interactive hidden">
+      <div class="modal-box" style="border-color: var(--gold); max-width: 550px;">
+        <div style="font-size: 46px; margin-bottom: 2px;">👑</div>
+        <h2 id="victory-headline" style="color: var(--gold);">NOVA WINS!</h2>
+        <p style="margin-bottom: 10px;">Bonus Stars Awarded &amp; Final Multiverse Standings</p>
+
+        <div class="xp-banner hidden" id="victory-xp-banner"></div>
+        <div class="bonus-awards-box hidden" id="victory-team-box" style="border-color: var(--emerald); background: rgba(0,255,157,0.1);"></div>
+        <div class="bonus-awards-box" id="victory-bonus-box"></div>
+        <div class="bonus-awards-box hidden" id="victory-superlatives-box" style="border-color: var(--cyan); background: rgba(0,229,255,0.08);"></div>
+        <div class="podium-list" id="victory-podium"></div>
+
+        <div class="modal-actions">
+          <button class="btn-primary" id="btn-play-again">Play Again</button>
+          <button class="btn-secondary" id="btn-victory-lobby">Lobby</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>

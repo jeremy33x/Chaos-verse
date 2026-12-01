@@ -1,0 +1,1760 @@
+import { BOARD_LIST, BOARD_SIZES, CHASSIS_OPTIONS, getBoard, ITEMS, ITEM_LIST, PLAYER_PRESETS, RULE_MUTATORS, TEAM_META, TILE_TYPES } from './boardData.js';
+import { ChaosScene } from './scene.js';
+import { clearSavedMatch, GameEngine, loadSavedMatch } from './gameEngine.js';
+import { ArcadeMinigameController, MINIGAME_ROSTER } from './minigames.js';
+import { TacticalMinimap } from './minimap.js';
+import { drawQRToCanvas } from './qrcode.js';
+import { ACHIEVEMENTS, COSMETIC_AURAS, getMedalForScore, getRankTitle, loadProfile, setEquippedAura } from './profile.js';
+import { sfx } from './audio.js';
+import { gamepad } from './gamepad.js';
+
+const NEON_PAINTS = [
+  { color: 0xff2a54, hex: '#ff2a54' },
+  { color: 0x00e5ff, hex: '#00e5ff' },
+  { color: 0xffe600, hex: '#ffe600' },
+  { color: 0xbd00ff, hex: '#bd00ff' },
+  { color: 0x00ff9d, hex: '#00ff9d' },
+  { color: 0xff7b00, hex: '#ff7b00' },
+  { color: 0xff00c8, hex: '#ff00c8' },
+  { color: 0xe2e8f0, hex: '#e2e8f0' }
+];
+
+const $ = (id) => document.getElementById(id);
+
+const unlockOnce = () => {
+  sfx.unlock();
+  window.removeEventListener('pointerdown', unlockOnce);
+  window.removeEventListener('keydown', unlockOnce);
+};
+window.addEventListener('pointerdown', unlockOnce);
+window.addEventListener('keydown', unlockOnce);
+
+const scene = new ChaosScene($('canvas-container'));
+const minimap = new TacticalMinimap($('minimap-canvas'));
+const socket = typeof window.io === 'function' ? window.io() : null;
+
+const minigameUI = new ArcadeMinigameController(
+  {
+    modal: $('minigame-modal'),
+    badge: $('mg-badge'),
+    title: $('mg-title'),
+    subtitle: $('mg-subtitle'),
+    timer: $('mg-timer'),
+    liveScores: $('mg-live-scores'),
+    signalBanner: $('mg-signal-banner'),
+    playArea: $('mg-play-area'),
+    activePilot: $('mg-active-pilot'),
+    triviaDeck: $('mg-trivia-deck'),
+    triviaQ: $('mg-trivia-q'),
+    triviaGrid: $('mg-trivia-grid'),
+    feedback: $('mg-feedback'),
+    practiceControls: $('mg-practice-controls'),
+    resultsArea: $('mg-results-area'),
+    resultsList: $('mg-results-list')
+  },
+  scene
+);
+
+let profile = loadProfile();
+let localConfig = PLAYER_PRESETS.map((p) => ({ ...p, name: p.defaultName }));
+let localMaxRounds = 10;
+let localShowdownEvery = 2;
+let localAiDifficulty = 'pro';
+let localTeamMode = false;
+let localMutators = {
+  highRoller: false,
+  alwaysDual: false,
+  cheapStars: false,
+  chaosFrenzy: false
+};
+let selectedBoardId = 'TROPICAL_LAGOON';
+let selectedBoardSize = 'standard';
+let lastLocalMatchConfig = null;
+let currentRoom = null;
+let couchRoomCode = null;
+let serverLanBaseUrl = window.location.origin;
+let latestCrowdInfo = { spectatorCount: 0, controllerCount: 0, spectators: [], controllers: [] };
+let cameraOverview = false;
+let bannerTimer = null;
+let pendingPrecisionItemIdx = null;
+
+// ==================== CYBER DUEL QUICK-DRAW CONTROLLER ====================
+const duelUI = {
+  active: false,
+  state: 'IDLE', // 'WAIT' | 'GO' | 'DONE'
+  goTime: 0,
+  timer: null,
+  botMs: 320,
+  onResolve: null,
+
+  start(challenger, defender, wager, botTargetMs, humanIsChallenger, onResolve) {
+    this.active = true;
+    this.state = 'WAIT';
+    this.botMs = botTargetMs;
+    this.onResolve = onResolve;
+
+    const humanName = humanIsChallenger ? challenger.name : defender.name;
+    $('duel-matchup').innerHTML = `<span style="color:${challenger.hex}">${challenger.name}</span> vs <span style="color:${defender.hex}">${defender.name}</span>`;
+    $('duel-wager-text').textContent = `${humanName}: Wait for STRIKE! Beat rival's reflex to steal ${wager}⚡ + 20% Ult!`;
+    const pad = $('btn-duel-strike');
+    pad.textContent = 'HOLD STEADY...';
+    pad.classList.remove('go');
+    $('duel-status').textContent = 'Do NOT press early! Ready SPACE / Tap / Xbox A...';
+    $('duel-modal').classList.remove('hidden');
+
+    const delay = 1100 + Math.random() * 1450;
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      if (!this.active || this.state !== 'WAIT') return;
+      this.state = 'GO';
+      this.goTime = performance.now();
+      sfx.quickDrawGo();
+      pad.textContent = '⚔️ STRIKE NOW! ⚔️';
+      pad.classList.add('go');
+      $('duel-status').textContent = 'SLAM SPACE / TAP / XBOX A!';
+    }, delay);
+  },
+
+  strike() {
+    if (!this.active || this.state === 'DONE') return;
+    clearTimeout(this.timer);
+    const pad = $('btn-duel-strike');
+
+    if (this.state === 'WAIT') {
+      this.state = 'DONE';
+      sfx.laserHit();
+      pad.textContent = 'FALSE START!';
+      $('duel-status').textContent = 'Too early — Rival wins the Cyber Duel!';
+      setTimeout(() => {
+        const cb = this.onResolve;
+        this.hide();
+        if (cb) cb(false);
+      }, 750);
+      return;
+    }
+
+    if (this.state === 'GO') {
+      this.state = 'DONE';
+      const ms = Math.round(performance.now() - this.goTime);
+      const won = ms <= this.botMs;
+      if (won) {
+        sfx.star();
+        gamepad.rumble(120, 0.4, 0.6);
+        pad.textContent = `VICTORY · ${ms} ms!`;
+        $('duel-status').textContent = `Faster than rival (${this.botMs} ms)!`;
+      } else {
+        sfx.trap();
+        pad.textContent = `OUTDRAWN · ${ms} ms`;
+        $('duel-status').textContent = `Rival struck in ${this.botMs} ms!`;
+      }
+      setTimeout(() => {
+        const cb = this.onResolve;
+        this.hide();
+        if (cb) cb(won);
+      }, 850);
+    }
+  },
+
+  hide() {
+    this.active = false;
+    this.state = 'IDLE';
+    clearTimeout(this.timer);
+    $('duel-modal').classList.add('hidden');
+  }
+};
+
+// ==================== PREVIEW SCENE HELPER ====================
+function refreshLobbyPreview(boardId = selectedBoardId, boardSize = selectedBoardSize) {
+  scene.loadBoard(boardId, boardSize);
+  const b = getBoard(boardId, boardSize);
+  sfx.setBiome(b.biome);
+  document.documentElement.style.setProperty('--cyan', b.accent || '#00e5ff');
+  const previewPlayers = localConfig.map((p, idx) => ({
+    ...p,
+    tileId: Math.min(b.tiles.length - 1, idx * Math.max(4, Math.floor(b.tiles.length / 5))),
+    hasShield: p.shape === 'sentinel',
+    auraId: idx === 0 ? profile.equippedAura : 'DEFAULT'
+  }));
+  scene.initPlayers(previewPlayers);
+  scene.setStarTile(Math.min(b.tiles.length - 1, Math.floor(b.tiles.length / 3)), false);
+}
+
+// ==================== CAREER PROFILE UI ====================
+function renderCareerUI() {
+  profile = loadProfile();
+  const title = getRankTitle(profile.level);
+  $('btn-open-career').textContent = `⭐ LVL ${profile.level} · ${title.toUpperCase()}`;
+
+  $('career-rank-title').textContent = `LVL ${profile.level} · ${title.toUpperCase()}`;
+  const xpInLevel = profile.xp % 150;
+  $('career-xp-label').textContent = `${xpInLevel} / 150 XP to Level ${profile.level + 1} (${profile.xp} Total XP)`;
+  $('career-xp-fill').style.width = `${Math.round((xpInLevel / 150) * 100)}%`;
+
+  $('career-stats-grid').innerHTML = [
+    { val: profile.matchesPlayed, lbl: 'Matches' },
+    { val: profile.wins, lbl: 'Wins' },
+    { val: profile.totalStars, lbl: 'Stars ★' },
+    { val: profile.showdownsWon, lbl: 'Showdowns' }
+  ]
+    .map(
+      (s) => `
+      <div class="career-stat-box">
+        <div class="career-stat-val">${s.val}</div>
+        <div class="career-stat-lbl">${s.lbl}</div>
+      </div>`
+    )
+    .join('');
+
+  $('career-aura-grid').innerHTML = COSMETIC_AURAS.map((a) => {
+    const unlocked = a.isUnlocked(profile);
+    const equipped = profile.equippedAura === a.id;
+    return `
+      <button class="aura-card ${equipped ? 'equipped' : ''} ${unlocked ? '' : 'locked'}" data-aura-id="${a.id}" ${unlocked ? '' : 'disabled'}>
+        <div style="display:flex; justify-content:space-between; font-weight:900; font-size:12.5px; color:${a.color}">
+          <span>${a.icon} ${a.name}</span>
+          <span>${equipped ? 'EQUIPPED' : unlocked ? 'EQUIP' : '🔒'}</span>
+        </div>
+        <div style="font-size:10.5px; color:var(--muted); margin-top:3px;">${a.unlockText}</div>
+      </button>`;
+  }).join('');
+
+  $('career-aura-grid').querySelectorAll('.aura-card:not(:disabled)').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sfx.click();
+      profile = setEquippedAura(btn.dataset.auraId);
+      renderCareerUI();
+      if (engine.phase === 'IDLE') refreshLobbyPreview(selectedBoardId);
+    });
+  });
+
+  const earnedSet = new Set(profile.unlockedAchievements || []);
+  $('career-trophy-count').textContent = `${earnedSet.size}/${ACHIEVEMENTS.length}`;
+  $('career-trophy-grid').innerHTML = ACHIEVEMENTS.map((a) => {
+    const earned = earnedSet.has(a.id);
+    return `
+      <div class="trophy-chip ${earned ? 'earned' : 'locked'}">
+        <div style="font-weight:900; color:${earned ? 'var(--gold)' : '#fff'}">${earned ? a.icon : '🔒'} ${a.title}</div>
+        <div style="color:var(--muted); font-size:10px;">${a.desc}</div>
+      </div>`;
+  }).join('');
+}
+
+// ==================== BOARD SELECTOR UI ====================
+function renderBoardPickers() {
+  const renderInto = (containerId, activeId, onPick) => {
+    const el = $(containerId);
+    el.innerHTML = BOARD_LIST.map(
+      (b) => `
+      <button class="board-card ${b.id === activeId ? 'active' : ''}" style="--board-accent:${b.accent}" data-board-id="${b.id}">
+        <div class="board-card-title">${b.shortName || b.name}</div>
+        <div class="board-card-sub">${b.tagline}</div>
+      </button>`
+    ).join('');
+
+    el.querySelectorAll('.board-card').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sfx.click();
+        onPick(btn.dataset.boardId);
+      });
+    });
+  };
+
+  renderInto('local-board-picker', selectedBoardId, (id) => {
+    selectedBoardId = id;
+    renderBoardPickers();
+    refreshLobbyPreview(id);
+  });
+
+  const activeBoard = getBoard(selectedBoardId, selectedBoardSize);
+  const sizeMeta = BOARD_SIZES[selectedBoardSize] || BOARD_SIZES.standard;
+  $('local-board-gimmick').textContent = `${sizeMeta.icon} ${activeBoard.tiles.length} Tiles (${sizeMeta.label}) · ⚡ ${activeBoard.gimmick}`;
+
+  if (currentRoom) {
+    renderInto('online-board-picker', currentRoom.boardId, (id) => {
+      if (socket) socket.emit('room:set_board', { boardId: id });
+    });
+  }
+}
+
+// ==================== UI CALLBACKS FOR GAME ENGINE ====================
+const PHASE_LABELS = {
+  IDLE: 'Standby',
+  WAIT_ROLL: 'Deploy Item or Roll',
+  ROLLING: 'Rolling 3D Dice...',
+  MOVING: 'Traversing Arena',
+  WAIT_BRANCH: 'Crossroads Junction',
+  WAIT_STAR: 'Chaos Star Offer',
+  WAIT_SHOP: 'Cyber Black Market',
+  SHOW_CHAOS: 'Chaos Card Active',
+  DUEL: '⚔️ Head-to-Head Duel',
+  MINIGAME: 'Arcade Showdown',
+  GAME_OVER: 'Match Complete'
+};
+
+const uiCallbacks = {
+  clearLog() {
+    $('event-log').innerHTML = '';
+  },
+
+  log(message, color = '#e8f1ff') {
+    const el = document.createElement('div');
+    el.className = 'log-entry';
+    el.style.color = color;
+    el.textContent = message;
+    const logBox = $('event-log');
+    logBox.appendChild(el);
+    logBox.scrollTop = logBox.scrollHeight;
+  },
+
+  showBanner(text, color = '#ffe600') {
+    const banner = $('flash-banner');
+    banner.textContent = text;
+    banner.style.color = color;
+    banner.style.borderColor = color;
+    banner.classList.add('visible');
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => banner.classList.remove('visible'), 1850);
+  },
+
+  showDiceValue(val, rolling) {
+    const box = $('dice-box');
+    box.textContent = val;
+    box.classList.toggle('rolling', rolling);
+  },
+
+  renderState(state) {
+    $('hud-board-title').textContent = state.boardName.toUpperCase();
+    $('hud-round').textContent = `ROUND ${state.round} / ${state.maxRounds}`;
+    $('hud-phase').textContent = PHASE_LABELS[state.phase] || state.phase;
+    $('hud-star-loc').textContent = `★ STAR (${state.starCostBase}⚡): ${state.starZoneName.toUpperCase()}`;
+    $('hud-overdrive').classList.toggle('hidden', !state.overdriveActive);
+
+    const ffBadge = $('hud-ff-badge');
+    if (ffBadge) ffBadge.classList.toggle('hidden', !state.hostFastForward);
+    const ffBtn = $('btn-speed-toggle');
+    if (ffBtn) {
+      ffBtn.classList.toggle('hidden', !state.isHost);
+      ffBtn.textContent = state.hostFastForward ? '⏩ FF ON' : '⏩ FF [F]';
+      ffBtn.style.borderColor = state.hostFastForward ? 'var(--gold)' : '';
+      ffBtn.style.color = state.hostFastForward ? 'var(--gold)' : '';
+    }
+
+    const activeMutIcons = RULE_MUTATORS.filter((m) => state.mutators?.[m.id]).map((m) => m.icon);
+    const mutBadge = $('hud-mutators-badge');
+    if (mutBadge) {
+      mutBadge.textContent = `MUTATORS: ${activeMutIcons.join(' ')}`;
+      mutBadge.classList.toggle('hidden', activeMutIcons.length === 0);
+    }
+
+    const teamBanner = $('hud-team-banner');
+    if (teamBanner) {
+      if (state.teamMode && state.teamStandings) {
+        teamBanner.classList.remove('hidden');
+        teamBanner.innerHTML = state.teamStandings
+          .map(
+            (t) =>
+              `<span style="color:${t.hex}">${t.icon} ${t.short}: <span style="color:#ffe600">★ ${t.stars}</span> · <span style="color:#00e5ff">⚡ ${t.flux}</span></span>`
+          )
+          .join('<span style="opacity:0.35">VS</span>');
+      } else {
+        teamBanner.classList.add('hidden');
+      }
+    }
+
+    minimap.render(engine.board, state, engine.tileMines, engine.fluxCaches);
+
+    // Sync lightweight live state to all connected Phone Controllers & Crowd Spectators
+    broadcastTvStateToPhones(state);
+
+    $('scoreboard').innerHTML = state.players
+      .map((p, idx) => {
+        const isActive = idx === state.turnIndex;
+        const teamMeta = state.teamMode ? TEAM_META[p.teamId || 0] : null;
+        const teamTag = teamMeta
+          ? `<span class="team-pill-tag" style="background:${teamMeta.hex}25; color:${teamMeta.hex}; border:1px solid ${teamMeta.hex}88;">${teamMeta.short}</span>`
+          : '';
+        const badges = `${p.hasShield ? '<span title="Neon Shield">🛡️</span>' : ''}${
+          p.starDiscount ? '<span title="VIP Star Pass (10⚡)">🏷️</span>' : ''
+        }`;
+        const itemIcons = (p.items || [])
+          .map((id) => `<span title="${ITEMS[id]?.name || id}">${ITEMS[id]?.icon || '📦'}</span>`)
+          .join('');
+        const ultPct = Math.min(100, p.ultCharge || 0);
+        return `
+          <div class="pilot-card ${isActive ? 'active' : ''}" style="--pilot-color: ${p.hex}">
+            <div class="pilot-card-head">
+              <div class="pilot-card-name">
+                <span class="pilot-dot" style="background:${p.hex}; color:${p.hex}"></span>
+                <span>${p.name}</span>
+                ${teamTag}
+              </div>
+              <div class="pilot-badges">${badges}</div>
+            </div>
+            <div class="pilot-stats">
+              <span class="stat-stars">★ ${p.stars}</span>
+              <span class="stat-flux">⚡ ${p.flux}</span>
+              <span class="stat-items">${itemIcons || '<span style="opacity:0.25">—</span>'}</span>
+            </div>
+            <div class="ult-meter-wrap" title="Ultimate: ${p.ultName} (${ultPct}%)">
+              <div class="ult-meter-fill ${ultPct >= 100 ? 'ready' : ''}" style="width:${ultPct}%"></div>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    const active = state.activePlayer;
+    const itemBar = $('item-bar');
+    if (active && state.canAct && state.phase === 'WAIT_ROLL') {
+      const ultBtnHtml =
+        active.ultCharge >= 100
+          ? `<button class="ult-launch-btn" id="btn-unleash-ult" title="${active.ultDesc}">${active.ultIcon} ${active.ultName} [U]</button>`
+          : '';
+      const chipsHtml = active.items
+        .map((id, idx) => {
+          const it = ITEMS[id];
+          if (!it) return '';
+          return `
+            <button class="item-chip" style="--item-color:${it.color}" data-item-idx="${idx}" data-item-id="${id}"
+              title="${it.desc}" ${state.usedItemThisTurn ? 'disabled' : ''}>
+              <span>${it.icon}</span>
+              <span>${it.name}</span>
+            </button>
+          `;
+        })
+        .join('');
+      itemBar.innerHTML = ultBtnHtml + chipsHtml;
+
+      const ultBtn = $('btn-unleash-ult');
+      if (ultBtn) ultBtn.addEventListener('click', () => engine.requestUseUltimate());
+
+      itemBar.querySelectorAll('.item-chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.dataset.itemIdx);
+          const id = btn.dataset.itemId;
+          if (id === 'PRECISION_DIE') {
+            sfx.click();
+            pendingPrecisionItemIdx = idx;
+            $('precision-modal').classList.remove('hidden');
+          } else {
+            engine.requestUseItem(idx);
+          }
+        });
+      });
+    } else {
+      itemBar.innerHTML = '';
+    }
+
+    if (active) {
+      $('turn-pilot-name').textContent = active.name;
+      $('turn-pilot-name').style.color = active.hex;
+    }
+
+    const rollBtn = $('btn-roll');
+    const diceBox = $('dice-box');
+
+    if (state.phase === 'WAIT_ROLL') {
+      diceBox.textContent =
+        state.activeRollMod?.type === 'DUAL'
+          ? '2×'
+          : state.activeRollMod?.type === 'PRECISION'
+          ? state.activeRollMod.value
+          : '?';
+      diceBox.classList.remove('rolling');
+      if (state.canAct) {
+        $('turn-status-label').textContent = state.activeRollMod
+          ? `MOD ARMED (${state.activeRollMod.type})`
+          : 'YOUR TURN';
+        rollBtn.disabled = false;
+        rollBtn.textContent =
+          state.activeRollMod?.type === 'DUAL'
+            ? 'Roll 2× Dice [Space]'
+            : state.activeRollMod?.type === 'PRECISION'
+            ? `Deploy ${state.activeRollMod.value} [Space]`
+            : 'Roll Dice [Space]';
+      } else {
+        $('turn-status-label').textContent = active?.isBot ? 'AI AUTOPILOT' : 'WAITING FOR PILOT';
+        rollBtn.disabled = true;
+        rollBtn.textContent = active?.isBot ? 'Bot Acting...' : 'Waiting...';
+      }
+    } else if (state.phase === 'MOVING') {
+      $('turn-status-label').textContent = 'STEPS REMAINING';
+      diceBox.textContent = state.remainingSteps;
+      rollBtn.disabled = true;
+      rollBtn.textContent = `Moving (${state.remainingSteps})`;
+    } else {
+      $('turn-status-label').textContent = PHASE_LABELS[state.phase] || 'IN PROGRESS';
+      rollBtn.disabled = true;
+      rollBtn.textContent = PHASE_LABELS[state.phase] || '...';
+    }
+  },
+
+  showShopModal(player, canControl, discount = 0) {
+    const discNote = discount > 0 ? ` (-${discount}⚡ Metro Discount!)` : '';
+    $('shop-desc').textContent = canControl
+      ? `${player.name} (${player.flux}⚡) — Buy 1 tactical item (${player.items.length}/3 slots)${discNote}:`
+      : `${player.name} is browsing the Item Shop...`;
+
+    $('shop-grid').innerHTML = ITEM_LIST.map((it) => {
+      const price = Math.max(1, it.cost - discount);
+      const canBuy = canControl && player.flux >= price;
+      return `
+        <button class="shop-card" style="--item-color:${it.color}" data-buy-id="${it.id}" ${canBuy ? '' : 'disabled'}>
+          <div class="shop-card-top">
+            <span>${it.icon} ${it.name}</span>
+            <span style="color:var(--gold)">${price}⚡</span>
+          </div>
+          <small>${it.desc}</small>
+        </button>`;
+    }).join('');
+
+    $('shop-grid').querySelectorAll('.shop-card').forEach((btn) => {
+      btn.addEventListener('click', () => engine.requestShopDecision(btn.dataset.buyId));
+    });
+    $('btn-shop-skip').disabled = !canControl;
+    $('shop-modal').classList.remove('hidden');
+  },
+
+  hideShopModal() {
+    $('shop-modal').classList.add('hidden');
+  },
+
+  // Dynamic 2-Way / 3-Way Junction Picker!
+  showBranchModal(player, options, starZone, canControl) {
+    $('branch-title').textContent = `${player.name}: Choose Path`;
+    $('branch-desc').textContent = canControl
+      ? 'Select your route from this Multiverse Crossroads:'
+      : `Waiting for ${player.name} to pick a route...`;
+
+    const grid = $('branch-grid');
+    grid.classList.toggle('three-col', options.length === 3);
+    grid.classList.toggle('four-col', options.length >= 4);
+    grid.innerHTML = options
+      .map((opt) => {
+        const hasStar = opt.zone === starZone;
+        return `
+          <button class="branch-card" style="border-color:${opt.color}" data-target-id="${opt.targetId}" ${canControl ? '' : 'disabled'}>
+            <span style="color:${opt.color}; font-size:11px; font-weight:800;">[KEY ${opt.key}]</span>
+            <h3 style="color:${opt.color};">${opt.label}</h3>
+            <small>${opt.desc}</small>
+            ${hasStar ? '<div class="star-tag">★ CHAOS STAR HERE</div>' : ''}
+          </button>`;
+      })
+      .join('');
+
+    grid.querySelectorAll('.branch-card').forEach((btn) => {
+      btn.addEventListener('click', () => engine.requestBranchChoice(Number(btn.dataset.targetId)));
+    });
+    $('branch-modal').classList.remove('hidden');
+  },
+
+  hideBranchModal() {
+    $('branch-modal').classList.add('hidden');
+  },
+
+  showStarModal(player, cost, canControl) {
+    $('star-modal-desc').textContent = canControl
+      ? `${player.name}, exchange ${cost}⚡ Flux (you have ${player.flux}⚡) to capture this Chaos Star?`
+      : `${player.name} reached the Chaos Star! Waiting for their decision...`;
+    $('btn-buy-star').textContent = `Claim Star (-${cost}⚡)`;
+    $('btn-buy-star').disabled = !canControl;
+    $('btn-skip-star').disabled = !canControl;
+    $('star-modal').classList.remove('hidden');
+  },
+
+  hideStarModal() {
+    $('star-modal').classList.add('hidden');
+  },
+
+  showChaosCard(player, card, outcomeText, badgeText = 'Chaos Rift Activated') {
+    $('chaos-badge').textContent = badgeText;
+    $('chaos-icon').textContent = card.icon;
+    $('chaos-title').textContent = card.title;
+    $('chaos-title').style.color = card.color;
+    $('chaos-outcome').textContent = outcomeText;
+    $('chaos-modal').classList.remove('hidden');
+  },
+
+  hideChaosCard() {
+    $('chaos-modal').classList.add('hidden');
+  },
+
+  startMinigame(gameId, allPlayers, localHumans, onSubmit, biome) {
+    $('game-hud').classList.add('hidden');
+    minigameUI.start(gameId, allPlayers, localHumans, onSubmit, biome);
+  },
+
+  runDuel(challenger, defender, wager, botTargetMs, humanIsChallenger, onResolve) {
+    duelUI.start(challenger, defender, wager, botTargetMs, humanIsChallenger, onResolve);
+    broadcastTvStateToPhones(engine.getSnapshot());
+  },
+
+  hideDuel() {
+    duelUI.hide();
+  },
+
+  onOutcome(payload) {
+    if (socket && (couchRoomCode || currentRoom)) {
+      socket.emit('couch:event_outcome', payload);
+    }
+  },
+
+  runCrowdPoll(candidates) {
+    if (!socket || !getActiveJoinCode() || (latestCrowdInfo.spectatorCount || 0) === 0) {
+      return Promise.resolve(null);
+    }
+    const opts = candidates.map((c) => ({ id: c.id, title: c.shortName, icon: c.icon, color: c.color }));
+    activeTvPollOpts = opts;
+    renderTvPollBars(opts, {});
+    $('tv-poll-modal').classList.remove('hidden');
+    socket.emit('couch:start_poll', { options: opts });
+    sfx.announce('Crowd vote open! Spectators, pick the next mini game!');
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        socket.emit('couch:close_poll', (res) => {
+          $('tv-poll-modal').classList.add('hidden');
+          activeTvPollOpts = [];
+          resolve(res?.winnerId || null);
+        });
+      }, 5000);
+    });
+  },
+
+  showMinigameResults(ranking) {
+    minigameUI.showResults(ranking);
+  },
+
+  hideMinigame() {
+    minigameUI.hide(engine.players);
+    if (engine.phase !== 'IDLE') $('game-hud').classList.remove('hidden');
+  },
+
+  showVictoryModal(standings, bonusAwards = [], careerResult = null, superlatives = [], teamStandings = null) {
+    const champ = standings[0];
+    if (teamStandings && teamStandings.length > 0) {
+      const winTeam = teamStandings[0];
+      $('victory-headline').textContent = `${winTeam.icon} ${winTeam.name} WINS!`;
+      $('victory-headline').style.color = winTeam.hex;
+    } else {
+      $('victory-headline').textContent = `${champ.name} WINS!`;
+      $('victory-headline').style.color = champ.hex;
+    }
+
+    const teamBox = $('victory-team-box');
+    if (teamBox) {
+      if (teamStandings && teamStandings.length > 0) {
+        teamBox.classList.remove('hidden');
+        teamBox.innerHTML =
+          `<div style="font-size:10.5px; font-weight:900; letter-spacing:1.2px; color:var(--emerald); text-transform:uppercase; margin-bottom:2px;">🤝 2v2 Team Final Standings</div>` +
+          teamStandings
+            .map(
+              (t, i) => `
+            <div class="bonus-row">
+              <span style="color:${t.hex}">${i === 0 ? '👑 ' : ''}${t.icon} ${t.name} <span style="color:var(--muted); font-weight:600;">(${t.members.map((m) => m.name).join(' + ')})</span></span>
+              <span><span style="color:#ffe600">★ ${t.stars}</span> · <span style="color:#00e5ff">⚡ ${t.flux}</span></span>
+            </div>`
+            )
+            .join('');
+      } else {
+        teamBox.classList.add('hidden');
+      }
+    }
+
+    renderCareerUI();
+
+    const xpBanner = $('victory-xp-banner');
+    if (careerResult) {
+      let msg = `+${careerResult.xpGained} Career XP · LVL ${careerResult.profile.level} ${getRankTitle(careerResult.profile.level)}`;
+      if (careerResult.leveledUp) msg = `🎉 RANK UP! ${msg}`;
+      if (careerResult.newlyUnlocked.length > 0) {
+        msg += ` · Unlocked Aura: ${careerResult.newlyUnlocked.map((a) => `${a.icon} ${a.name}`).join(', ')}!`;
+      }
+      if (careerResult.newAchievements && careerResult.newAchievements.length > 0) {
+        msg += ` · 🏆 Trophy: ${careerResult.newAchievements.map((a) => `${a.icon} ${a.title}`).join(', ')}!`;
+      }
+      xpBanner.textContent = msg;
+      xpBanner.classList.remove('hidden');
+    } else {
+      xpBanner.classList.add('hidden');
+    }
+
+    const bonusBox = $('victory-bonus-box');
+    if (bonusAwards.length > 0) {
+      bonusBox.classList.remove('hidden');
+      bonusBox.innerHTML =
+        `<div style="font-size:10.5px; font-weight:900; letter-spacing:1.2px; color:#e0aaff; text-transform:uppercase; margin-bottom:2px;">★ End-Game Bonus Stars (+1 ★ Each)</div>` +
+        bonusAwards
+          .map(
+            (b) => `
+          <div class="bonus-row">
+            <span>${b.icon} ${b.title} <span style="color:var(--muted); font-weight:600;">(${b.detail})</span></span>
+            <span style="color:${b.winner.hex}">${b.winner.name} +1★</span>
+          </div>`
+          )
+          .join('');
+    } else {
+      bonusBox.classList.add('hidden');
+    }
+
+    const supBox = $('victory-superlatives-box');
+    if (superlatives && superlatives.length > 0) {
+      supBox.classList.remove('hidden');
+      supBox.innerHTML =
+        `<div style="font-size:10.5px; font-weight:900; letter-spacing:1.2px; color:var(--cyan); text-transform:uppercase; margin-bottom:2px;">📊 Match Highlights &amp; Superlatives</div>` +
+        superlatives
+          .map(
+            (s) => `
+          <div class="bonus-row">
+            <span>${s.icon} ${s.label}</span>
+            <span style="color:${s.winner.hex}">${s.winner.name} <span style="color:var(--muted); font-weight:600;">(${s.value})</span></span>
+          </div>`
+          )
+          .join('');
+    } else {
+      supBox.classList.add('hidden');
+    }
+
+    const medals = ['👑', '🥈', '🥉', '4️⃣'];
+    $('victory-podium').innerHTML = standings
+      .map(
+        (p, idx) => `
+      <div class="podium-row ${idx === 0 ? 'first' : ''}">
+        <span>${medals[idx]} <span style="color:${p.hex}">${p.name}</span></span>
+        <span>
+          <span style="color:#ffe600">★ ${p.stars}</span> ·
+          <span style="color:#00e5ff">⚡ ${p.flux}</span> ·
+          <span style="color:var(--muted); font-size:11px;">(${p.stats.totalFluxEarned}⚡ total)</span>
+        </span>
+      </div>`
+      )
+      .join('');
+
+    $('btn-play-again').classList.toggle('hidden', engine.mode !== 'local');
+    $('victory-modal').classList.remove('hidden');
+  }
+};
+
+const engine = new GameEngine(scene, uiCallbacks);
+
+// 3D Raycast Tactical Tile Inspector HUD
+scene.onTileInspect = (tileId) => {
+  const el = $('tile-inspector');
+  if (tileId == null || engine.phase === 'IDLE' || engine.phase === 'GAME_OVER') {
+    el.classList.add('hidden');
+    return;
+  }
+  const info = engine.getTileInspectInfo(tileId);
+  if (!info) {
+    el.classList.add('hidden');
+    return;
+  }
+  const tags = [];
+  if (info.hasStar) tags.push(`★ STAR (${info.starCost}⚡)`);
+  if (info.hasMine) tags.push('💣 EMP MINE');
+  if (info.hasCache) tags.push('☄️ +5⚡ CACHE');
+  const distText = info.distFromActive === 0 ? 'HERE' : `${info.distFromActive} step${info.distFromActive === 1 ? '' : 's'} away`;
+  el.style.borderColor = info.meta.hex;
+  el.innerHTML = `<span style="color:${info.meta.hex}">#${info.tile.id} ${info.meta.label}</span> · ${distText}${
+    tags.length ? ` · <span style="color:var(--gold)">${tags.join(' · ')}</span>` : ''
+  }`;
+  el.classList.remove('hidden');
+};
+
+// ==================== LOBBY RENDERING ====================
+function renderResumeBanner() {
+  const banner = $('resume-match-banner');
+  if (!banner) return;
+  const saved = loadSavedMatch();
+  if (!saved) {
+    banner.classList.add('hidden');
+    return;
+  }
+  const active = saved.players?.[saved.turnIndex]?.name || 'PILOT';
+  const modeLabel = saved.teamMode ? ' · 2v2 Teams' : '';
+  $('resume-match-info').textContent = `Round ${saved.round}/${saved.maxRounds} · ${saved.boardName || saved.boardId}${modeLabel} (${active}'s turn)`;
+  banner.classList.remove('hidden');
+}
+
+function renderMutatorPicker() {
+  const grid = $('local-mutator-picker');
+  if (!grid) return;
+  grid.innerHTML = RULE_MUTATORS.map((m) => {
+    const active = Boolean(localMutators[m.id]);
+    return `
+      <button class="mutator-chip ${active ? 'active' : ''}" data-mut-id="${m.id}">
+        <div class="mutator-chip-title">${m.icon} ${m.name}</div>
+        <div class="mutator-chip-desc">${m.desc}</div>
+      </button>`;
+  }).join('');
+
+  grid.querySelectorAll('.mutator-chip').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sfx.click();
+      const id = btn.dataset.mutId;
+      localMutators[id] = !localMutators[id];
+      renderMutatorPicker();
+    });
+  });
+}
+
+function renderLocalSetup() {
+  const list = $('local-pilots-list');
+  list.innerHTML = '';
+
+  localConfig.forEach((pilot, idx) => {
+    const row = document.createElement('div');
+    row.className = 'pilot-row';
+    const chassisOpts = CHASSIS_OPTIONS.map(
+      (c) => `<option value="${c.id}" ${pilot.shape === c.id ? 'selected' : ''}>${c.label}</option>`
+    ).join('');
+    const teamMeta = localTeamMode ? TEAM_META[idx < 2 ? 0 : 1] : null;
+    const teamBadge = teamMeta
+      ? `<span class="team-pill-tag" style="background:${teamMeta.hex}25; color:${teamMeta.hex}; border:1px solid ${teamMeta.hex}88;">${teamMeta.short}</span>`
+      : '';
+    row.innerHTML = `
+      <div class="pilot-row-top">
+        <span class="pilot-dot" data-color-idx="${idx}" title="Click to cycle 3D Neon Paint color!" style="background:${pilot.hex}; color:${pilot.hex}"></span>
+        ${teamBadge}
+        <input class="pilot-input" value="${pilot.name}" maxlength="12" data-idx="${idx}" />
+        <select class="chassis-select" data-idx="${idx}" title="Choose 3D Mech Chassis & Ultimate">${chassisOpts}</select>
+        <button class="role-toggle ${pilot.isBot ? 'bot' : ''}" data-idx="${idx}">
+          ${pilot.isBot ? 'AI BOT' : 'HUMAN'}
+        </button>
+      </div>
+      <div class="pilot-passive-line">
+        <strong>${pilot.passiveName}:</strong> ${pilot.passiveDesc} · <strong style="color:var(--cyan)">ULT ${pilot.ultName}</strong>
+      </div>
+    `;
+    list.appendChild(row);
+  });
+
+  list.querySelectorAll('.pilot-dot[data-color-idx]').forEach((dot) => {
+    dot.addEventListener('click', () => {
+      sfx.click();
+      const i = Number(dot.dataset.colorIdx);
+      const curIdx = NEON_PAINTS.findIndex((p) => p.hex.toLowerCase() === localConfig[i].hex.toLowerCase());
+      const next = NEON_PAINTS[(curIdx + 1) % NEON_PAINTS.length];
+      localConfig[i].color = next.color;
+      localConfig[i].hex = next.hex;
+      renderLocalSetup();
+      refreshLobbyPreview(selectedBoardId);
+    });
+  });
+
+  list.querySelectorAll('.chassis-select').forEach((sel) => {
+    sel.addEventListener('change', (e) => {
+      sfx.click();
+      const i = Number(e.target.dataset.idx);
+      const chosenShape = e.target.value;
+      const presetMatch = PLAYER_PRESETS.find((p) => p.shape === chosenShape);
+      const chassisMatch = CHASSIS_OPTIONS.find((c) => c.id === chosenShape);
+      const template = presetMatch || chassisMatch || PLAYER_PRESETS[0];
+      localConfig[i].shape = chosenShape;
+      localConfig[i].passiveName = template.passiveName || 'Retro Core';
+      localConfig[i].passiveDesc = template.passiveDesc || '';
+      localConfig[i].ultName = template.ultName || 'OVERCLOCK';
+      localConfig[i].ultIcon = template.ultIcon || '🧊';
+      localConfig[i].ultDesc = template.ultDesc || '';
+      renderLocalSetup();
+      refreshLobbyPreview(selectedBoardId);
+    });
+  });
+
+  list.querySelectorAll('.pilot-input').forEach((input) => {
+    input.addEventListener('input', (e) => {
+      const i = Number(e.target.dataset.idx);
+      localConfig[i].name = e.target.value.toUpperCase() || PLAYER_PRESETS[i].defaultName;
+    });
+  });
+
+  list.querySelectorAll('.role-toggle').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      sfx.click();
+      const i = Number(e.target.dataset.idx);
+      localConfig[i].isBot = !localConfig[i].isBot;
+      renderLocalSetup();
+    });
+  });
+}
+
+function renderLegend() {
+  $('legend-list').innerHTML = Object.values(TILE_TYPES)
+    .map(
+      (t) => `
+    <div class="legend-item">
+      <div class="legend-glyph" style="color:${t.hex}; border-color:${t.hex}">${t.short}</div>
+      <div>
+        <div style="font-weight:800; color:${t.hex}">${t.label}</div>
+        <div style="color:var(--muted); font-size:11px;">${t.desc}</div>
+      </div>
+    </div>`
+    )
+    .join('');
+}
+
+function enterGameUI(roomCode = null) {
+  $('lobby-screen').classList.add('hidden');
+  $('career-modal').classList.add('hidden');
+  $('victory-modal').classList.add('hidden');
+  $('game-hud').classList.remove('hidden');
+  if (roomCode) {
+    $('hud-room-badge').textContent = `ROOM: ${roomCode}`;
+    $('hud-room-badge').classList.remove('hidden');
+    $('ingame-chat-row').classList.remove('hidden');
+  } else {
+    $('hud-room-badge').classList.add('hidden');
+    $('ingame-chat-row').classList.add('hidden');
+  }
+}
+
+function returnToLobby() {
+  sfx.click();
+  engine.abortMatch();
+  minigameUI.hide();
+  duelUI.hide();
+  $('tile-inspector').classList.add('hidden');
+  $('precision-modal').classList.add('hidden');
+  $('shop-modal').classList.add('hidden');
+  $('branch-modal').classList.add('hidden');
+  $('star-modal').classList.add('hidden');
+  $('chaos-modal').classList.add('hidden');
+  $('victory-modal').classList.add('hidden');
+  $('legend-panel').classList.add('hidden');
+  $('game-hud').classList.add('hidden');
+  $('lobby-screen').classList.remove('hidden');
+
+  if (currentRoom && socket) {
+    socket.emit('room:leave');
+    currentRoom = null;
+    $('online-waiting').classList.add('hidden');
+    $('online-entry').classList.remove('hidden');
+  }
+  renderCareerUI();
+  renderResumeBanner();
+  refreshLobbyPreview(selectedBoardId);
+}
+
+// ==================== LOBBY & CAREER EVENTS ====================
+$('btn-open-career').addEventListener('click', () => {
+  sfx.click();
+  renderCareerUI();
+  $('career-modal').classList.remove('hidden');
+});
+
+$('btn-close-career').addEventListener('click', () => {
+  sfx.click();
+  $('career-modal').classList.add('hidden');
+});
+
+function switchLobbyTab(tabName) {
+  sfx.click();
+  ['local', 'online', 'arcade'].forEach((t) => {
+    $(`tab-${t}`).classList.toggle('active', t === tabName);
+    $(`panel-${t}`).classList.toggle('hidden', t !== tabName);
+  });
+}
+
+$('tab-local').addEventListener('click', () => switchLobbyTab('local'));
+$('tab-online').addEventListener('click', () => switchLobbyTab('online'));
+$('tab-arcade').addEventListener('click', () => switchLobbyTab('arcade'));
+
+function renderArcadeRoster() {
+  profile = loadProfile();
+  const bests = profile.arcadeBest || {};
+  const grid = $('arcade-roster-grid');
+  grid.innerHTML = MINIGAME_ROSTER.map((g) => {
+    const best = bests[g.id] || 0;
+    const medal = getMedalForScore(best);
+    const bestLabel = best > 0 ? `${medal ? medal.icon : ''} BEST ${best}` : g.badge;
+    return `
+    <button class="arcade-card" style="--game-color:${g.color}" data-game-id="${g.id}">
+      <div class="arcade-card-top">
+        <span style="color:${g.color}">${g.icon} ${g.shortName}</span>
+        <span class="arcade-card-badge" style="${medal ? `color:${medal.color}; border:1px solid ${medal.color}55;` : ''}">${bestLabel}</span>
+      </div>
+      <div class="arcade-card-desc">${g.subtitle}</div>
+    </button>`;
+  }).join('');
+
+  grid.querySelectorAll('.arcade-card').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sfx.click();
+      sfx.setMusicMode('showdown');
+      $('lobby-screen').classList.add('hidden');
+      const pilot = {
+        id: 0,
+        name: localConfig[0]?.name || 'NOVA',
+        shape: localConfig[0]?.shape || 'valkyrie',
+        color: localConfig[0]?.color || 0xff2a54,
+        hex: localConfig[0]?.hex || '#ff2a54'
+      };
+      minigameUI.startPractice(
+        btn.dataset.gameId,
+        pilot,
+        () => {
+          sfx.setMusicMode('lobby');
+          $('lobby-screen').classList.remove('hidden');
+          refreshLobbyPreview(selectedBoardId);
+          renderArcadeRoster();
+        },
+        getBoard(selectedBoardId).biome
+      );
+    });
+  });
+}
+
+$('btn-mg-replay').addEventListener('click', () => minigameUI.replayPractice());
+$('btn-mg-exit').addEventListener('click', () => minigameUI.exitPractice());
+
+$('btn-classic-preset').addEventListener('click', () => {
+  sfx.bonus();
+  selectedBoardId = 'CLASSIC_V1';
+  localMaxRounds = 15;
+  localShowdownEvery = 1;
+  localAiDifficulty = 'chaos';
+  const cubeMeta = CHASSIS_OPTIONS.find((c) => c.id === 'classic_cube');
+  localConfig.forEach((p) => {
+    p.shape = 'classic_cube';
+    p.passiveName = cubeMeta.passiveName;
+    p.passiveDesc = cubeMeta.passiveDesc;
+    p.ultName = cubeMeta.ultName;
+    p.ultIcon = cubeMeta.ultIcon;
+    p.ultDesc = cubeMeta.ultDesc;
+  });
+  $('local-round-picker').querySelectorAll('.round-btn').forEach((b) => b.classList.toggle('active', b.dataset.rounds === '15'));
+  $('local-showdown-picker').querySelectorAll('.round-btn').forEach((b) => b.classList.toggle('active', b.dataset.every === '1'));
+  $('local-ai-picker').querySelectorAll('.round-btn').forEach((b) => b.classList.toggle('active', b.dataset.ai === 'chaos'));
+  renderBoardPickers();
+  renderLocalSetup();
+  refreshLobbyPreview('CLASSIC_V1');
+  uiCallbacks.showBanner('💠 CLASSIC v1.0 MAYHEM PRESET LOADED!', '#ff2a54');
+});
+
+$('local-round-picker').querySelectorAll('.round-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    sfx.click();
+    localMaxRounds = Number(btn.dataset.rounds);
+    $('local-round-picker').querySelectorAll('.round-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+  });
+});
+
+$('local-showdown-picker').querySelectorAll('.round-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    sfx.click();
+    localShowdownEvery = Number(btn.dataset.every);
+    $('local-showdown-picker').querySelectorAll('.round-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+  });
+});
+
+$('local-ai-picker').querySelectorAll('.round-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    sfx.click();
+    localAiDifficulty = btn.dataset.ai;
+    $('local-ai-picker').querySelectorAll('.round-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+  });
+});
+
+$('local-size-picker')?.querySelectorAll('.round-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    sfx.click();
+    selectedBoardSize = btn.dataset.size || 'standard';
+    $('local-size-picker').querySelectorAll('.round-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderBoardPickers();
+    refreshLobbyPreview(selectedBoardId, selectedBoardSize);
+  });
+});
+
+$('local-mode-picker')?.querySelectorAll('.round-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    sfx.click();
+    localTeamMode = btn.dataset.team === '1';
+    $('local-mode-picker').querySelectorAll('.round-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderLocalSetup();
+  });
+});
+
+$('btn-resume-saved')?.addEventListener('click', () => {
+  const saved = loadSavedMatch();
+  if (!saved) return renderResumeBanner();
+  sfx.bonus();
+  enterGameUI(null);
+  engine.resumeFromSave(saved);
+});
+
+$('btn-discard-saved')?.addEventListener('click', () => {
+  sfx.click();
+  clearSavedMatch();
+  renderResumeBanner();
+});
+
+$('btn-start-local').addEventListener('click', () => {
+  sfx.click();
+  const players = localConfig.map((p, i) => ({
+    ...p,
+    auraId: !p.isBot && i === 0 ? profile.equippedAura : 'DEFAULT',
+    name: (p.name || PLAYER_PRESETS[i].defaultName).trim().slice(0, 12) || PLAYER_PRESETS[i].defaultName
+  }));
+  lastLocalMatchConfig = {
+    players,
+    boardId: selectedBoardId,
+    boardSize: selectedBoardSize,
+    maxRounds: localMaxRounds,
+    showdownInterval: localShowdownEvery,
+    aiDifficulty: localAiDifficulty,
+    teamMode: localTeamMode,
+    mutators: { ...localMutators }
+  };
+  enterGameUI(null);
+  engine.startMatch({
+    players,
+    boardId: selectedBoardId,
+    boardSize: selectedBoardSize,
+    maxRounds: localMaxRounds,
+    showdownInterval: localShowdownEvery,
+    aiDifficulty: localAiDifficulty,
+    teamMode: localTeamMode,
+    mutators: { ...localMutators },
+    mode: 'local',
+    seed: Date.now()
+  });
+});
+
+// ==================== ONLINE ROOM & LIVE CHAT ====================
+function appendLobbyChat(sender, hex, text) {
+  const box = $('lobby-chat-messages');
+  const line = document.createElement('div');
+  line.innerHTML = `<strong style="color:${hex}">${sender}:</strong> <span></span>`;
+  line.querySelector('span').textContent = text;
+  box.appendChild(line);
+  box.scrollTop = box.scrollHeight;
+}
+
+function sendRoomChat(inputEl) {
+  if (!socket || !currentRoom) return;
+  const text = inputEl.value.trim();
+  if (!text) return;
+  socket.emit('room:chat', { text });
+  inputEl.value = '';
+}
+
+$('btn-lobby-chat-send').addEventListener('click', () => sendRoomChat($('lobby-chat-input')));
+$('lobby-chat-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') sendRoomChat($('lobby-chat-input'));
+});
+$('btn-ingame-chat-send').addEventListener('click', () => sendRoomChat($('ingame-chat-input')));
+$('ingame-chat-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') sendRoomChat($('ingame-chat-input'));
+});
+
+function renderOnlineRoom(room) {
+  const boardChanged = !currentRoom || currentRoom.boardId !== room.boardId || currentRoom.boardSize !== room.boardSize;
+  currentRoom = room;
+  $('online-entry').classList.add('hidden');
+  $('online-waiting').classList.remove('hidden');
+  $('display-room-code').textContent = room.code;
+
+  const isHost = socket && room.hostId === socket.id;
+  $('online-host-controls').classList.toggle('hidden', !isHost);
+  $('online-guest-wait').classList.toggle('hidden', isHost);
+  const bSize = room.boardSize || 'standard';
+  const bInfo = getBoard(room.boardId, bSize);
+  $('online-guest-board').textContent = `${bInfo.name} (${bInfo.tiles.length} tiles · ${BOARD_SIZES[bSize]?.label || 'Standard'})`;
+
+  $('online-size-picker')?.querySelectorAll('.round-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.size === bSize);
+  });
+
+  $('online-round-picker').querySelectorAll('.round-btn').forEach((b) => {
+    b.classList.toggle('active', Number(b.dataset.rounds) === room.maxRounds);
+  });
+
+  $('online-mode-picker')?.querySelectorAll('.round-btn').forEach((b) => {
+    b.classList.toggle('active', (b.dataset.team === '1') === Boolean(room.teamMode));
+  });
+
+  const onlineMutGrid = $('online-mutator-picker');
+  if (onlineMutGrid) {
+    onlineMutGrid.innerHTML = RULE_MUTATORS.map((m) => {
+      const active = Boolean(room.mutators?.[m.id]);
+      return `
+        <button class="mutator-chip ${active ? 'active' : ''}" data-mut-id="${m.id}">
+          <div class="mutator-chip-title">${m.icon} ${m.name}</div>
+          <div class="mutator-chip-desc">${m.desc}</div>
+        </button>`;
+    }).join('');
+    onlineMutGrid.querySelectorAll('.mutator-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!socket || !currentRoom) return;
+        sfx.click();
+        const nextMuts = { ...(currentRoom.mutators || {}), [btn.dataset.mutId]: !currentRoom.mutators?.[btn.dataset.mutId] };
+        socket.emit('room:set_rules', { mutators: nextMuts });
+      });
+    });
+  }
+
+  renderBoardPickers();
+  if (boardChanged && engine.phase === 'IDLE') {
+    refreshLobbyPreview(room.boardId, room.boardSize || 'standard');
+  }
+
+  $('online-members-list').innerHTML = PLAYER_PRESETS.map((preset, slot) => {
+    const member = room.members.find((m) => m.slot === slot);
+    const label = member
+      ? `${member.name}${member.socketId === room.hostId ? ' (HOST)' : ''}`
+      : `${preset.defaultName} (AI Bot)`;
+    const tag = member ? 'PILOT' : 'AI FILL';
+    return `
+      <div class="pilot-row">
+        <div class="pilot-row-top">
+          <span class="pilot-dot" style="background:${preset.hex}; color:${preset.hex}"></span>
+          <div style="flex:1; font-weight:800; font-size:13px; color:${member ? '#fff' : 'var(--muted)'}">${label}</div>
+          <span class="role-toggle ${member ? '' : 'bot'}" style="cursor:default; text-align:center;">${tag}</span>
+        </div>
+        <div class="pilot-passive-line"><strong>${preset.passiveName}:</strong> ${preset.passiveDesc}</div>
+      </div>`;
+  }).join('');
+}
+
+$('btn-create-room').addEventListener('click', () => {
+  if (!socket) return;
+  sfx.click();
+  $('online-error').textContent = '';
+  $('lobby-chat-messages').innerHTML = '';
+  const name = $('online-name').value.trim() || 'NOVA';
+  socket.emit(
+    'room:create',
+    { name, maxRounds: 10, boardId: selectedBoardId, auraId: profile.equippedAura },
+    (res) => {
+      if (res?.ok) renderOnlineRoom(res.room);
+      else $('online-error').textContent = res?.error || 'Could not create room.';
+    }
+  );
+});
+
+$('btn-join-room').addEventListener('click', () => {
+  if (!socket) return;
+  sfx.click();
+  $('online-error').textContent = '';
+  $('lobby-chat-messages').innerHTML = '';
+  const code = $('join-code-input').value.trim().toUpperCase();
+  const name = $('online-name').value.trim() || 'PILOT';
+  if (code.length < 4) {
+    $('online-error').textContent = 'Enter a 4-character room code.';
+    return;
+  }
+  socket.emit('room:join', { code, name, auraId: profile.equippedAura }, (res) => {
+    if (res?.ok) renderOnlineRoom(res.room);
+    else $('online-error').textContent = res?.error || 'Could not join room.';
+  });
+});
+
+$('btn-copy-code').addEventListener('click', () => {
+  if (!currentRoom) return;
+  sfx.click();
+  navigator.clipboard?.writeText(currentRoom.code).catch(() => {});
+  $('btn-copy-code').textContent = 'Copied!';
+  setTimeout(() => ($('btn-copy-code').textContent = 'Copy'), 1300);
+});
+
+$('online-size-picker')?.querySelectorAll('.round-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (!socket || !currentRoom) return;
+    sfx.click();
+    socket.emit('room:set_rules', { boardSize: btn.dataset.size });
+  });
+});
+
+$('online-mode-picker')?.querySelectorAll('.round-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (!socket || !currentRoom) return;
+    sfx.click();
+    socket.emit('room:set_rules', { teamMode: btn.dataset.team === '1' });
+  });
+});
+
+$('online-round-picker').querySelectorAll('.round-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (!socket || !currentRoom) return;
+    sfx.click();
+    socket.emit('room:set_rounds', { maxRounds: Number(btn.dataset.rounds) });
+  });
+});
+
+$('btn-start-online').addEventListener('click', () => {
+  if (!socket || !currentRoom) return;
+  sfx.click();
+  socket.emit('room:start');
+});
+
+$('btn-leave-room').addEventListener('click', () => {
+  sfx.click();
+  if (socket) socket.emit('room:leave');
+  currentRoom = null;
+  $('online-waiting').classList.add('hidden');
+  $('online-entry').classList.remove('hidden');
+  refreshLobbyPreview(selectedBoardId);
+});
+
+if (socket) {
+  socket.on('room:update', (room) => renderOnlineRoom(room));
+
+  socket.on('room:chat', ({ sender, hex, text }) => {
+    appendLobbyChat(sender, hex, text);
+    if (engine.phase !== 'IDLE') {
+      uiCallbacks.log(`[CHAT] ${sender}: ${text}`, hex);
+    }
+  });
+
+  socket.on('room:game_start', ({ code, hostId, seed, boardId, boardSize, maxRounds, teamMode, mutators, players }) => {
+    const hydrated = players.map((p, idx) => ({
+      ...PLAYER_PRESETS[idx],
+      ...p
+    }));
+    enterGameUI(code);
+    engine.startMatch({
+      players: hydrated,
+      boardId: boardId || 'TROPICAL_LAGOON',
+      boardSize: boardSize || 'standard',
+      maxRounds,
+      teamMode: Boolean(teamMode),
+      mutators: mutators || {},
+      mode: 'online',
+      isHost: hostId === socket.id,
+      seed,
+      mySocketId: socket.id,
+      sendOnlineAction: (payload) => socket.emit('room:action', payload)
+    });
+  });
+
+  socket.on('room:action', (action) => engine.handleOnlineAction(action));
+  socket.on('room:player_left', ({ slot, name }) => engine.convertPlayerToBot(slot, name));
+}
+
+// ==================== GAMEPLAY & HUD EVENTS ====================
+$('btn-roll').addEventListener('click', () => engine.requestRoll());
+$('btn-buy-star').addEventListener('click', () => engine.requestStarDecision(true));
+$('btn-skip-star').addEventListener('click', () => engine.requestStarDecision(false));
+$('btn-shop-skip').addEventListener('click', () => engine.requestShopDecision(null));
+
+$('precision-grid').querySelectorAll('.precision-num-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const val = Number(btn.dataset.val);
+    $('precision-modal').classList.add('hidden');
+    if (pendingPrecisionItemIdx != null) {
+      const idx = pendingPrecisionItemIdx;
+      pendingPrecisionItemIdx = null;
+      engine.requestUseItem(idx, val);
+    }
+  });
+});
+
+$('btn-precision-cancel').addEventListener('click', () => {
+  sfx.click();
+  pendingPrecisionItemIdx = null;
+  $('precision-modal').classList.add('hidden');
+});
+
+document.querySelectorAll('.emote-btn').forEach((btn) => {
+  btn.addEventListener('click', () => engine.requestEmote(btn.dataset.emote));
+});
+
+$('btn-duel-strike').addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  duelUI.strike();
+});
+
+$('btn-speed-toggle').addEventListener('click', () => {
+  if (!engine.isHost) return;
+  sfx.click();
+  engine.requestHostFastForward(!engine.hostFastForward);
+});
+
+$('minimap-box').addEventListener('click', () => $('btn-cam-toggle').click());
+
+$('btn-cam-toggle').addEventListener('click', () => {
+  sfx.click();
+  cameraOverview = !cameraOverview;
+  scene.setCameraMode(cameraOverview ? 'overview' : 'follow');
+  $('btn-cam-toggle').textContent = cameraOverview ? '🌐 Overview' : '🎥 Follow';
+});
+
+let activeTvPollOpts = [];
+
+function renderTvPollBars(options, counts = {}) {
+  const total = Math.max(1, Object.values(counts).reduce((a, b) => a + b, 0));
+  $('tv-poll-bars').innerHTML = options
+    .map((o) => {
+      const c = counts[o.id] || 0;
+      const pct = Math.round((c / total) * 100);
+      return `
+        <div>
+          <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:800; margin-bottom:3px;">
+            <span style="color:${o.color || '#fff'}">${o.icon} ${o.title}</span>
+            <span style="color:var(--gold);">${c} vote${c === 1 ? '' : 's'}</span>
+          </div>
+          <div style="height:10px; border-radius:999px; background:rgba(255,255,255,0.1); overflow:hidden;">
+            <div style="height:100%; width:${pct}%; background:${o.color || 'var(--gold)'}; transition:width 0.25s;"></div>
+          </div>
+        </div>`;
+    })
+    .join('');
+}
+
+$('btn-music-toggle').addEventListener('click', () => {
+  const on = sfx.toggleMusic();
+  $('btn-music-toggle').textContent = on ? '🎵' : '🎵✕';
+});
+
+$('btn-mute-toggle').addEventListener('click', () => {
+  const muted = sfx.toggleMute();
+  $('btn-mute-toggle').textContent = muted ? '🔇' : '🔊';
+});
+
+$('btn-legend-toggle').addEventListener('click', () => {
+  sfx.click();
+  $('legend-panel').classList.toggle('hidden');
+});
+
+$('btn-exit-lobby').addEventListener('click', returnToLobby);
+$('btn-victory-lobby').addEventListener('click', returnToLobby);
+
+$('btn-play-again').addEventListener('click', () => {
+  if (!lastLocalMatchConfig) return returnToLobby();
+  sfx.click();
+  enterGameUI(null);
+  engine.startMatch({
+    players: lastLocalMatchConfig.players,
+    boardId: lastLocalMatchConfig.boardId,
+    boardSize: lastLocalMatchConfig.boardSize || 'standard',
+    maxRounds: lastLocalMatchConfig.maxRounds,
+    showdownInterval: lastLocalMatchConfig.showdownInterval,
+    aiDifficulty: lastLocalMatchConfig.aiDifficulty || 'pro',
+    teamMode: Boolean(lastLocalMatchConfig.teamMode),
+    mutators: lastLocalMatchConfig.mutators || {},
+    mode: 'local',
+    seed: Date.now()
+  });
+});
+
+// ==================== KEYBOARD SHORTCUTS ====================
+window.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT') return;
+
+  if (e.code === 'Space') {
+    if (duelUI.active) {
+      e.preventDefault();
+      duelUI.strike();
+    } else if (!minigameUI.active && engine.phase === 'WAIT_ROLL' && engine.canLocalControl()) {
+      e.preventDefault();
+      engine.requestRoll();
+    }
+  } else if (['1', '2', '3', '4'].includes(e.key) && engine.phase === 'WAIT_BRANCH' && engine.canLocalControl()) {
+    engine.requestBranchByKey(e.key);
+  } else if ((e.key === 'u' || e.key === 'U') && engine.phase === 'WAIT_ROLL' && engine.canLocalControl()) {
+    engine.requestUseUltimate();
+  } else if ((e.key === 'f' || e.key === 'F' || e.key === 't' || e.key === 'T') && engine.phase !== 'IDLE' && engine.isHost) {
+    engine.requestHostFastForward(!engine.hostFastForward);
+  } else if ((e.key === 'c' || e.key === 'C') && engine.phase !== 'IDLE') {
+    $('btn-cam-toggle').click();
+  } else if (e.key === 'm' || e.key === 'M') {
+    $('btn-mute-toggle').click();
+  }
+});
+
+// ==================== XBOX / STANDARD GAMEPAD CONTROLS ====================
+gamepad.onEvent((evt) => {
+  if (evt.type === 'status') {
+    const count = evt.count || (evt.connected ? 1 : 0);
+    $('hud-gamepad-badge').classList.toggle('hidden', !evt.connected);
+    $('hud-gamepad-badge').textContent = count > 1 ? `🎮 ${count} XBOX PADS` : '🎮 XBOX PAD';
+    $('gamepad-lobby-pill').textContent = evt.connected
+      ? count > 1
+        ? `🎮 ${count} XBOX CONTROLLERS CONNECTED`
+        : '🎮 XBOX CONTROLLER CONNECTED'
+      : '7 Worlds · 12 Arcade · 2v2 Ready';
+    if (evt.connected) {
+      uiCallbacks.showBanner(count > 1 ? `🎮 ${count} CONTROLLERS CONNECTED!` : '🎮 CONTROLLER CONNECTED!', '#00ff9d');
+    }
+    return;
+  }
+
+  if (evt.type !== 'press') return;
+  sfx.unlock();
+
+  // Head-to-Head Cyber Duel Strike on Xbox A / RT!
+  if (duelUI.active) {
+    if (evt.button === 'A' || evt.button === 'RT') duelUI.strike();
+    return;
+  }
+
+  // Practice Arcade Replay / Back
+  if (minigameUI.active && minigameUI.practiceMode) {
+    if (evt.button === 'B') minigameUI.exitPractice();
+    else if (evt.button === 'MENU' || (evt.button === 'A' && !minigameUI.currentPilot)) minigameUI.replayPractice();
+    return;
+  }
+  if (minigameUI.active) return;
+
+  // Lobby quick controls: LB/RB cycle all 7 Worlds live in 3D, Menu/Start launches!
+  if (engine.phase === 'IDLE') {
+    if (evt.button === 'MENU') {
+      $('btn-start-local').click();
+    } else if (evt.button === 'LB' || evt.button === 'RB') {
+      const idx = BOARD_LIST.findIndex((b) => b.id === selectedBoardId);
+      const step = evt.button === 'RB' ? 1 : -1;
+      const next = BOARD_LIST[(idx + step + BOARD_LIST.length) % BOARD_LIST.length];
+      selectedBoardId = next.id;
+      sfx.click();
+      renderBoardPickers();
+      refreshLobbyPreview(selectedBoardId);
+      uiCallbacks.showBanner(next.name, next.accent);
+    }
+    return;
+  }
+
+  // Victory screen quick replay/lobby
+  if (engine.phase === 'GAME_OVER') {
+    if (evt.button === 'A' && engine.mode === 'local') $('btn-play-again').click();
+    else if (evt.button === 'B') returnToLobby();
+    return;
+  }
+
+  // Global in-game controller shortcuts
+  if (evt.button === 'VIEW') {
+    $('btn-cam-toggle').click();
+    return;
+  }
+
+  if (!engine.canLocalControl()) return;
+
+  if (engine.phase === 'WAIT_ROLL') {
+    if (evt.button === 'A' || evt.button === 'RT') {
+      engine.requestRoll();
+    } else if (evt.button === 'Y') {
+      const active = engine.getActivePlayer();
+      if (active?.ultCharge >= 100) engine.requestUseUltimate();
+      else $('btn-cam-toggle').click();
+    } else if (evt.button === 'X') {
+      // Quick-use first non-precision item with X button!
+      const active = engine.getActivePlayer();
+      if (active?.items.length > 0 && !engine.usedItemThisTurn) {
+        const id = active.items[0];
+        if (id === 'PRECISION_DIE') {
+          pendingPrecisionItemIdx = 0;
+          $('precision-modal').classList.remove('hidden');
+        } else {
+          engine.requestUseItem(0);
+        }
+      }
+    } else if (evt.button === 'LB') {
+      engine.requestEmote('🔥');
+    } else if (evt.button === 'RB') {
+      engine.requestEmote('👑');
+    }
+  } else if (engine.phase === 'WAIT_BRANCH') {
+    const map = { LEFT: '1', X: '1', RIGHT: '2', B: '2', UP: '3', Y: '3', DOWN: '4', A: '4' };
+    if (map[evt.button]) engine.requestBranchByKey(map[evt.button]);
+  } else if (engine.phase === 'WAIT_STAR') {
+    if (evt.button === 'A') engine.requestStarDecision(true);
+    else if (evt.button === 'B') engine.requestStarDecision(false);
+  } else if (engine.phase === 'WAIT_SHOP') {
+    if (evt.button === 'B') {
+      engine.requestShopDecision(null);
+    } else if (evt.button === 'A') {
+      const active = engine.getActivePlayer();
+      const firstAffordable = ITEM_LIST.find((it) => active.flux >= it.cost);
+      engine.requestShopDecision(firstAffordable ? firstAffordable.id : null);
+    }
+  }
+});
+
+// ==================== QR CODE PHONE CONTROLLER & CROWD SPECTATOR SYNC ====================
+function getActiveJoinCode() {
+  return currentRoom?.code || couchRoomCode || '';
+}
+
+function getMobileJoinUrl() {
+  const code = getActiveJoinCode();
+  return `${serverLanBaseUrl}/mobile.html?room=${code}`;
+}
+
+function broadcastTvStateToPhones(state) {
+  if (!socket || !getActiveJoinCode() || !state) return;
+  socket.emit('couch:tv_state', {
+    phase: state.phase,
+    round: state.round,
+    maxRounds: state.maxRounds,
+    turnIndex: state.turnIndex,
+    boardName: state.boardName,
+    starCost: state.starCostBase,
+    usedItemThisTurn: state.usedItemThisTurn,
+    activePlayerName: state.activePlayer?.name || '',
+    branchOptions: engine.currentBranchOptions || [],
+    players: (state.players || []).map((p) => ({
+      id: p.id,
+      name: p.name,
+      hex: p.hex,
+      stars: p.stars,
+      flux: p.flux,
+      ultCharge: p.ultCharge || 0,
+      ultName: p.ultName || 'ULTIMATE',
+      items: (p.items || []).map((id) => ({ id, icon: ITEMS[id]?.icon || '📦', name: ITEMS[id]?.name || id }))
+    }))
+  });
+}
+
+function renderQrModalContent() {
+  const code = getActiveJoinCode();
+  const url = getMobileJoinUrl();
+  $('qr-room-code').textContent = code || '----';
+  $('qr-url-label').textContent = url;
+  if (code) {
+    drawQRToCanvas($('qr-canvas'), url);
+  }
+  const c = latestCrowdInfo;
+  $('qr-crowd-summary').textContent = `${c.controllerCount || 0} Controller(s) · ${c.spectatorCount || 0} Spectator(s)`;
+  $('btn-hud-qr').textContent = `📱 QR · 👁️${c.spectatorCount || 0}`;
+  $('btn-open-qr').textContent =
+    (c.controllerCount || 0) + (c.spectatorCount || 0) > 0
+      ? `📱 ${c.controllerCount}🎮 👁️${c.spectatorCount}`
+      : '📱 QR / Crowd';
+
+  const lines = [];
+  (c.controllers || []).forEach((ctrl) => lines.push(`📱 <strong>${ctrl.name}</strong> (Seat #${ctrl.slot + 1} Controller)`));
+  (c.spectators || []).forEach((s) => lines.push(`👁️ <strong>${s.name}</strong> — <span style="color:var(--gold)">${s.credits} 🪙</span>`));
+  $('qr-crowd-list').innerHTML = lines.length ? lines.join('<br/>') : 'Scan the QR code on any iPhone or Android on Wi-Fi!';
+}
+
+function openQrModal() {
+  sfx.click();
+  if (socket && !getActiveJoinCode()) {
+    socket.emit('couch:ensure', { boardId: selectedBoardId }, (res) => {
+      if (res?.ok) {
+        couchRoomCode = res.room.code;
+        latestCrowdInfo = res.room.crowd || latestCrowdInfo;
+      }
+      renderQrModalContent();
+      $('qr-modal').classList.remove('hidden');
+    });
+  } else {
+    renderQrModalContent();
+    $('qr-modal').classList.remove('hidden');
+  }
+}
+
+$('btn-open-qr').addEventListener('click', openQrModal);
+$('btn-hud-qr').addEventListener('click', openQrModal);
+$('btn-close-qr').addEventListener('click', () => {
+  sfx.click();
+  $('qr-modal').classList.add('hidden');
+});
+$('btn-copy-qr-url').addEventListener('click', () => {
+  sfx.click();
+  navigator.clipboard?.writeText(getMobileJoinUrl()).catch(() => {});
+  $('btn-copy-qr-url').textContent = 'Copied!';
+  setTimeout(() => ($('btn-copy-qr-url').textContent = 'Copy Phone Link'), 1300);
+});
+
+// Fetch Mac's Wi-Fi LAN IP so the QR code opens cleanly on iPhone & Android!
+fetch('/api/server-info')
+  .then((r) => r.json())
+  .then((info) => {
+    if (info?.baseUrl) serverLanBaseUrl = info.baseUrl;
+  })
+  .catch(() => {});
+
+if (socket) {
+  socket.on('connect', () => {
+    if (!currentRoom) {
+      socket.emit('couch:ensure', { boardId: selectedBoardId }, (res) => {
+        if (res?.ok) {
+          couchRoomCode = res.room.code;
+          latestCrowdInfo = res.room.crowd || latestCrowdInfo;
+          renderQrModalContent();
+        }
+      });
+    }
+  });
+
+  socket.on('couch:controller_joined', ({ slot, name }) => {
+    if (localConfig[slot]) {
+      localConfig[slot].isBot = false;
+      localConfig[slot].name = name;
+      renderLocalSetup();
+    }
+    if (engine.players[slot]) {
+      engine.players[slot].isBot = false;
+      engine.players[slot].name = name;
+      uiCallbacks.renderState(engine.getSnapshot());
+    }
+    sfx.coin();
+    uiCallbacks.showBanner(`📱 ${name} JOINED AS PILOT #${slot + 1}!`, '#00e5ff');
+  });
+
+  socket.on('couch:controller_left', ({ slot }) => {
+    if (engine.phase !== 'IDLE' && engine.players[slot]) {
+      engine.convertPlayerToBot(slot, engine.players[slot].name);
+    }
+  });
+
+  socket.on('couch:control', (cmd) => {
+    if (cmd.action === 'EMOTE') {
+      engine._showEmote(cmd.slot, cmd.emoji);
+      return;
+    }
+    if (cmd.action === 'DUEL_STRIKE' && duelUI.active) {
+      duelUI.strike();
+      return;
+    }
+    if (engine.turnIndex !== cmd.slot) return;
+    if (cmd.action === 'ROLL') engine.requestRoll();
+    else if (cmd.action === 'ULTIMATE') engine.requestUseUltimate();
+    else if (cmd.action === 'USE_ITEM') engine.requestUseItem(cmd.itemIndex, 5);
+    else if (cmd.action === 'BRANCH') engine.requestBranchChoice(cmd.targetTileId);
+    else if (cmd.action === 'STAR') engine.requestStarDecision(Boolean(cmd.buy));
+    else if (cmd.action === 'SHOP') engine.requestShopDecision(cmd.itemId || null);
+  });
+
+  socket.on('couch:crowd_chaos', (payload) => {
+    engine.applyCrowdChaos(payload);
+  });
+
+  socket.on('couch:mg_input', (inp) => {
+    if (!minigameUI.active) return;
+    if (typeof inp.dx === 'number' || typeof inp.dy === 'number' || typeof inp.actionHeld === 'boolean') {
+      minigameUI.setRemoteInput(inp);
+    }
+    if (inp.fire) minigameUI.triggerRemoteAction(inp.slot);
+    if (inp.padKey) minigameUI.triggerRemotePad(inp.padKey, inp.slot);
+  });
+
+  socket.on('couch:poll_update', ({ counts }) => {
+    if (activeTvPollOpts.length) renderTvPollBars(activeTvPollOpts, counts);
+  });
+
+  socket.on('couch:crowd_update', ({ crowd, payouts }) => {
+    if (crowd) {
+      latestCrowdInfo = crowd;
+      renderQrModalContent();
+    }
+    if (payouts && payouts.length > 0) {
+      const top = payouts[0];
+      uiCallbacks.log(`🎰 CROWD BET PAYOUT: ${top.name} won +${top.prize} 🪙!`, '#ffe600');
+    }
+  });
+}
+
+// ==================== INITIALIZE APP ====================
+renderCareerUI();
+renderResumeBanner();
+renderMutatorPicker();
+renderBoardPickers();
+renderArcadeRoster();
+renderLocalSetup();
+renderLegend();
+refreshLobbyPreview(selectedBoardId);
