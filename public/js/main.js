@@ -82,6 +82,7 @@ let pendingPrecisionItemIdx = null;
 const duelUI = {
   active: false,
   state: 'IDLE', // 'WAIT' | 'GO' | 'DONE'
+  matchupText: '',
   goTime: 0,
   timer: null,
   botMs: 320,
@@ -90,6 +91,7 @@ const duelUI = {
   start(challenger, defender, wager, botTargetMs, humanIsChallenger, onResolve) {
     this.active = true;
     this.state = 'WAIT';
+    this.matchupText = `${challenger.name} vs ${defender.name} (${wager}⚡)`;
     this.botMs = botTargetMs;
     this.onResolve = onResolve;
 
@@ -112,6 +114,7 @@ const duelUI = {
       pad.textContent = '⚔️ STRIKE NOW! ⚔️';
       pad.classList.add('go');
       $('duel-status').textContent = 'SLAM SPACE / TAP / XBOX A!';
+      broadcastTvStateToPhones(engine.getSnapshot());
     }, delay);
   },
 
@@ -262,7 +265,8 @@ function renderBoardPickers() {
   renderInto('local-board-picker', selectedBoardId, (id) => {
     selectedBoardId = id;
     renderBoardPickers();
-    refreshLobbyPreview(id);
+    refreshLobbyPreview(id, selectedBoardSize);
+    broadcastTvStateToPhones(engine.getSnapshot());
   });
 
   const activeBoard = getBoard(selectedBoardId, selectedBoardSize);
@@ -793,6 +797,7 @@ function renderMutatorPicker() {
       const id = btn.dataset.mutId;
       localMutators[id] = !localMutators[id];
       renderMutatorPicker();
+      broadcastTvStateToPhones(engine.getSnapshot());
     });
   });
 }
@@ -931,7 +936,8 @@ function returnToLobby() {
   }
   renderCareerUI();
   renderResumeBanner();
-  refreshLobbyPreview(selectedBoardId);
+  refreshLobbyPreview(selectedBoardId, selectedBoardSize);
+  broadcastTvStateToPhones(engine.getSnapshot());
 }
 
 // ==================== LOBBY & CAREER EVENTS ====================
@@ -1036,6 +1042,7 @@ $('local-round-picker').querySelectorAll('.round-btn').forEach((btn) => {
     localMaxRounds = Number(btn.dataset.rounds);
     $('local-round-picker').querySelectorAll('.round-btn').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
+    broadcastTvStateToPhones(engine.getSnapshot());
   });
 });
 
@@ -1065,6 +1072,7 @@ $('local-size-picker')?.querySelectorAll('.round-btn').forEach((btn) => {
     btn.classList.add('active');
     renderBoardPickers();
     refreshLobbyPreview(selectedBoardId, selectedBoardSize);
+    broadcastTvStateToPhones(engine.getSnapshot());
   });
 });
 
@@ -1075,6 +1083,7 @@ $('local-mode-picker')?.querySelectorAll('.round-btn').forEach((btn) => {
     $('local-mode-picker').querySelectorAll('.round-btn').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
     renderLocalSetup();
+    broadcastTvStateToPhones(engine.getSnapshot());
   });
 });
 
@@ -1381,6 +1390,7 @@ $('btn-cam-toggle').addEventListener('click', () => {
   cameraOverview = !cameraOverview;
   scene.setCameraMode(cameraOverview ? 'overview' : 'follow');
   $('btn-cam-toggle').textContent = cameraOverview ? '🌐 Overview' : '🎥 Follow';
+  broadcastTvStateToPhones(engine.getSnapshot());
 });
 
 let activeTvPollOpts = [];
@@ -1500,7 +1510,7 @@ gamepad.onEvent((evt) => {
   }
   if (minigameUI.active) return;
 
-  // Lobby quick controls: LB/RB cycle all 7 Worlds live in 3D, Menu/Start launches!
+  // Lobby quick controls: LB/RB cycle 8 Worlds, LT/RT cycle Map Size, X toggles 2v2, Y cycles Rounds, Menu launches!
   if (engine.phase === 'IDLE') {
     if (evt.button === 'MENU') {
       $('btn-start-local').click();
@@ -1511,8 +1521,33 @@ gamepad.onEvent((evt) => {
       selectedBoardId = next.id;
       sfx.click();
       renderBoardPickers();
-      refreshLobbyPreview(selectedBoardId);
+      refreshLobbyPreview(selectedBoardId, selectedBoardSize);
+      broadcastTvStateToPhones(engine.getSnapshot());
       uiCallbacks.showBanner(next.name, next.accent);
+    } else if (evt.button === 'LT' || evt.button === 'RT') {
+      const sizes = ['compact', 'standard', 'grand'];
+      const idx = sizes.indexOf(selectedBoardSize);
+      selectedBoardSize = sizes[(idx + (evt.button === 'RT' ? 1 : -1) + sizes.length) % sizes.length];
+      $('local-size-picker')?.querySelectorAll('.round-btn').forEach((b) => b.classList.toggle('active', b.dataset.size === selectedBoardSize));
+      sfx.click();
+      renderBoardPickers();
+      refreshLobbyPreview(selectedBoardId, selectedBoardSize);
+      broadcastTvStateToPhones(engine.getSnapshot());
+      uiCallbacks.showBanner(`🗺️ MAP SIZE: ${BOARD_SIZES[selectedBoardSize].label.toUpperCase()}`, '#00e5ff');
+    } else if (evt.button === 'X') {
+      localTeamMode = !localTeamMode;
+      $('local-mode-picker')?.querySelectorAll('.round-btn').forEach((b) => b.classList.toggle('active', (b.dataset.team === '1') === localTeamMode));
+      sfx.click();
+      renderLocalSetup();
+      broadcastTvStateToPhones(engine.getSnapshot());
+      uiCallbacks.showBanner(localTeamMode ? '🤝 2v2 TEAM BATTLE!' : '⚔️ FREE-FOR-ALL!', '#00ff9d');
+    } else if (evt.button === 'Y') {
+      const rList = [5, 10, 15];
+      localMaxRounds = rList[(rList.indexOf(localMaxRounds) + 1) % rList.length];
+      $('local-round-picker')?.querySelectorAll('.round-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.rounds) === localMaxRounds));
+      sfx.click();
+      broadcastTvStateToPhones(engine.getSnapshot());
+      uiCallbacks.showBanner(`⏱️ ${localMaxRounds} ROUNDS`, '#ffe600');
     }
     return;
   }
@@ -1527,6 +1562,10 @@ gamepad.onEvent((evt) => {
   // Global in-game controller shortcuts
   if (evt.button === 'VIEW') {
     $('btn-cam-toggle').click();
+    return;
+  }
+  if (evt.button === 'MENU' && engine.isHost) {
+    $('btn-speed-toggle').click();
     return;
   }
 
@@ -1586,6 +1625,7 @@ function getMobileJoinUrl() {
 function broadcastTvStateToPhones(state) {
   if (!socket || !getActiveJoinCode() || !state) return;
   const shopDiscount = engine.board?.shopDiscount || 0;
+  const isLobby = state.phase === 'IDLE';
   socket.emit('couch:tv_state', {
     phase: state.phase,
     round: state.round,
@@ -1594,8 +1634,26 @@ function broadcastTvStateToPhones(state) {
     boardName: state.boardName,
     starCost: state.starCostBase,
     usedItemThisTurn: state.usedItemThisTurn,
+    cameraOverview,
+    hostFastForward: Boolean(engine.hostFastForward),
     activePlayerName: state.activePlayer?.name || '',
     branchOptions: engine.currentBranchOptions || [],
+    duel: duelUI.active ? { active: true, state: duelUI.state, matchup: duelUI.matchupText } : null,
+    minigame: minigameUI.active ? minigameUI.phoneMeta : null,
+    lobby: isLobby
+      ? {
+          boardId: selectedBoardId,
+          boardSize: selectedBoardSize,
+          maxRounds: localMaxRounds,
+          teamMode: localTeamMode,
+          mutators: { ...localMutators },
+          boards: BOARD_LIST.map((b) => ({ id: b.id, shortName: b.shortName || b.name, accent: b.accent })),
+          mutatorMeta: RULE_MUTATORS.map((m) => ({ id: m.id, icon: m.icon, name: m.name })),
+          chassisOptions: CHASSIS_OPTIONS.map((c) => ({ id: c.id, label: c.label })),
+          paints: NEON_PAINTS.map((p) => p.hex),
+          pilots: localConfig.map((p, idx) => ({ id: idx, name: p.name, shape: p.shape, hex: p.hex, isBot: p.isBot }))
+        }
+      : null,
     shopItems: ITEM_LIST.map((it) => ({
       id: it.id,
       name: it.name,
@@ -1604,18 +1662,23 @@ function broadcastTvStateToPhones(state) {
       desc: it.desc,
       cost: Math.max(1, it.cost - shopDiscount)
     })),
-    players: (state.players || []).map((p) => ({
-      id: p.id,
+    players: (state.players?.length ? state.players : localConfig).map((p, idx) => ({
+      id: p.id ?? idx,
       name: p.name,
       hex: p.hex,
-      stars: p.stars,
-      flux: p.flux,
+      shape: p.shape,
+      stars: p.stars || 0,
+      flux: p.flux ?? 12,
       ultCharge: p.ultCharge || 0,
       ultName: p.ultName || 'ULTIMATE',
       items: (p.items || []).map((id) => ({ id, icon: ITEMS[id]?.icon || '📦', name: ITEMS[id]?.name || id }))
     }))
   });
 }
+
+minigameUI.onPhoneMetaChange = () => {
+  broadcastTvStateToPhones(engine.getSnapshot());
+};
 
 function renderQrModalContent() {
   const code = getActiveJoinCode();
@@ -1685,6 +1748,7 @@ if (socket) {
           couchRoomCode = res.room.code;
           latestCrowdInfo = res.room.crowd || latestCrowdInfo;
           renderQrModalContent();
+          broadcastTvStateToPhones(engine.getSnapshot());
         }
       });
     }
@@ -1703,6 +1767,7 @@ if (socket) {
     }
     sfx.coin();
     uiCallbacks.showBanner(`📱 ${name} JOINED AS PILOT #${slot + 1}!`, '#00e5ff');
+    broadcastTvStateToPhones(engine.getSnapshot());
   });
 
   socket.on('couch:controller_left', ({ slot }) => {
@@ -1712,6 +1777,7 @@ if (socket) {
   });
 
   socket.on('couch:control', (cmd) => {
+    // 1. Universal Emote & Camera & Duel controls
     if (cmd.action === 'EMOTE') {
       engine._showEmote(cmd.slot, cmd.emoji);
       return;
@@ -1720,6 +1786,101 @@ if (socket) {
       duelUI.strike();
       return;
     }
+    if (cmd.action === 'CAMERA_TOGGLE' && engine.phase !== 'IDLE') {
+      $('btn-cam-toggle').click();
+      broadcastTvStateToPhones(engine.getSnapshot());
+      return;
+    }
+    if (cmd.action === 'CAMERA_ORBIT' && engine.phase !== 'IDLE') {
+      if (typeof cmd.dx === 'number') scene.userYaw -= cmd.dx * 0.09;
+      if (typeof cmd.dy === 'number') scene.userPitch = Math.max(0.22, Math.min(1.28, scene.userPitch + cmd.dy * 0.06));
+      return;
+    }
+
+    // 2. Host Phone (Seat #0) Fast-Forward, Victory & Lobby Controls
+    if (cmd.action === 'HOST_FF_TOGGLE' && cmd.slot === 0 && engine.phase !== 'IDLE') {
+      $('btn-speed-toggle').click();
+      return;
+    }
+    if (engine.phase === 'GAME_OVER' && cmd.slot === 0) {
+      if (cmd.action === 'PLAY_AGAIN') $('btn-play-again').click();
+      else if (cmd.action === 'RETURN_LOBBY') returnToLobby();
+      return;
+    }
+    if (engine.phase === 'IDLE') {
+      // Any phone player can customize their own 3D Mech Chassis & Neon Paint in the Lobby!
+      if (cmd.action === 'PILOT_SET_CHASSIS' && localConfig[cmd.slot]) {
+        const chosenShape = cmd.shape;
+        const presetMatch = PLAYER_PRESETS.find((p) => p.shape === chosenShape);
+        const chassisMatch = CHASSIS_OPTIONS.find((c) => c.id === chosenShape);
+        const template = presetMatch || chassisMatch;
+        if (template) {
+          localConfig[cmd.slot].shape = chosenShape;
+          localConfig[cmd.slot].passiveName = template.passiveName || 'Retro Core';
+          localConfig[cmd.slot].passiveDesc = template.passiveDesc || '';
+          localConfig[cmd.slot].ultName = template.ultName || 'OVERCLOCK';
+          localConfig[cmd.slot].ultIcon = template.ultIcon || '🧊';
+          localConfig[cmd.slot].ultDesc = template.ultDesc || '';
+          sfx.click();
+          renderLocalSetup();
+          refreshLobbyPreview(selectedBoardId, selectedBoardSize);
+          broadcastTvStateToPhones(engine.getSnapshot());
+        }
+        return;
+      }
+      if (cmd.action === 'PILOT_SET_COLOR' && localConfig[cmd.slot]) {
+        const match = NEON_PAINTS.find((p) => p.hex.toLowerCase() === String(cmd.hex || '').toLowerCase());
+        if (match) {
+          localConfig[cmd.slot].color = match.color;
+          localConfig[cmd.slot].hex = match.hex;
+          sfx.click();
+          renderLocalSetup();
+          refreshLobbyPreview(selectedBoardId, selectedBoardSize);
+          broadcastTvStateToPhones(engine.getSnapshot());
+        }
+        return;
+      }
+
+      // Seat #0 (Host Phone) can configure World, Map Size, Rounds, Teams, Mutators & Launch Match!
+      if (cmd.slot === 0) {
+        if (cmd.action === 'LOBBY_SET_BOARD' && BOARD_LIST.some((b) => b.id === cmd.boardId)) {
+          selectedBoardId = cmd.boardId;
+          sfx.click();
+          renderBoardPickers();
+          refreshLobbyPreview(selectedBoardId, selectedBoardSize);
+          broadcastTvStateToPhones(engine.getSnapshot());
+        } else if (cmd.action === 'LOBBY_SET_SIZE' && BOARD_SIZES[cmd.boardSize]) {
+          selectedBoardSize = cmd.boardSize;
+          $('local-size-picker')?.querySelectorAll('.round-btn').forEach((b) => b.classList.toggle('active', b.dataset.size === selectedBoardSize));
+          sfx.click();
+          renderBoardPickers();
+          refreshLobbyPreview(selectedBoardId, selectedBoardSize);
+          broadcastTvStateToPhones(engine.getSnapshot());
+        } else if (cmd.action === 'LOBBY_SET_ROUNDS' && [5, 10, 15].includes(Number(cmd.maxRounds))) {
+          localMaxRounds = Number(cmd.maxRounds);
+          $('local-round-picker')?.querySelectorAll('.round-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.rounds) === localMaxRounds));
+          sfx.click();
+          broadcastTvStateToPhones(engine.getSnapshot());
+        } else if (cmd.action === 'LOBBY_SET_TEAM') {
+          localTeamMode = Boolean(cmd.teamMode);
+          $('local-mode-picker')?.querySelectorAll('.round-btn').forEach((b) => b.classList.toggle('active', (b.dataset.team === '1') === localTeamMode));
+          sfx.click();
+          renderLocalSetup();
+          broadcastTvStateToPhones(engine.getSnapshot());
+        } else if (cmd.action === 'LOBBY_TOGGLE_MUTATOR' && cmd.mutatorId in localMutators) {
+          localMutators[cmd.mutatorId] = !localMutators[cmd.mutatorId];
+          sfx.click();
+          renderMutatorPicker();
+          broadcastTvStateToPhones(engine.getSnapshot());
+        } else if (cmd.action === 'LOBBY_START') {
+          $('qr-modal').classList.add('hidden');
+          $('btn-start-local').click();
+        }
+      }
+      return;
+    }
+
+    // 3. Active-Turn Board Actions
     if (engine.turnIndex !== cmd.slot) return;
     if (cmd.action === 'ROLL') engine.requestRoll();
     else if (cmd.action === 'ULTIMATE') engine.requestUseUltimate();

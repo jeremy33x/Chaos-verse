@@ -130,6 +130,8 @@ export class ArcadeMinigameController {
     this.currentPilot = null;
     this.onSubmit = null;
     this.onPracticeExit = null;
+    this.onPhoneMetaChange = null;
+    this.phoneMeta = null;
     this._hudTick = 0;
 
     // Input state
@@ -292,6 +294,16 @@ export class ArcadeMinigameController {
     this.dom.subtitle.textContent = this.gameMeta.subtitle;
     this.dom.feedback.textContent = '';
     this.dom.practiceControls?.classList.toggle('hidden', !this.practiceMode);
+
+    this.phoneMeta = {
+      id: this.gameMeta.id,
+      title: this.gameMeta.title,
+      shortName: this.gameMeta.shortName,
+      icon: this.gameMeta.icon,
+      color: this.gameMeta.color,
+      trivia: null
+    };
+    this.onPhoneMetaChange?.(this.phoneMeta);
 
     if (this.localHumans.length === 0) {
       this.dom.activePilot.textContent = 'Live 4-Bot 3D Arena Battle!';
@@ -1515,6 +1527,10 @@ export class ArcadeMinigameController {
       eyeMat.color.set(col);
       eyeMat.emissive.set(col);
       scanBeam.visible = light === 'RED';
+      if (this.phoneMeta) {
+        this.phoneMeta = { ...this.phoneMeta, signal: light };
+        this.onPhoneMetaChange?.(this.phoneMeta);
+      }
     };
     const syncStart = () => {
       racers.forEach((r) => this._syncMech3D(r, 0.016, 0.2));
@@ -1846,6 +1862,27 @@ export class ArcadeMinigameController {
           });
         });
       }
+
+      // Push live Trivia Question & Options to every connected Phone Controller (Jackbox style!)
+      const pickedBySlot = {};
+      answers.forEach((v, pid) => { pickedBySlot[pid] = v.choice; });
+      this.phoneMeta = {
+        id: 'TRIVIA_BLITZ',
+        title: this.gameMeta.title,
+        shortName: this.gameMeta.shortName,
+        icon: this.gameMeta.icon,
+        color: this.gameMeta.color,
+        trivia: {
+          qNum: qIdx + 1,
+          total: ROUNDS,
+          q: q.q,
+          opts: q.opts,
+          revealing,
+          ans: revealing ? q.ans : null,
+          pickedBySlot
+        }
+      };
+      this.onPhoneMetaChange?.(this.phoneMeta);
     };
 
     const submitChoice = (pilotId, optIdx) => {
@@ -1965,6 +2002,8 @@ export class ArcadeMinigameController {
     this.practiceMode = false;
     this.currentPilot = null;
     this.padAnswerHandler = null;
+    this.phoneMeta = null;
+    this.onPhoneMetaChange?.(null);
     this.dom.triviaDeck?.classList.add('hidden');
     this.dom.signalBanner?.classList.add('hidden');
     this.dom.modal.classList.add('hidden');

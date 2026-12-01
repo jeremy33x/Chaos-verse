@@ -44,7 +44,7 @@
     <div id="screen-controller" class="hidden">
       <div class="pilot-banner" id="ctrl-banner">
         <div>
-          <div style="font-size:11px; color:var(--muted); font-weight:800;">PHONE CONTROLLER</div>
+          <div style="font-size:11px; color:var(--muted); font-weight:800;" id="ctrl-seat-badge">PHONE CONTROLLER</div>
           <div style="font-size:20px; font-weight:900;" id="ctrl-pilot-name">NOVA</div>
         </div>
         <div style="text-align:right; font-weight:900; font-size:15px;">
@@ -58,20 +58,43 @@
           Waiting for match to start on TV...
         </div>
 
-        <button class="big-roll-btn" id="btn-ctrl-roll" disabled>🎲 ROLL DICE</button>
+        <!-- LOBBY GARAGE & HOST REMOTE -->
+        <div id="ctrl-lobby-box" class="hidden"></div>
 
-        <button class="btn btn-gold hidden" id="btn-ctrl-ult" style="margin-bottom: 10px;">⚡ UNLEASH ULTIMATE!</button>
+        <!-- BOARD GAMEPLAY CONTROLS -->
+        <div id="ctrl-board-box">
+          <button class="big-roll-btn" id="btn-ctrl-roll" disabled>🎲 ROLL DICE</button>
 
-        <div id="ctrl-dynamic-box" class="hidden" style="margin-bottom: 10px;"></div>
+          <button class="btn btn-gold hidden" id="btn-ctrl-ult" style="margin-bottom: 10px;">⚡ UNLEASH ULTIMATE!</button>
 
-        <div id="ctrl-items-box" class="grid-2" style="margin-bottom: 10px;"></div>
+          <div id="ctrl-dynamic-box" class="hidden" style="margin-bottom: 10px;"></div>
 
-        <div class="field-label">Send 3D Emote to TV</div>
-        <div class="grid-4">
-          <button class="emote-pad-btn" data-emote="🔥">🔥</button>
-          <button class="emote-pad-btn" data-emote="😈">😈</button>
-          <button class="emote-pad-btn" data-emote="⚡">⚡</button>
-          <button class="emote-pad-btn" data-emote="👑">👑</button>
+          <div id="ctrl-items-box" class="grid-2" style="margin-bottom: 10px;"></div>
+
+          <div id="ctrl-util-box" class="hidden">
+            <div class="ctrl-util-row">
+              <button class="ctrl-util-btn" id="btn-ctrl-cam">🎥 Follow</button>
+              <button class="ctrl-util-btn hidden" id="btn-ctrl-ff">⏩ FF: OFF</button>
+            </div>
+            <div class="orbit-pad" id="ctrl-orbit-pad">↔ DRAG HERE TO ORBIT 3D CAMERA ↕</div>
+          </div>
+        </div>
+
+        <!-- DEDICATED 3D MINI-GAME CONTROLLER (PERSISTENT, ZERO-INTERRUPTION) -->
+        <div id="ctrl-mg-box" class="hidden"></div>
+
+        <!-- VICTORY SCREEN STANDINGS & HOST REMATCH REMOTE -->
+        <div id="ctrl-victory-box" class="hidden"></div>
+
+        <!-- EMOTE PAD -->
+        <div id="ctrl-emote-section">
+          <div class="field-label">Send 3D Emote to TV</div>
+          <div class="grid-4">
+            <button class="emote-pad-btn" data-emote="🔥">🔥</button>
+            <button class="emote-pad-btn" data-emote="😈">😈</button>
+            <button class="emote-pad-btn" data-emote="⚡">⚡</button>
+            <button class="emote-pad-btn" data-emote="👑">👑</button>
+          </div>
         </div>
       </div>
     </div>

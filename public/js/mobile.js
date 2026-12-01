@@ -36,6 +36,18 @@ let selectedChaosPilot = 0;
 let selectedWager = 25;
 let toastTimer = null;
 
+// Haptic & persistent mini-game controller tracking
+let lastTurnBuzzKey = '';
+let lastDuelState = '';
+let lastMgKey = '';
+let renderedMgMode = null;
+
+function buzz(pattern) {
+  try {
+    if (navigator.vibrate) navigator.vibrate(pattern);
+  } catch (_) {}
+}
+
 function showToast(msg) {
   const el = $('mobile-toast');
   el.textContent = msg;
@@ -126,6 +138,393 @@ $('btn-join-spectator').addEventListener('click', () => {
   });
 });
 
+// ==================== FULL-PARITY PHONE CONTROLLER RENDERERS ====================
+function renderLobbyRemote(state) {
+  const box = $('ctrl-lobby-box');
+  const lobby = state.lobby;
+  if (!lobby) {
+    box.innerHTML = `<div style="text-align:center; color:var(--muted); font-size:13px; padding:16px 0;">Connected to TV Lobby! Waiting for Host...</div>`;
+    return;
+  }
+
+  const myPilot = lobby.pilots?.[mySlot] || { shape: 'valkyrie', hex: '#ff2a54' };
+  const isHost = mySlot === 0;
+  const activeBoard = lobby.boards?.find((b) => b.id === lobby.boardId);
+
+  const garageHtml = `
+    <div class="field-label" style="margin-top:0; color:var(--cyan);">🤖 YOUR 3D MECH CHASSIS</div>
+    <div class="grid-2" style="margin-bottom:10px;">
+      ${(lobby.chassisOptions || [])
+        .map(
+          (c) => `
+          <button class="ctrl-chip ${myPilot.shape === c.id ? 'active' : ''}" style="--chip-col:${myPilot.hex}" data-set-chassis="${c.id}">
+            ${c.label}
+          </button>`
+        )
+        .join('')}
+    </div>
+    <div class="field-label" style="color:var(--cyan);">🎨 YOUR 3D NEON PAINT</div>
+    <div class="paint-row">
+      ${(lobby.paints || [])
+        .map((hex) => {
+          const isCur = hex.toLowerCase() === String(myPilot.hex || '').toLowerCase();
+          return `<button class="paint-swatch ${isCur ? 'active' : ''}" style="background:${hex}; --sw-col:${hex}" data-set-paint="${hex}" aria-label="Paint ${hex}"></button>`;
+        })
+        .join('')}
+    </div>`;
+
+  let hostHtml = '';
+  if (isHost) {
+    const sizes = [
+      { id: 'compact', label: '⚡ Compact' },
+      { id: 'standard', label: '🗺️ Standard' },
+      { id: 'grand', label: '🌍 Grand' }
+    ];
+    hostHtml = `
+      <hr class="host-divider" />
+      <div class="field-label" style="color:var(--gold);">👑 HOST MATCH SETUP — WORLD</div>
+      <div class="grid-2" style="margin-bottom:8px;">
+        ${(lobby.boards || [])
+          .map(
+            (b) => `
+            <button class="ctrl-chip ${lobby.boardId === b.id ? 'active' : ''}" style="--chip-col:${b.accent || '#00e5ff'}" data-set-board="${b.id}">
+              ${b.shortName}
+            </button>`
+          )
+          .join('')}
+      </div>
+
+      <div class="field-label" style="color:var(--gold);">🗺️ MAP SIZE</div>
+      <div class="grid-3" style="margin-bottom:8px;">
+        ${sizes
+          .map(
+            (s) => `
+            <button class="ctrl-chip ${lobby.boardSize === s.id ? 'active' : ''}" style="--chip-col:#00e5ff" data-set-size="${s.id}">
+              ${s.label}
+            </button>`
+          )
+          .join('')}
+      </div>
+
+      <div class="grid-2" style="margin-bottom:8px;">
+        <div>
+          <div class="field-label" style="margin-top:4px;">⏱️ ROUNDS</div>
+          <div class="grid-3" style="gap:5px;">
+            ${[5, 10, 15]
+              .map(
+                (r) => `
+                <button class="ctrl-chip ${lobby.maxRounds === r ? 'active' : ''}" style="--chip-col:#ffe600" data-set-rounds="${r}">
+                  ${r}
+                </button>`
+              )
+              .join('')}
+          </div>
+        </div>
+        <div>
+          <div class="field-label" style="margin-top:4px;">⚔️ FORMAT</div>
+          <div class="grid-2" style="gap:5px;">
+            <button class="ctrl-chip ${!lobby.teamMode ? 'active' : ''}" style="--chip-col:#00e5ff" data-set-team="0">FFA</button>
+            <button class="ctrl-chip ${lobby.teamMode ? 'active' : ''}" style="--chip-col:#00ff9d" data-set-team="1">2v2</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="field-label" style="color:var(--gold);">⚡ RULE MUTATORS</div>
+      <div class="grid-2" style="margin-bottom:12px;">
+        ${(lobby.mutatorMeta || [])
+          .map((m) => {
+            const on = Boolean(lobby.mutators?.[m.id]);
+            return `<button class="ctrl-chip ${on ? 'active' : ''}" style="--chip-col:#ffe600" data-toggle-mut="${m.id}">${m.icon} ${m.name}</button>`;
+          })
+          .join('')}
+      </div>
+
+      <button class="btn btn-gold" id="btn-ctrl-launch" style="padding:18px 14px; font-size:17px;">🚀 LAUNCH MATCH ON TV!</button>`;
+  } else {
+    hostHtml = `
+      <hr class="host-divider" />
+      <div style="text-align:center; font-size:12px; color:var(--muted); line-height:1.5; padding:4px 0;">
+        <div>World: <strong style="color:${activeBoard?.accent || '#00e5ff'}">${activeBoard?.shortName || lobby.boardId}</strong> · Size: <strong style="color:#fff">${String(lobby.boardSize || 'standard').toUpperCase()}</strong></div>
+        <div>${lobby.maxRounds} Rounds · ${lobby.teamMode ? '🤝 2v2 Team Battle' : '⚔️ Free-For-All'} · Waiting for Host to Launch!</div>
+      </div>`;
+  }
+
+  box.innerHTML = garageHtml + hostHtml;
+
+  box.querySelectorAll('[data-set-chassis]').forEach((b) => {
+    b.addEventListener('click', () => {
+      buzz(15);
+      socket.emit('mobile:control', { action: 'PILOT_SET_CHASSIS', shape: b.dataset.setChassis });
+    });
+  });
+  box.querySelectorAll('[data-set-paint]').forEach((b) => {
+    b.addEventListener('click', () => {
+      buzz(15);
+      socket.emit('mobile:control', { action: 'PILOT_SET_COLOR', hex: b.dataset.setPaint });
+    });
+  });
+  if (isHost) {
+    box.querySelectorAll('[data-set-board]').forEach((b) => {
+      b.addEventListener('click', () => {
+        buzz(15);
+        socket.emit('mobile:control', { action: 'LOBBY_SET_BOARD', boardId: b.dataset.setBoard });
+      });
+    });
+    box.querySelectorAll('[data-set-size]').forEach((b) => {
+      b.addEventListener('click', () => {
+        buzz(15);
+        socket.emit('mobile:control', { action: 'LOBBY_SET_SIZE', boardSize: b.dataset.setSize });
+      });
+    });
+    box.querySelectorAll('[data-set-rounds]').forEach((b) => {
+      b.addEventListener('click', () => {
+        buzz(15);
+        socket.emit('mobile:control', { action: 'LOBBY_SET_ROUNDS', maxRounds: Number(b.dataset.setRounds) });
+      });
+    });
+    box.querySelectorAll('[data-set-team]').forEach((b) => {
+      b.addEventListener('click', () => {
+        buzz(15);
+        socket.emit('mobile:control', { action: 'LOBBY_SET_TEAM', teamMode: b.dataset.setTeam === '1' });
+      });
+    });
+    box.querySelectorAll('[data-toggle-mut]').forEach((b) => {
+      b.addEventListener('click', () => {
+        buzz(15);
+        socket.emit('mobile:control', { action: 'LOBBY_TOGGLE_MUTATOR', mutatorId: b.dataset.toggleMut });
+      });
+    });
+    $('btn-ctrl-launch')?.addEventListener('click', () => {
+      buzz([30, 30, 60]);
+      socket.emit('mobile:control', { action: 'LOBBY_START' });
+    });
+  }
+}
+
+function renderMinigameController(mg) {
+  const box = $('ctrl-mg-box');
+  const gameId = mg?.id || 'BUMPER_BRAWL';
+
+  // 1. JACKBOX PRIVATE PHONE TRIVIA SCREEN
+  if (gameId === 'TRIVIA_BLITZ' && mg?.trivia) {
+    renderedMgMode = 'TRIVIA';
+    const tr = mg.trivia;
+    const myPick = tr.pickedBySlot?.[mySlot];
+    const optKeys = ['A', 'B', 'C', 'D'];
+    const optColors = ['#00e5ff', '#ffe600', '#00ff9d', '#ff2a54'];
+
+    box.innerHTML = `
+      <div class="field-label" style="margin-top:0; color:#e0aaff; text-align:center;">
+        🧠 CHAOS TRIVIA BLITZ · QUESTION ${tr.qNum}/${tr.total}
+      </div>
+      <div class="trivia-q-box">${tr.q}</div>
+      <div>
+        ${(tr.opts || [])
+          .map((opt, idx) => {
+            let cls = '';
+            if (tr.revealing) cls = idx === tr.ans ? 'correct' : 'wrong';
+            else if (myPick === idx) cls = 'picked';
+            const locked = tr.revealing || myPick != null;
+            return `
+              <button class="trivia-opt-btn ${cls}" style="--opt-col:${optColors[idx]}" data-triv-opt="${idx}" ${locked ? 'disabled' : ''}>
+                <span style="color:${optColors[idx]}; font-weight:900; min-width:22px;">${optKeys[idx]}</span>
+                <span>${opt}</span>
+              </button>`;
+          })
+          .join('')}
+      </div>
+      <div style="text-align:center; font-size:12px; font-weight:800; color:var(--muted); margin-top:4px;">
+        ${
+          tr.revealing
+            ? myPick === tr.ans
+              ? '✅ CORRECT! +POINTS!'
+              : '❌ NEXT QUESTION INCOMING...'
+            : myPick != null
+            ? `🔒 Locked in ${optKeys[myPick]} — waiting for rivals...`
+            : 'Tap your answer fast for bonus speed points!'
+        }
+      </div>`;
+
+    box.querySelectorAll('[data-triv-opt]').forEach((btn) => {
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        if (btn.disabled) return;
+        buzz(22);
+        socket.emit('mobile:mg_input', { padKey: String(Number(btn.dataset.trivOpt) + 1) });
+      });
+    });
+    return;
+  }
+
+  // 2. RED LIGHT, CHAOS LIGHT — GIANT HOLD-TO-SPRINT PEDAL (NEVER REBUILT MID-TOUCH!)
+  if (gameId === 'RED_LIGHT_DASH') {
+    if (renderedMgMode !== 'RED_LIGHT') {
+      renderedMgMode = 'RED_LIGHT';
+      box.innerHTML = `
+        <div class="field-label" style="margin-top:0; color:var(--emerald); text-align:center;">
+          🚦 RED LIGHT, CHAOS LIGHT
+        </div>
+        <button class="sprint-pedal" id="m-sprint-pedal">
+          🟢 HOLD TO SPRINT!
+        </button>
+        <div style="text-align:center; font-size:12px; color:var(--muted); margin-top:10px; font-weight:700;">
+          Hold thumb down on GREEN · Lift finger on RED!
+        </div>`;
+
+      const pedal = $('m-sprint-pedal');
+      let holding = false;
+      const startHold = (e) => {
+        e.preventDefault();
+        if (holding) return;
+        holding = true;
+        pedal.setPointerCapture?.(e.pointerId);
+        pedal.classList.add('held');
+        buzz(18);
+        socket.emit('mobile:mg_input', { actionHeld: true });
+      };
+      const endHold = () => {
+        if (!holding) return;
+        holding = false;
+        pedal.classList.remove('held');
+        socket.emit('mobile:mg_input', { actionHeld: false });
+      };
+      pedal.addEventListener('pointerdown', startHold);
+      pedal.addEventListener('pointerup', endHold);
+      pedal.addEventListener('pointercancel', endHold);
+    }
+
+    // Update live signal colors in-place without breaking touch capture!
+    const pedal = $('m-sprint-pedal');
+    if (pedal) {
+      const sig = mg?.signal || 'GREEN';
+      pedal.classList.toggle('signal-yellow', sig === 'YELLOW');
+      pedal.classList.toggle('signal-red', sig === 'RED');
+      pedal.textContent =
+        sig === 'RED'
+          ? '🔴 FREEZE! LIFT FINGER!'
+          : sig === 'YELLOW'
+          ? '🟡 READY TO STOP...'
+          : '🟢 HOLD TO SPRINT!';
+    }
+    return;
+  }
+
+  // 3. ALL 6 ACTION 3D ARENAS — SMOOTH 360° TOUCH-DRAG JOYSTICK + ACTION/DASH BUTTON (PERSISTENT!)
+  const stickModeKey = `STICK:${gameId}`;
+  if (renderedMgMode === stickModeKey) return;
+  renderedMgMode = stickModeKey;
+
+  const isBumper = gameId === 'BUMPER_BRAWL';
+  const actionLabel = isBumper ? '💥 RAM<br/><small>DASH HIT!</small>' : '⚡ BOOST<br/><small>ACTION</small>';
+
+  box.innerHTML = `
+    <div class="field-label" style="margin-top:0; color:${mg?.color || 'var(--gold)'}; text-align:center;">
+      ${mg?.icon || '🎮'} ${mg?.title || '3D SHOWDOWN'} — DRAG JOYSTICK!
+    </div>
+    <div style="display:flex; align-items:center; justify-content:space-around; gap:14px; margin:12px 0 6px;">
+      <div id="m-stick-base" style="position:relative; width:146px; height:146px; border-radius:50%; background:rgba(0,229,255,0.1); border:2.5px solid var(--cyan); touch-action:none; flex-shrink:0;">
+        <div id="m-stick-knob" style="position:absolute; left:50%; top:50%; width:54px; height:54px; margin:-27px 0 0 -27px; border-radius:50%; background:var(--cyan); box-shadow:0 0 20px var(--cyan); pointer-events:none;"></div>
+      </div>
+      <button class="btn btn-gold" id="m-mg-action" style="flex:1; padding:44px 10px; font-size:16px; touch-action:none;">${actionLabel}</button>
+    </div>`;
+
+  const base = $('m-stick-base');
+  const knob = $('m-stick-knob');
+  let stickPointerId = null;
+  let lastEmitAt = 0;
+
+  const updateStick = (clientX, clientY, force = false) => {
+    const rect = base.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const maxR = rect.width / 2 - 22;
+    let vx = clientX - cx;
+    let vy = clientY - cy;
+    const dist = Math.hypot(vx, vy);
+    if (dist > maxR) {
+      vx = (vx / dist) * maxR;
+      vy = (vy / dist) * maxR;
+    }
+    knob.style.transform = `translate(${vx}px, ${vy}px)`;
+    const now = performance.now();
+    if (force || now - lastEmitAt >= 28) {
+      lastEmitAt = now;
+      socket.emit('mobile:mg_input', { dx: Number((vx / maxR).toFixed(2)), dy: Number((vy / maxR).toFixed(2)) });
+    }
+  };
+
+  base.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    stickPointerId = e.pointerId;
+    base.setPointerCapture?.(e.pointerId);
+    updateStick(e.clientX, e.clientY, true);
+  });
+  base.addEventListener('pointermove', (e) => {
+    if (stickPointerId !== e.pointerId) return;
+    e.preventDefault();
+    updateStick(e.clientX, e.clientY);
+  });
+  const resetStick = (e) => {
+    if (stickPointerId !== e.pointerId) return;
+    stickPointerId = null;
+    knob.style.transform = 'translate(0px, 0px)';
+    socket.emit('mobile:mg_input', { dx: 0, dy: 0 });
+  };
+  base.addEventListener('pointerup', resetStick);
+  base.addEventListener('pointercancel', resetStick);
+
+  const actBtn = $('m-mg-action');
+  actBtn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    actBtn.setPointerCapture?.(e.pointerId);
+    buzz(20);
+    socket.emit('mobile:mg_input', { actionHeld: true, fire: true });
+  });
+  const releaseAct = () => socket.emit('mobile:mg_input', { actionHeld: false });
+  actBtn.addEventListener('pointerup', releaseAct);
+  actBtn.addEventListener('pointercancel', releaseAct);
+}
+
+function renderVictoryRemote(pilots) {
+  const box = $('ctrl-victory-box');
+  const sorted = [...pilots].sort((a, b) => (b.stars - a.stars) || (b.flux - a.flux));
+  const medals = ['👑', '🥈', '🥉', '4️⃣'];
+  const isHost = mySlot === 0;
+
+  box.innerHTML = `
+    <div class="field-label" style="margin-top:0; color:var(--gold); text-align:center;">🏆 MATCH COMPLETE — FINAL STANDINGS</div>
+    <div style="margin-bottom:12px;">
+      ${sorted
+        .map(
+          (p, i) => `
+          <div class="crowd-row" style="${i === 0 ? 'color:var(--gold); font-weight:900;' : ''}">
+            <span>${medals[i] || `#${i + 1}`} <span style="color:${p.hex}">${p.name}</span></span>
+            <span>★ ${p.stars} · ⚡ ${p.flux}</span>
+          </div>`
+        )
+        .join('')}
+    </div>
+    ${
+      isHost
+        ? `<div class="grid-2">
+            <button class="btn btn-gold" id="btn-ctrl-play-again" style="padding:14px 8px; font-size:13.5px;">🔄 PLAY AGAIN</button>
+            <button class="btn btn-ghost" id="btn-ctrl-back-lobby" style="padding:14px 8px; font-size:13.5px;">🏠 LOBBY</button>
+          </div>`
+        : `<div style="text-align:center; font-size:12px; color:var(--muted);">Waiting for Host (Seat #1) to rematch or return to Lobby...</div>`
+    }`;
+
+  if (isHost) {
+    $('btn-ctrl-play-again')?.addEventListener('click', () => {
+      buzz(25);
+      socket.emit('mobile:control', { action: 'PLAY_AGAIN' });
+    });
+    $('btn-ctrl-back-lobby')?.addEventListener('click', () => {
+      buzz(20);
+      socket.emit('mobile:control', { action: 'RETURN_LOBBY' });
+    });
+  }
+}
+
 // ==================== LIVE TV STATE UPDATES ====================
 function updateFromTvState(state) {
   tvState = state;
@@ -133,26 +532,83 @@ function updateFromTvState(state) {
 
   if (role === 'controller') {
     const me = pilots[mySlot] || pilots[0];
+    $('ctrl-seat-badge').textContent =
+      mySlot === 0 ? '👑 SEAT #1 · HOST CONTROLLER' : `📱 SEAT #${mySlot + 1} · PHONE CONTROLLER`;
     $('ctrl-pilot-name').textContent = me.name;
     $('ctrl-pilot-name').style.color = me.hex;
     $('ctrl-banner').style.setProperty('--pilot-hex', me.hex);
-    $('ctrl-stars').textContent = `★ ${me.stars}`;
-    $('ctrl-flux').textContent = `⚡ ${me.flux}`;
+    $('ctrl-stars').textContent = state.phase === 'IDLE' ? 'LOBBY' : `★ ${me.stars}`;
+    $('ctrl-flux').textContent = state.phase === 'IDLE' ? 'READY' : `⚡ ${me.flux}`;
+
+    const isMinigame = state.phase === 'MINIGAME' || Boolean(state.minigame);
+    const isLobby = !isMinigame && state.phase === 'IDLE';
+    const isVictory = !isMinigame && state.phase === 'GAME_OVER';
+    const isBoard = !isMinigame && !isLobby && !isVictory;
+
+    $('ctrl-lobby-box').classList.toggle('hidden', !isLobby);
+    $('ctrl-board-box').classList.toggle('hidden', !isBoard);
+    $('ctrl-mg-box').classList.toggle('hidden', !isMinigame);
+    $('ctrl-victory-box').classList.toggle('hidden', !isVictory);
+    $('ctrl-emote-section').classList.toggle('hidden', isMinigame);
+
+    if (!isMinigame && renderedMgMode) {
+      renderedMgMode = null;
+      lastMgKey = '';
+      socket.emit('mobile:mg_input', { dx: 0, dy: 0, actionHeld: false });
+    }
 
     const isMyTurn = state.turnIndex === mySlot;
+
+    // 1. MINI-GAME CONTROLLER MODE
+    if (isMinigame) {
+      const mgId = state.minigame?.id || 'SHOWDOWN';
+      $('ctrl-phase-label').textContent = `3D SHOWDOWN · ${state.minigame?.shortName || 'LIVE ARENA'}`;
+      if (lastMgKey !== mgId) {
+        lastMgKey = mgId;
+        buzz([40, 40, 70]);
+      }
+      renderMinigameController(state.minigame);
+      return;
+    }
+
+    // 2. LOBBY GARAGE & HOST REMOTE MODE
+    if (isLobby) {
+      $('ctrl-phase-label').textContent =
+        mySlot === 0 ? '👑 You are Host — Configure & Launch Match!' : 'Customize your 3D Mech while Host sets up!';
+      renderLobbyRemote(state);
+      return;
+    }
+
+    // 3. VICTORY SCREEN REMOTE MODE
+    if (isVictory) {
+      $('ctrl-phase-label').textContent = '🏆 Championship Podium Live on TV!';
+      renderVictoryRemote(pilots);
+      return;
+    }
+
+    // 4. BOARD GAMEPLAY MODE
     const rollBtn = $('btn-ctrl-roll');
     const ultBtn = $('btn-ctrl-ult');
     const dynBox = $('ctrl-dynamic-box');
     const itemsBox = $('ctrl-items-box');
+    const utilBox = $('ctrl-util-box');
 
-    $('ctrl-phase-label').textContent =
-      state.phase === 'IDLE'
-        ? 'Connected! Ready on TV Lobby.'
-        : isMyTurn
-        ? `YOUR TURN · Round ${state.round}/${state.maxRounds}`
-        : `${state.activePlayerName || 'Rival'}'s Turn · Round ${state.round}/${state.maxRounds}`;
+    $('ctrl-phase-label').textContent = isMyTurn
+      ? `YOUR TURN · Round ${state.round}/${state.maxRounds}`
+      : `${state.activePlayerName || 'Rival'}'s Turn · Round ${state.round}/${state.maxRounds}`;
 
-    // Roll button
+    // Haptic ping once when your turn starts!
+    const turnKey = `${state.round}-${state.turnIndex}-${state.phase}`;
+    if (isMyTurn && state.phase === 'WAIT_ROLL' && lastTurnBuzzKey !== turnKey) {
+      lastTurnBuzzKey = turnKey;
+      buzz([35, 30, 50]);
+    }
+
+    // Hide giant Roll button when an active decision prompt (Shop / Branch / Star / Duel) is taking priority
+    const decisionActive =
+      state.phase === 'DUEL' ||
+      (isMyTurn && ['WAIT_BRANCH', 'WAIT_SHOP', 'WAIT_STAR'].includes(state.phase));
+    rollBtn.classList.toggle('hidden', decisionActive);
     rollBtn.disabled = !(isMyTurn && state.phase === 'WAIT_ROLL');
     rollBtn.textContent = isMyTurn && state.phase === 'WAIT_ROLL' ? '🎲 TAP TO ROLL DICE!' : '🎲 WAIT FOR TURN';
 
@@ -160,6 +616,17 @@ function updateFromTvState(state) {
     const canUlt = isMyTurn && state.phase === 'WAIT_ROLL' && (me.ultCharge || 0) >= 100;
     ultBtn.classList.toggle('hidden', !canUlt);
     if (canUlt) ultBtn.textContent = `⚡ UNLEASH ${me.ultName || 'ULTIMATE'}!`;
+
+    // Utility Bar (Camera Toggle, Host FF Toggle, 3D Camera Orbit Touchpad)
+    utilBox.classList.remove('hidden');
+    const camBtn = $('btn-ctrl-cam');
+    camBtn.textContent = state.cameraOverview ? '🌐 Overview' : '🎥 Follow';
+    camBtn.classList.toggle('active', Boolean(state.cameraOverview));
+
+    const ffBtn = $('btn-ctrl-ff');
+    ffBtn.classList.toggle('hidden', mySlot !== 0);
+    ffBtn.textContent = state.hostFastForward ? '⏩ FF: ON (3.2×)' : '⏩ FF: OFF';
+    ffBtn.classList.toggle('active', Boolean(state.hostFastForward));
 
     // Items bar (with inline 1–6 Precision Rig picker on phone!)
     if (isMyTurn && state.phase === 'WAIT_ROLL' && me.items?.length && !state.usedItemThisTurn) {
@@ -171,6 +638,7 @@ function updateFromTvState(state) {
         .join('');
       itemsBox.querySelectorAll('button').forEach((b) => {
         b.addEventListener('click', () => {
+          buzz(18);
           const itemIndex = Number(b.dataset.useIdx);
           if (b.dataset.useId === 'PRECISION_DIE') {
             dynBox.classList.remove('hidden');
@@ -183,6 +651,7 @@ function updateFromTvState(state) {
               </div>`;
             dynBox.querySelectorAll('[data-prec]').forEach((pb) => {
               pb.addEventListener('click', () => {
+                buzz(22);
                 socket.emit('mobile:control', { action: 'USE_ITEM', itemIndex, precisionValue: Number(pb.dataset.prec) });
                 dynBox.classList.add('hidden');
               });
@@ -196,22 +665,23 @@ function updateFromTvState(state) {
       itemsBox.innerHTML = '';
     }
 
-    // Dynamic context prompts (Branch / Star / Shop / Duel / Minigame)
+    // Dynamic context prompts (Branch / Star / Shop / Live Synced Duel)
     dynBox.innerHTML = '';
     dynBox.classList.add('hidden');
 
     if (isMyTurn && state.phase === 'WAIT_BRANCH' && state.branchOptions?.length) {
       dynBox.classList.remove('hidden');
-      dynBox.innerHTML = `<div class="field-label" style="margin-top:0;">Choose Crossroads Path</div><div class="grid-2">${state.branchOptions
+      dynBox.innerHTML = `<div class="field-label" style="margin-top:0; text-align:center;">🔀 CHOOSE CROSSROADS PATH</div><div class="grid-2">${state.branchOptions
         .map(
           (o) =>
             `<button class="btn btn-ghost" style="border-color:${o.color}; color:${o.color}; font-size:12.5px;" data-branch="${o.targetId}">${o.label}</button>`
         )
         .join('')}</div>`;
       dynBox.querySelectorAll('[data-branch]').forEach((b) => {
-        b.addEventListener('click', () =>
-          socket.emit('mobile:control', { action: 'BRANCH', targetTileId: Number(b.dataset.branch) })
-        );
+        b.addEventListener('click', () => {
+          buzz(20);
+          socket.emit('mobile:control', { action: 'BRANCH', targetTileId: Number(b.dataset.branch) });
+        });
       });
     } else if (isMyTurn && state.phase === 'WAIT_SHOP' && state.shopItems?.length) {
       dynBox.classList.remove('hidden');
@@ -235,82 +705,51 @@ function updateFromTvState(state) {
         <button class="btn btn-ghost" id="m-shop-skip" style="padding:10px;">Leave Shop</button>`;
       dynBox.querySelectorAll('[data-shop-id]').forEach((b) => {
         b.addEventListener('click', () => {
+          buzz(22);
           socket.emit('mobile:control', { action: 'SHOP', itemId: b.dataset.shopId });
         });
       });
       $('m-shop-skip').addEventListener('click', () => {
+        buzz(14);
         socket.emit('mobile:control', { action: 'SHOP', itemId: null });
       });
     } else if (isMyTurn && state.phase === 'WAIT_STAR') {
       dynBox.classList.remove('hidden');
-      dynBox.innerHTML = `<div class="grid-2">
-        <button class="btn btn-gold" id="m-buy-star">★ CLAIM STAR (-${state.starCost}⚡)</button>
-        <button class="btn btn-ghost" id="m-skip-star">SKIP</button>
-      </div>`;
-      $('m-buy-star').addEventListener('click', () => socket.emit('mobile:control', { action: 'STAR', buy: true }));
-      $('m-skip-star').addEventListener('click', () => socket.emit('mobile:control', { action: 'STAR', buy: false }));
+      dynBox.innerHTML = `
+        <div class="field-label" style="margin-top:0; color:var(--gold); text-align:center;">★ CHAOS STAR ALTAR!</div>
+        <div class="grid-2">
+          <button class="btn btn-gold" id="m-buy-star">★ CLAIM (-${state.starCost}⚡)</button>
+          <button class="btn btn-ghost" id="m-skip-star">SKIP</button>
+        </div>`;
+      $('m-buy-star').addEventListener('click', () => {
+        buzz([25, 25, 50]);
+        socket.emit('mobile:control', { action: 'STAR', buy: true });
+      });
+      $('m-skip-star').addEventListener('click', () => {
+        buzz(15);
+        socket.emit('mobile:control', { action: 'STAR', buy: false });
+      });
     } else if (state.phase === 'DUEL') {
       dynBox.classList.remove('hidden');
-      dynBox.innerHTML = `<button class="btn btn-spectate" style="padding:22px;" id="m-duel-strike">⚔️ STRIKE DUEL!</button>`;
-      $('m-duel-strike').addEventListener('pointerdown', () => socket.emit('mobile:control', { action: 'DUEL_STRIKE' }));
-    } else if (state.phase === 'MINIGAME') {
-      dynBox.classList.remove('hidden');
+      const dState = state.duel?.state || 'WAIT';
+      const isGo = dState === 'GO';
+      if (isGo && lastDuelState !== 'GO') buzz(85);
+      lastDuelState = dState;
+
       dynBox.innerHTML = `
-        <div class="field-label" style="margin-top:0; color:var(--gold); text-align:center;">🎮 ANALOG ARCADE PAD (DRAG STICK!)</div>
-        <div style="display:flex; align-items:center; justify-content:space-around; gap:12px; margin-bottom:10px;">
-          <div id="m-stick-base" style="position:relative; width:126px; height:126px; border-radius:50%; background:rgba(0,229,255,0.1); border:2px solid var(--cyan); touch-action:none;">
-            <div id="m-stick-knob" style="position:absolute; left:50%; top:50%; width:46px; height:46px; margin:-23px 0 0 -23px; border-radius:50%; background:var(--cyan); box-shadow:0 0 18px var(--cyan);"></div>
-          </div>
-          <button class="btn btn-gold" id="m-mg-action" style="flex:1; padding:34px 10px; font-size:15px;">⚡ ACTION<br/><small>DASH / SPRINT</small></button>
+        <div class="field-label" style="margin-top:0; color:${isGo ? '#00ff9d' : '#ff2a54'}; text-align:center;">
+          ${state.duel?.matchup || '⚔️ HEAD-TO-HEAD CYBER DUEL!'}
         </div>
-        <div class="grid-4">
-          <button class="btn btn-ghost" data-pad="1" style="padding:10px 0;">A</button>
-          <button class="btn btn-ghost" data-pad="2" style="padding:10px 0;">B</button>
-          <button class="btn btn-ghost" data-pad="3" style="padding:10px 0;">C</button>
-          <button class="btn btn-ghost" data-pad="4" style="padding:10px 0;">D</button>
-        </div>`;
-
-      // Smooth 360-degree Touch-Drag Virtual Analog Joystick
-      const base = $('m-stick-base');
-      const knob = $('m-stick-knob');
-      let draggingStick = false;
-      const updateStick = (clientX, clientY) => {
-        const rect = base.getBoundingClientRect();
-        const cx = rect.left + rect.width / 2;
-        const cy = rect.top + rect.height / 2;
-        const maxR = rect.width / 2 - 18;
-        let vx = clientX - cx;
-        let vy = clientY - cy;
-        const dist = Math.hypot(vx, vy);
-        if (dist > maxR) { vx = (vx / dist) * maxR; vy = (vy / dist) * maxR; }
-        knob.style.transform = `translate(${vx}px, ${vy}px)`;
-        socket.emit('mobile:mg_input', { dx: Number((vx / maxR).toFixed(2)), dy: Number((vy / maxR).toFixed(2)) });
-      };
-      base.addEventListener('pointerdown', (e) => { e.preventDefault(); draggingStick = true; updateStick(e.clientX, e.clientY); });
-      window.addEventListener('pointermove', (e) => { if (draggingStick) updateStick(e.clientX, e.clientY); });
-      const resetStick = () => {
-        if (!draggingStick) return;
-        draggingStick = false;
-        knob.style.transform = 'translate(0px, 0px)';
-        socket.emit('mobile:mg_input', { dx: 0, dy: 0 });
-      };
-      window.addEventListener('pointerup', resetStick);
-      window.addEventListener('pointercancel', resetStick);
-
-      $('m-mg-action').addEventListener('pointerdown', (e) => {
+        <button class="btn ${isGo ? 'duel-btn-go' : 'duel-btn-wait'}" id="m-duel-strike">
+          ${isGo ? '⚔️ STRIKE NOW!' : '⏳ HOLD STEADY...'}
+        </button>`;
+      $('m-duel-strike').addEventListener('pointerdown', (e) => {
         e.preventDefault();
-        socket.emit('mobile:mg_input', { actionHeld: true, fire: true });
+        buzz(30);
+        socket.emit('mobile:control', { action: 'DUEL_STRIKE' });
       });
-      const releaseAct = () => socket.emit('mobile:mg_input', { actionHeld: false });
-      $('m-mg-action').addEventListener('pointerup', releaseAct);
-      $('m-mg-action').addEventListener('pointercancel', releaseAct);
-
-      dynBox.querySelectorAll('[data-pad]').forEach((btn) => {
-        btn.addEventListener('pointerdown', (e) => {
-          e.preventDefault();
-          socket.emit('mobile:mg_input', { padKey: btn.dataset.pad });
-        });
-      });
+    } else {
+      lastDuelState = '';
     }
   } else if (role === 'spectator') {
     $('spec-tv-status').textContent =
@@ -322,11 +761,79 @@ function updateFromTvState(state) {
 }
 
 // Controller action buttons
-$('btn-ctrl-roll').addEventListener('click', () => socket.emit('mobile:control', { action: 'ROLL' }));
-$('btn-ctrl-ult').addEventListener('click', () => socket.emit('mobile:control', { action: 'ULTIMATE' }));
-document.querySelectorAll('.emote-pad-btn[data-emote]').forEach((btn) => {
-  btn.addEventListener('click', () => socket.emit('mobile:control', { action: 'EMOTE', emoji: btn.dataset.emote }));
+$('btn-ctrl-roll').addEventListener('click', () => {
+  buzz(22);
+  socket.emit('mobile:control', { action: 'ROLL' });
 });
+$('btn-ctrl-ult').addEventListener('click', () => {
+  buzz([30, 20, 60]);
+  socket.emit('mobile:control', { action: 'ULTIMATE' });
+});
+$('btn-ctrl-cam')?.addEventListener('click', () => {
+  buzz(14);
+  socket.emit('mobile:control', { action: 'CAMERA_TOGGLE' });
+});
+$('btn-ctrl-ff')?.addEventListener('click', () => {
+  buzz(16);
+  socket.emit('mobile:control', { action: 'HOST_FF_TOGGLE' });
+});
+document.querySelectorAll('.emote-pad-btn[data-emote]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    buzz(14);
+    socket.emit('mobile:control', { action: 'EMOTE', emoji: btn.dataset.emote });
+  });
+});
+
+// Touch-Drag 3D Camera Orbit Pad (Full Parity with Xbox Right Stick!)
+(() => {
+  const pad = $('ctrl-orbit-pad');
+  if (!pad) return;
+  let dragId = null;
+  let lastX = 0;
+  let lastY = 0;
+  let lastSentAt = 0;
+  let accDx = 0;
+  let accDy = 0;
+
+  pad.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    dragId = e.pointerId;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    accDx = 0;
+    accDy = 0;
+    pad.setPointerCapture?.(e.pointerId);
+    pad.classList.add('dragging');
+  });
+
+  pad.addEventListener('pointermove', (e) => {
+    if (dragId !== e.pointerId) return;
+    e.preventDefault();
+    accDx += (e.clientX - lastX) * 0.14;
+    accDy += (e.clientY - lastY) * 0.12;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    const now = performance.now();
+    if (now - lastSentAt >= 32 && (Math.abs(accDx) > 0.05 || Math.abs(accDy) > 0.05)) {
+      lastSentAt = now;
+      socket.emit('mobile:control', {
+        action: 'CAMERA_ORBIT',
+        dx: Number(accDx.toFixed(2)),
+        dy: Number(accDy.toFixed(2))
+      });
+      accDx = 0;
+      accDy = 0;
+    }
+  });
+
+  const endOrbit = (e) => {
+    if (dragId !== e.pointerId) return;
+    dragId = null;
+    pad.classList.remove('dragging');
+  };
+  pad.addEventListener('pointerup', endOrbit);
+  pad.addEventListener('pointercancel', endOrbit);
+})();
 
 // ==================== SPECTATOR BETTING & CROWD CHAOS ====================
 function renderSpectatorPilotGrids(pilots) {

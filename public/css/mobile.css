@@ -190,6 +190,7 @@ html, body {
 }
 
 .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 
 .emote-pad-btn {
@@ -199,6 +200,199 @@ html, body {
   background: rgba(255, 255, 255, 0.06);
   font-size: 22px;
   cursor: pointer;
+}
+
+/* ==================== FULL-PARITY CONTROLLER ADDITIONS ==================== */
+.ctrl-chip {
+  padding: 9px 7px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: center;
+  transition: 0.12s;
+}
+
+.ctrl-chip:active { transform: scale(0.96); }
+
+.ctrl-chip.active {
+  border-color: var(--chip-col, var(--cyan));
+  background: color-mix(in srgb, var(--chip-col, #00e5ff) 24%, transparent);
+  color: #fff;
+  box-shadow: 0 0 14px color-mix(in srgb, var(--chip-col, #00e5ff) 42%, transparent);
+}
+
+.paint-row {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 7px;
+  margin-bottom: 10px;
+}
+
+.paint-swatch {
+  aspect-ratio: 1;
+  width: 100%;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.12s;
+}
+
+.paint-swatch.active {
+  border-color: #ffffff;
+  transform: scale(1.16);
+  box-shadow: 0 0 14px var(--sw-col, #fff);
+}
+
+.ctrl-util-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.ctrl-util-btn {
+  flex: 1;
+  padding: 10px 8px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.ctrl-util-btn.active {
+  border-color: var(--gold);
+  background: rgba(255, 230, 0, 0.2);
+  color: var(--gold);
+}
+
+.orbit-pad {
+  margin-top: 8px;
+  padding: 13px 12px;
+  border-radius: 12px;
+  border: 1.5px dashed rgba(0, 229, 255, 0.42);
+  background: rgba(0, 229, 255, 0.07);
+  color: var(--cyan);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  text-align: center;
+  touch-action: none;
+  cursor: grab;
+}
+
+.orbit-pad.dragging {
+  border-style: solid;
+  background: rgba(0, 229, 255, 0.18);
+  box-shadow: 0 0 16px rgba(0, 229, 255, 0.35);
+}
+
+.duel-btn-wait {
+  background: linear-gradient(135deg, #4b1526, #7a1f3d);
+  border: 2px solid var(--crimson);
+  color: #ffd1dc;
+  padding: 26px 14px;
+  font-size: 19px;
+}
+
+.duel-btn-go {
+  background: linear-gradient(135deg, #00ff9d, #00c853);
+  border: 2px solid #ffffff;
+  color: #031f10;
+  padding: 28px 14px;
+  font-size: 22px;
+  box-shadow: 0 0 34px rgba(0, 255, 157, 0.78);
+}
+
+.trivia-q-box {
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(189, 0, 255, 0.12);
+  border: 1.5px solid rgba(189, 0, 255, 0.55);
+  font-size: 14.5px;
+  font-weight: 800;
+  line-height: 1.35;
+  text-align: center;
+  margin-bottom: 10px;
+}
+
+.trivia-opt-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 12px;
+  border-radius: 12px;
+  border: 2px solid var(--opt-col, var(--cyan));
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+  margin-bottom: 8px;
+}
+
+.trivia-opt-btn.picked {
+  background: color-mix(in srgb, var(--opt-col, #00e5ff) 30%, transparent);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--opt-col, #00e5ff) 55%, transparent);
+}
+
+.trivia-opt-btn.correct {
+  border-color: #00ff9d;
+  background: rgba(0, 255, 157, 0.28);
+  box-shadow: 0 0 18px rgba(0, 255, 157, 0.55);
+}
+
+.trivia-opt-btn.wrong {
+  opacity: 0.35;
+}
+
+.sprint-pedal {
+  width: 100%;
+  padding: 46px 16px;
+  border-radius: 18px;
+  border: 3px solid var(--emerald);
+  background: linear-gradient(135deg, #00ff9d, #00b874);
+  color: #041d11;
+  font-size: 22px;
+  font-weight: 900;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  box-shadow: 0 0 28px rgba(0, 255, 157, 0.5);
+  touch-action: none;
+  cursor: pointer;
+}
+
+.sprint-pedal.signal-yellow {
+  border-color: var(--gold);
+  background: linear-gradient(135deg, #ffe600, #ff9900);
+  color: #1f1200;
+  box-shadow: 0 0 28px rgba(255, 230, 0, 0.55);
+}
+
+.sprint-pedal.signal-red {
+  border-color: var(--crimson);
+  background: linear-gradient(135deg, #ff2a54, #990024);
+  color: #fff;
+  box-shadow: 0 0 28px rgba(255, 42, 84, 0.6);
+}
+
+.sprint-pedal.held {
+  transform: scale(0.97);
+  filter: brightness(1.15);
+}
+
+.host-divider {
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  margin: 12px 0;
 }
 
 /* ==================== SPECTATOR WALLET, BETTING & CHAOS ==================== */
