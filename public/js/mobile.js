@@ -485,17 +485,24 @@ function renderMinigameController(mg, me = null) {
     return;
   }
 
-  // 3. LASER JUMP ROPE & MEGA ROCKET MASH — FULL-BLEED NETFLIX MEGA TRIGGER PAD
-  if (mg?.controlMode === 'JUMP' || gameId === 'LASER_ROPE' || gameId === 'TUG_MASH') {
+  // 3. LASER JUMP ROPE, MEGA ROCKET MASH & BALLOON BURST — FULL-BLEED NETFLIX MEGA TRIGGER PAD
+  if (mg?.controlMode === 'JUMP' || gameId === 'LASER_ROPE' || gameId === 'TUG_MASH' || gameId === 'BALLOON_BURST') {
     const isMash = gameId === 'TUG_MASH';
-    const modeTag = isMash ? 'MASH' : 'JUMP';
+    const isBalloon = gameId === 'BALLOON_BURST';
+    const modeTag = isMash ? 'MASH' : isBalloon ? 'BALLOON' : 'JUMP';
     if (renderedMgMode !== modeTag) {
       renderedMgMode = modeTag;
+      const padTitle = isMash ? '🚀 TAP FAST TO LAUNCH!' : isBalloon ? '🎈 TAP FAST TO PUMP!' : '🦘 TAP TO JUMP';
+      const padSub = isMash
+        ? 'MASH AS FAST AS YOU CAN TO BLAST OFF!'
+        : isBalloon
+        ? 'INFLATE YOUR 3D BALLOON TO 100% POP FIRST!'
+        : 'LEAP OVER THE SPINNING 3D LASER!';
       box.innerHTML = `
         <div class="nf-single-wrap">
-          <button class="nf-mega-pad ${isMash ? 'signal-red' : 'signal-yellow'}" id="m-jump-pad">
-            <span>${isMash ? '🚀 TAP FAST TO LAUNCH!' : '🦘 TAP TO JUMP'}</span>
-            <small style="font-size:12px; opacity:0.78; letter-spacing:1px;">${isMash ? 'MASH AS FAST AS YOU CAN TO BLAST OFF!' : 'LEAP OVER THE SPINNING 3D LASER!'}</small>
+          <button class="nf-mega-pad ${isMash || isBalloon ? 'signal-red' : 'signal-yellow'}" id="m-jump-pad">
+            <span>${padTitle}</span>
+            <small style="font-size:12px; opacity:0.78; letter-spacing:1px;">${padSub}</small>
           </button>
         </div>`;
 
@@ -503,7 +510,7 @@ function renderMinigameController(mg, me = null) {
       jp.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         jp.classList.add('held');
-        buzz(isMash ? 14 : 24);
+        buzz(isMash || isBalloon ? 14 : 24);
         socket.emit('mobile:mg_input', { fire: true });
       });
       const rel = () => jp.classList.remove('held');

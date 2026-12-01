@@ -356,6 +356,94 @@ export const MINIGAME_ROSTER = [
     color: '#f97316',
     controlMode: 'STICK',
     actionLabel: '💨 DASH'
+  },
+  {
+    id: 'ICE_CURLING',
+    title: 'GLACIER TARGET CURLING',
+    shortName: 'Ice Curling',
+    icon: '🥌',
+    subtitle: 'Slide glowing 3D curling stones into the ★+30 Gold Bullseye & knock rival stones out of the house!',
+    badge: '3D · PRECISION',
+    color: '#38bdf8',
+    controlMode: 'STICK',
+    actionLabel: '🥌 LAUNCH'
+  },
+  {
+    id: 'DODGEBALL_BLITZ',
+    title: 'NEON ARENA DODGEBALL',
+    shortName: 'Dodgeball',
+    icon: '🏐',
+    subtitle: 'Grab glowing plasma dodgeballs & hurl high-speed throws to knock out rivals (3 hearts each)!',
+    badge: '3D · BATTLE',
+    color: '#ff2a54',
+    controlMode: 'STICK',
+    actionLabel: '🏐 THROW'
+  },
+  {
+    id: 'WHACK_A_BOT',
+    title: '3D WHACK-A-BOT FRENZY',
+    shortName: 'Whack-a-Bot',
+    icon: '🤖',
+    subtitle: 'Smash popping Gold (+22) & Cyan (+10) carnival bots across 9 holes — avoid spiky Red Bomb-Bots!',
+    badge: '3D · ARCADE',
+    color: '#00e5ff',
+    controlMode: 'STICK',
+    actionLabel: '🔨 WHACK'
+  },
+  {
+    id: 'HEXAGON_HEAT',
+    title: 'HEXAGON HEAT LAVA',
+    shortName: 'Hexagon Heat',
+    icon: '🔥',
+    subtitle: 'Sprint onto the called color pillar & shove rivals off before the other 6 pillars sink into magma!',
+    badge: '3D · CLASSIC',
+    color: '#f97316',
+    controlMode: 'STICK',
+    actionLabel: '💥 SHOVE'
+  },
+  {
+    id: 'BALLOON_BURST',
+    title: 'OVERPRESSURE BALLOON',
+    shortName: 'Balloon Burst',
+    icon: '🎈',
+    subtitle: 'PUMP rapidly to inflate your giant 3D metallic balloon to 100% POP before any rival beats you!',
+    badge: '3D · MASH',
+    color: '#ec4899',
+    controlMode: 'JUMP',
+    actionLabel: '🎈 PUMP!'
+  },
+  {
+    id: 'BRIDGE_BALANCE',
+    title: 'SKY-BEAM BALANCE',
+    shortName: 'Sky Balance',
+    icon: '🧭',
+    subtitle: 'Counter-steer rushing 3D crosswind gusts on narrow sky-beams & sprint to the golden sky arch!',
+    badge: '3D · BALANCE',
+    color: '#00ff9d',
+    controlMode: 'STICK',
+    actionLabel: '💨 SPRINT'
+  },
+  {
+    id: 'CRATE_SMASH',
+    title: 'TREASURE CRATE SMASH',
+    shortName: 'Crate Smash',
+    icon: '📦',
+    subtitle: 'Smash glowing wood & Gold crates for Gems & Stars — dodge explosive red TNT crates!',
+    badge: '3D · LOOT',
+    color: '#f59e0b',
+    controlMode: 'STICK',
+    actionLabel: '💥 SMASH'
+  },
+  {
+    id: 'PINBALL_FLIPPER',
+    title: 'BUMPER PINBALL FRENZY',
+    shortName: 'Pinball Table',
+    icon: '🪩',
+    subtitle: 'Slide your glowing flipper paddle & FLIP chrome multi-balls into neon jackpot bumpers!',
+    badge: '3D · PINBALL',
+    color: '#a855f7',
+    controlMode: 'STICK',
+    actionLabel: '⚡ FLIP'
   }
 ];
 
