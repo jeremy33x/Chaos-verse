@@ -1,4 +1,5 @@
-// Chaos Verse v5.0 — 6 Distinct Biomes (Tropical, Frost, Volcano, Sky Temple, Haunted Manor, Cyber Metro)
+// Chaos Verse — 8 Distinct Organic Asymmetric 3D Boards (Mario Party × Pummel Party × LEGO Party)
+// Zero repeated geometric patterns · Scattered multi-junction layouts · Anti-repetition organic tile scatter!
 
 export const TILE_TYPES = {
   NEXUS: {
@@ -31,7 +32,7 @@ export const TILE_TYPES = {
     short: '$$',
     color: 0x00ffea,
     hex: '#00ffea',
-    desc: 'Visit the merchant to buy tactical items (Dual Dice, EMP Mines, Precision Rig).'
+    desc: 'Visit the merchant to buy tactical items (Dual Dice, EMP Mines, Precision Rig, Star Siphon).'
   },
   TRAP: {
     id: 'TRAP',
@@ -200,58 +201,348 @@ export const CHAOS_CARDS = [
   { id: 'GLITCH_STORM', title: 'CHAOS WIND', icon: '🌀', color: '#bd00ff', desc: 'Every pilot gets a random Flux windfall (+1 to +6⚡)!' }
 ];
 
-// ==================== GEOMETRY HELPER ====================
-function sampleArcCurve(evalPt, count) {
-  const denseN = 400;
-  const pts = [];
+export const RULE_MUTATORS = [
+  { id: 'highRoller', icon: '💰', name: 'High Roller', desc: 'Start with 35⚡ Flux & 2 tactical items!' },
+  { id: 'alwaysDual', icon: '🎲', name: '2× Dice Always', desc: 'Every normal roll throws Dual 3D Dice (2–12)!' },
+  { id: 'cheapStars', icon: '⭐', name: '10⚡ Stars', desc: 'Chaos Stars cost only 10⚡ all match long!' },
+  { id: 'chaosFrenzy', icon: '🌀', name: 'Chaos Frenzy', desc: '2× Ultimate Charge speed & Traps also trigger Chaos Cards!' }
+];
+
+export const TEAM_META = [
+  { id: 0, name: 'TEAM ALPHA', short: 'ALPHA', icon: '🔴', hex: '#ff2a54' },
+  { id: 1, name: 'TEAM OMEGA', short: 'OMEGA', icon: '🔵', hex: '#00e5ff' }
+];
+
+// ==================== DETERMINISTIC SEEDED PRNG & SPLINE ENGINE ====================
+function hashStr(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function catmullPoint(p0, p1, p2, p3, t) {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  const interp = (a, b, c, d) =>
+    0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+  return {
+    x: Number(interp(p0.x, p1.x, p2.x, p3.x).toFixed(3)),
+    y: Number(interp(p0.y, p1.y, p2.y, p3.y).toFixed(3)),
+    z: Number(interp(p0.z, p1.z, p2.z, p3.z).toFixed(3))
+  };
+}
+
+function sampleSplinePolyline(rawPts, count) {
+  const pts = rawPts.map((p) => (Array.isArray(p) ? { x: p[0], y: p[1], z: p[2] } : p));
+  const dense = [];
   const cumLen = [0];
-  for (let i = 0; i <= denseN; i++) {
-    const p = evalPt(i / denseN);
-    pts.push(p);
-    if (i > 0) {
-      const prev = pts[i - 1];
-      cumLen.push(cumLen[i - 1] + Math.hypot(p.x - prev.x, p.y - prev.y, p.z - prev.z));
+  const segs = pts.length - 1;
+  const perSeg = 48;
+
+  for (let s = 0; s < segs; s++) {
+    const p0 = pts[Math.max(0, s - 1)];
+    const p1 = pts[s];
+    const p2 = pts[s + 1];
+    const p3 = pts[Math.min(pts.length - 1, s + 2)];
+    for (let j = s === 0 ? 0 : 1; j <= perSeg; j++) {
+      const pt = catmullPoint(p0, p1, p2, p3, j / perSeg);
+      if (dense.length > 0) {
+        const prev = dense[dense.length - 1];
+        cumLen.push(cumLen[cumLen.length - 1] + Math.hypot(pt.x - prev.x, pt.y - prev.y, pt.z - prev.z));
+      }
+      dense.push(pt);
     }
   }
-  const totalLen = cumLen[denseN];
-  const result = [];
+
+  const totalLen = cumLen[cumLen.length - 1] || 1;
+  const out = [];
   for (let k = 1; k <= count; k++) {
     const target = (k / (count + 1)) * totalLen;
     let idx = 0;
-    while (idx < denseN - 1 && cumLen[idx + 1] < target) idx++;
+    while (idx < dense.length - 2 && cumLen[idx + 1] < target) idx++;
     const segLen = cumLen[idx + 1] - cumLen[idx] || 1;
-    const t = (target - cumLen[idx]) / segLen;
-    const a = pts[idx];
-    const b = pts[idx + 1];
-    result.push({
-      x: Number((a.x + (b.x - a.x) * t).toFixed(3)),
-      y: Number((a.y + (b.y - a.y) * t).toFixed(3)),
-      z: Number((a.z + (b.z - a.z) * t).toFixed(3))
+    const frac = (target - cumLen[idx]) / segLen;
+    const a = dense[idx];
+    const b = dense[idx + 1];
+    out.push({
+      x: Number((a.x + (b.x - a.x) * frac).toFixed(3)),
+      y: Number((a.y + (b.y - a.y) * frac).toFixed(3)),
+      z: Number((a.z + (b.z - a.z) * frac).toFixed(3))
     });
   }
-  return result;
+  return out;
 }
 
-// ==================== 1. SUNBURST ATOLL (TROPICAL DAYLIGHT ISLAND) ====================
-function buildTropicalLagoon() {
-  const westPattern = ['COIN', 'SHOP', 'BOOST', 'CHAOS', 'COIN', 'TRAP', 'PORTAL', 'BONUS', 'COIN', 'CHAOS', 'COIN', 'TRAP', 'BONUS'];
-  const eastPattern = ['BONUS', 'TRAP', 'SHOP', 'BOOST', 'BONUS', 'TRAP', 'PORTAL', 'CHAOS', 'BONUS', 'TRAP', 'CHAOS', 'BOOST', 'BONUS'];
+// ==================== ANTI-REPETITION ORGANIC TILE SCATTERER ====================
+// Assigns varied, scattered Mario/Pummel/LEGO-style tile types across every road with ZERO repeating cycles!
+function scatterOrganicTiles(tiles, weights, seedNum, shopCount = 3) {
+  const rng = mulberry32(seedNum);
 
-  const tiles = [{ id: 0, type: 'NEXUS', zone: 'nexus', x: 0, y: 0, z: 0, next: [1, 14], portalTarget: null }];
-  const makeLemniscate = (side) => (u) => {
-    const phi = u * Math.PI;
-    return { x: side * 19.2 * Math.sin(phi), y: Math.sin(phi) * 1.1, z: 11.6 * Math.sin(2 * phi) };
+  // Build undirected adjacency map so no two identical special tiles ever clump back-to-back!
+  const adj = Array.from({ length: tiles.length }, () => new Set());
+  tiles.forEach((t) => {
+    (t.next || []).forEach((nId) => {
+      adj[t.id].add(nId);
+      if (adj[nId]) adj[nId].add(t.id);
+    });
+  });
+
+  // Reset all non-fixed tiles (keep NEXUS junctions and PORTAL gates untouched)
+  const mutable = [];
+  tiles.forEach((t) => {
+    if (t.type !== 'NEXUS' && t.type !== 'PORTAL') {
+      t.type = null;
+      mutable.push(t);
+    }
+  });
+
+  // 1. Place well-spaced SHOP tiles scattered across distinct zones!
+  const shopCandidates = [...mutable].sort(() => rng() - 0.5);
+  const placedShops = [];
+  for (const cand of shopCandidates) {
+    if (placedShops.length >= shopCount) break;
+    const tooClose = placedShops.some((s) => Math.hypot(s.x - cand.x, s.z - cand.z) < 11.5);
+    const adjSpecial = Array.from(adj[cand.id]).some((nid) => tiles[nid]?.type === 'SHOP' || tiles[nid]?.type === 'NEXUS');
+    if (!tooClose && !adjSpecial) {
+      cand.type = 'SHOP';
+      placedShops.push(cand);
+    }
+  }
+  // Fallback if map is compact
+  for (const cand of shopCandidates) {
+    if (placedShops.length >= Math.min(2, shopCount)) break;
+    if (!cand.type) {
+      cand.type = 'SHOP';
+      placedShops.push(cand);
+    }
+  }
+
+  // 2. Scatter COIN / BONUS / TRAP / CHAOS / BOOST organically using biome weights + anti-clump filter
+  const pool = [
+    { type: 'COIN', w: weights.COIN ?? 36 },
+    { type: 'BONUS', w: weights.BONUS ?? 18 },
+    { type: 'TRAP', w: weights.TRAP ?? 15 },
+    { type: 'CHAOS', w: weights.CHAOS ?? 17 },
+    { type: 'BOOST', w: weights.BOOST ?? 14 }
+  ];
+
+  // Visit tiles in shuffled order for genuine organic scatter (never linear A-B-C-A-B-C!)
+  const remaining = mutable.filter((t) => !t.type).sort(() => rng() - 0.5);
+  for (const tile of remaining) {
+    const neighborTypes = new Set(Array.from(adj[tile.id]).map((nid) => tiles[nid]?.type).filter(Boolean));
+    // Avoid duplicating special tiles next to each other; allow COIN occasionally if needed
+    const allowed = pool.filter((p) => p.type === 'COIN' || !neighborTypes.has(p.type));
+    const choices = allowed.length ? allowed : pool;
+    const totalW = choices.reduce((sum, c) => sum + c.w, 0);
+    let roll = rng() * totalW;
+    let picked = choices[0].type;
+    for (const c of choices) {
+      roll -= c.w;
+      if (roll <= 0) {
+        picked = c.type;
+        break;
+      }
+    }
+    tile.type = picked;
+  }
+}
+
+// ==================== ORGANIC ASYMMETRIC BOARD GRAPH BUILDER ====================
+// Builds any multi-junction 3D board from named anchor nodes & curved spline roads!
+function buildOrganicNetwork({ anchors, segments, portals = [], tileWeights, seedKey }) {
+  const tiles = [];
+  const anchorIdByName = new Map();
+
+  // 1. Register anchor nodes first (anchor[0] is always tile 0 = start hub!)
+  anchors.forEach((a) => {
+    const id = tiles.length;
+    anchorIdByName.set(a.name, id);
+    tiles.push({
+      id,
+      type: a.type || 'NEXUS',
+      zone: a.zone || 'nexus',
+      x: Number(a.pos[0].toFixed(3)),
+      y: Number(a.pos[1].toFixed(3)),
+      z: Number(a.pos[2].toFixed(3)),
+      next: [],
+      portalTarget: null
+    });
+  });
+
+  const tracks = [];
+  const branchMeta = {};
+  const segTileMap = new Map(); // segmentName -> array of intermediate tile IDs
+
+  // 2. Build curved spline roads between anchors
+  segments.forEach((seg) => {
+    const fromId = anchorIdByName.get(seg.from);
+    const toId = anchorIdByName.get(seg.to);
+    const fromTile = tiles[fromId];
+    const toTile = tiles[toId];
+    const ctrlPts = [
+      [fromTile.x, fromTile.y, fromTile.z],
+      ...(seg.via || []),
+      [toTile.x, toTile.y, toTile.z]
+    ];
+
+    const midPts = sampleSplinePolyline(ctrlPts, seg.count);
+    const midIds = [];
+    midPts.forEach((pt) => {
+      const id = tiles.length;
+      tiles.push({
+        id,
+        type: 'COIN', // overwritten cleanly by organic scatterer
+        zone: seg.zone,
+        x: pt.x,
+        y: pt.y,
+        z: pt.z,
+        next: [],
+        portalTarget: null
+      });
+      midIds.push(id);
+    });
+
+    segTileMap.set(seg.name, midIds);
+
+    // Wire directed graph: fromId -> midIds[0] -> ... -> toId
+    const firstTarget = midIds.length > 0 ? midIds[0] : toId;
+    if (!fromTile.next.includes(firstTarget)) fromTile.next.push(firstTarget);
+    for (let i = 0; i < midIds.length; i++) {
+      tiles[midIds[i]].next = [i < midIds.length - 1 ? midIds[i + 1] : toId];
+    }
+
+    tracks.push({
+      ids: [fromId, ...midIds, toId],
+      closed: false,
+      color: seg.color
+    });
+
+    // Store branch metadata whenever a segment leaves a Crossroads Junction
+    if (seg.branchLabel) {
+      if (!branchMeta[fromId]) branchMeta[fromId] = [];
+      branchMeta[fromId].push({
+        targetId: firstTarget,
+        key: String(branchMeta[fromId].length + 1),
+        zone: seg.zone,
+        label: seg.branchLabel,
+        color: seg.branchColor || `#${(seg.color >>> 0).toString(16).padStart(6, '0')}`,
+        desc: seg.branchDesc || ''
+      });
+    }
+  });
+
+  // 3. Wire linked Warp Portals (by segment name + index, or direct anchor name)
+  const resolvePortalRef = (ref) => {
+    if (typeof ref === 'string') return anchorIdByName.get(ref);
+    const arr = segTileMap.get(ref.seg) || [];
+    return arr[Math.min(arr.length - 1, Math.max(0, ref.idx))];
   };
 
-  sampleArcCurve(makeLemniscate(-1), westPattern.length).forEach((pos, idx) => {
-    const id = idx + 1;
-    const type = westPattern[idx];
-    tiles.push({ id, type, zone: 'west', ...pos, next: [id < 13 ? id + 1 : 0], portalTarget: type === 'PORTAL' ? 20 : null });
+  portals.forEach(([aRef, bRef, oneWay]) => {
+    const aId = resolvePortalRef(aRef);
+    const bId = resolvePortalRef(bRef);
+    if (aId == null || bId == null) return;
+    tiles[aId].type = 'PORTAL';
+    tiles[aId].portalTarget = bId;
+    if (!oneWay) {
+      tiles[bId].type = 'PORTAL';
+      tiles[bId].portalTarget = aId;
+    }
   });
-  sampleArcCurve(makeLemniscate(1), eastPattern.length).forEach((pos, idx) => {
-    const id = 14 + idx;
-    const type = eastPattern[idx];
-    tiles.push({ id, type, zone: 'east', ...pos, next: [id < 26 ? id + 1 : 0], portalTarget: type === 'PORTAL' ? 7 : null });
+
+  // Clean out branchMeta entries for nodes that only ended up with 1 outgoing edge
+  Object.keys(branchMeta).forEach((k) => {
+    if ((tiles[Number(k)]?.next?.length || 0) <= 1) delete branchMeta[k];
+  });
+
+  // 4. Run initial deterministic organic tile scatter (zero repeating sequences!)
+  scatterOrganicTiles(tiles, tileWeights, hashStr(seedKey), 3);
+
+  return { tiles, tracks, branchMeta, tileWeights };
+}
+
+// ==================== 1. SUNBURST ATOLL — ASYMMETRIC 3-ISLAND ARCHIPELAGO ====================
+function buildTropicalLagoon() {
+  const net = buildOrganicNetwork({
+    seedKey: 'TROPICAL_LAGOON_V2',
+    tileWeights: { COIN: 36, BONUS: 18, BOOST: 18, CHAOS: 15, TRAP: 13 },
+    anchors: [
+      { name: 'pier', pos: [-13.5, 0, 8.5], zone: 'nexus', type: 'NEXUS' },
+      { name: 'tiki', pos: [-2.0, 1.8, -12.5], zone: 'nexus', type: 'NEXUS' },
+      { name: 'reef', pos: [14.5, 0.4, 3.5], zone: 'nexus', type: 'NEXUS' }
+    ],
+    segments: [
+      {
+        name: 'palmCoast',
+        from: 'pier',
+        to: 'tiki',
+        zone: 'palm',
+        color: 0x22c55e,
+        count: 7,
+        via: [[-18.5, 0.5, 0.5], [-14.0, 1.4, -10.0]],
+        branchLabel: '🌴 Palm Peninsula',
+        branchDesc: 'Winding sandy beach with Whirlpool Warp & shady cove!'
+      },
+      {
+        name: 'lagoonBridge',
+        from: 'pier',
+        to: 'reef',
+        zone: 'boardwalk',
+        color: 0xfde047,
+        count: 6,
+        via: [[-4.0, 0.2, 13.5], [7.5, 0.6, 12.0]],
+        branchLabel: '🏖️ Sunset Boardwalk',
+        branchDesc: 'Curved timber bridge across the sparkling southern lagoon!'
+      },
+      {
+        name: 'coralArc',
+        from: 'tiki',
+        to: 'reef',
+        zone: 'coral',
+        color: 0xfb923c,
+        count: 6,
+        via: [[9.0, 1.5, -13.0], [18.0, 0.8, -5.0]],
+        branchLabel: '🪸 Coral Shoal',
+        branchDesc: 'High-payout shipwreck cove & eastern Whirlpool Portal!'
+      },
+      {
+        name: 'tikiDrop',
+        from: 'tiki',
+        to: 'pier',
+        zone: 'palm',
+        color: 0x38bdf8,
+        count: 4,
+        via: [[-5.0, 1.1, -3.2], [-8.5, 0.5, 2.5]],
+        branchLabel: '🌊 Lagoon Shortcut',
+        branchDesc: 'Direct inner sandbar straight back to Sandy Pier!'
+      },
+      {
+        name: 'reefReturn',
+        from: 'reef',
+        to: 'pier',
+        zone: 'boardwalk',
+        color: 0xf59e0b,
+        count: 4,
+        via: [[5.5, 1.4, 1.5], [-2.5, 0.9, 5.5]],
+        branchLabel: '⛵ Tradewind Pier',
+        branchDesc: 'Breezy mid-lagoon crossing back to Sandy Pier!'
+      }
+    ],
+    portals: [[{ seg: 'palmCoast', idx: 2 }, { seg: 'coralArc', idx: 4 }, false]]
   });
 
   return {
@@ -260,14 +551,14 @@ function buildTropicalLagoon() {
     name: '🌴 Sunburst Atoll',
     shortName: '🌴 Sunburst Atoll',
     accent: '#22c55e',
-    tagline: 'Tropical Lagoon · Tidal Drift',
+    tagline: '3-Island Archipelago · Tidal Drift',
     gimmick: '🌊 Rising Tide Quirk: Every 2 rounds, High Tide drifts all pilots +2 spaces & spawns +4⚡ Seashell Caches!',
     starCost: 15,
     boostSteps: 3,
     shopDiscount: 0,
     quirks: { tideCycles: true },
     theme: {
-      floorMode: 0, // Sparkling turquoise ocean water
+      floorMode: 0,
       daylight: true,
       bloomStrength: 0.24,
       bg: 0x38bdf8,
@@ -286,70 +577,84 @@ function buildTropicalLagoon() {
       floorBase: [0.02, 0.56, 0.72],
       floorWave: [0.35, 0.92, 0.96]
     },
-    tracks: [
-      { ids: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], closed: true, color: 0xfde047 },
-      { ids: [0, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26], closed: true, color: 0xfb923c }
-    ],
     zones: {
-      west: { name: 'Palm Cove', color: '#22c55e' },
-      east: { name: 'Coral Reef', color: '#fb923c' }
+      palm: { name: 'Palm Peninsula', color: '#22c55e' },
+      boardwalk: { name: 'Sunset Boardwalk', color: '#fde047' },
+      coral: { name: 'Coral Shoal', color: '#fb923c' }
     },
-    branchMeta: {
-      0: [
-        { targetId: 1, key: '1', zone: 'west', label: '🌴 Palm Cove', color: '#22c55e', desc: 'Sunny beaches, Merchant Hut & Dash Pads.' },
-        { targetId: 14, key: '2', zone: 'east', label: '🪸 Coral Reef', color: '#fb923c', desc: 'Treasure Vaults, Whirlpool Gates & Hazards.' }
-      ]
-    },
-    tiles
+    ...net
   };
 }
 
-// ==================== 2. GLACIER PEAK (ALPINE SNOW & CRYSTAL ICE) ====================
+// ==================== 2. GLACIER PEAK — ASYMMETRIC ALPINE SKI SWITCHBACK ====================
 function buildFrostSummit() {
-  const outerPattern = [
-    'NEXUS', 'COIN', 'SHOP', 'COIN', 'PORTAL', 'BONUS', 'TRAP', 'CHAOS', 'COIN',
-    'NEXUS', 'COIN', 'BOOST', 'SHOP', 'PORTAL', 'BONUS', 'TRAP', 'CHAOS', 'COIN'
-  ];
-  const innerWestPattern = ['BONUS', 'CHAOS', 'BOOST', 'TRAP', 'BONUS'];
-  const innerEastPattern = ['CHAOS', 'BONUS', 'BOOST', 'TRAP', 'CHAOS'];
-
-  const tiles = [];
-  const R_OUTER = 16.4;
-  for (let i = 0; i < 18; i++) {
-    const angle = Math.PI / 2 - (i / 18) * Math.PI * 2;
-    tiles.push({
-      id: i, type: outerPattern[i], zone: i === 0 || i === 9 ? 'nexus' : 'outer',
-      x: Number((Math.cos(angle) * R_OUTER).toFixed(3)), y: 0, z: Number((Math.sin(angle) * R_OUTER).toFixed(3)),
-      next: i === 0 ? [1, 18] : i === 9 ? [10, 23] : [(i + 1) % 18],
-      portalTarget: i === 4 ? 13 : i === 13 ? 4 : null
-    });
-  }
-
-  const R_INNER = 9.0;
-  for (let k = 0; k < 5; k++) {
-    const id = 18 + k;
-    const t = (k + 1) / 6;
-    const angle = Math.PI / 2 + t * Math.PI;
-    tiles.push({
-      id, type: innerWestPattern[k], zone: 'core',
-      x: Number((Math.cos(angle) * R_INNER).toFixed(3)),
-      y: Number((Math.sin(t * Math.PI) * 2.7 + 0.5).toFixed(3)),
-      z: Number((Math.sin(angle) * R_INNER).toFixed(3)),
-      next: [k < 4 ? id + 1 : 9], portalTarget: null
-    });
-  }
-  for (let k = 0; k < 5; k++) {
-    const id = 23 + k;
-    const t = (k + 1) / 6;
-    const angle = -Math.PI / 2 + t * Math.PI;
-    tiles.push({
-      id, type: innerEastPattern[k], zone: 'core',
-      x: Number((Math.cos(angle) * R_INNER).toFixed(3)),
-      y: Number((Math.sin(t * Math.PI) * 2.7 + 0.5).toFixed(3)),
-      z: Number((Math.sin(angle) * R_INNER).toFixed(3)),
-      next: [k < 4 ? id + 1 : 0], portalTarget: null
-    });
-  }
+  const net = buildOrganicNetwork({
+    seedKey: 'FROST_SUMMIT_V2',
+    tileWeights: { COIN: 34, BONUS: 18, BOOST: 18, CHAOS: 16, TRAP: 14 },
+    anchors: [
+      { name: 'lodge', pos: [-13.5, 0, 11.5], zone: 'nexus', type: 'NEXUS' },
+      { name: 'summit', pos: [1.5, 4.2, -13.0], zone: 'nexus', type: 'NEXUS' },
+      { name: 'basin', pos: [13.5, 0.4, 8.0], zone: 'nexus', type: 'NEXUS' }
+    ],
+    segments: [
+      {
+        name: 'switchback',
+        from: 'lodge',
+        to: 'summit',
+        zone: 'alpine',
+        color: 0x38bdf8,
+        count: 8,
+        via: [[-18.0, 1.0, 2.0], [-10.0, 2.2, -4.5], [-13.5, 3.3, -12.5]],
+        branchLabel: '🎿 Alpine Switchback',
+        branchDesc: 'Winding S-curve ski trail climbing up to the Glacier Summit!'
+      },
+      {
+        name: 'iceRidge',
+        from: 'lodge',
+        to: 'summit',
+        zone: 'core', // Triggers Glacier Peak Ice Slide (+2 glide!) quirk!
+        color: 0xe0f2fe,
+        count: 4,
+        via: [[-4.5, 2.2, 3.0], [-2.0, 3.4, -4.8]],
+        branchLabel: '🧊 Crystal Ice Ridge',
+        branchDesc: 'Slippery glacier shortcut — instant +2 extra Ice Slide steps!'
+      },
+      {
+        name: 'eastGlacier',
+        from: 'summit',
+        to: 'basin',
+        zone: 'glacier',
+        color: 0x7dd3fc,
+        count: 6,
+        via: [[12.5, 3.2, -11.5], [18.5, 1.8, -2.5]],
+        branchLabel: '❄️ Avalanche Run',
+        branchDesc: 'Fast downhill glacier curve with Ice Cave Warp!'
+      },
+      {
+        name: 'gondolaDrop',
+        from: 'summit',
+        to: 'basin',
+        zone: 'core', // Also Ice Slide!
+        color: 0xbae6fd,
+        count: 4,
+        via: [[5.5, 2.9, -4.5], [8.5, 1.6, 2.0]],
+        branchLabel: '🧊 Gondola Slide',
+        branchDesc: 'Steep Ice Ridge drop straight to Frozen Lake Basin (+2 slide)!'
+      },
+      {
+        name: 'frozenLake',
+        from: 'basin',
+        to: 'lodge',
+        zone: 'lake',
+        color: 0xffffff,
+        count: 6,
+        via: [[5.5, 0.0, 14.5], [-5.5, 0.0, 15.0]],
+        branchLabel: '⛄ Frozen Lake Shore',
+        branchDesc: 'Wide snowy lakeside return toward Base Ski Lodge.'
+      }
+    ],
+    portals: [[{ seg: 'switchback', idx: 3 }, { seg: 'eastGlacier', idx: 3 }, false]]
+  });
 
   return {
     id: 'FROST_SUMMIT',
@@ -357,14 +662,14 @@ function buildFrostSummit() {
     name: '❄️ Glacier Peak',
     shortName: '❄️ Glacier Peak',
     accent: '#7dd3fc',
-    tagline: 'Alpine Snow · Ice Slide +2',
-    gimmick: '🧊 Slippery Ice Quirk: Inner Ice Ridge gives +2 Slide steps, and low rolls (1–2) get +2 Snowball Boost!',
+    tagline: 'Ski Switchbacks · Ice Slide +2',
+    gimmick: '🧊 Slippery Ice Quirk: Crystal Ice Ridge shortcuts grant +2 Slide steps, and low rolls (1–2) get +2 Snowball Boost!',
     starCost: 15,
     boostSteps: 3,
     shopDiscount: 0,
     quirks: { iceSlide: true, snowballFloor: true },
     theme: {
-      floorMode: 1, // Glistening snowfield & ice lake
+      floorMode: 1,
       daylight: true,
       bloomStrength: 0.28,
       bg: 0xbfe4ff,
@@ -383,67 +688,84 @@ function buildFrostSummit() {
       floorBase: [0.8, 0.91, 0.99],
       floorWave: [0.35, 0.78, 1.0]
     },
-    tracks: [
-      { ids: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17], closed: true, color: 0xffffff },
-      { ids: [0, 18, 19, 20, 21, 22, 9], closed: false, color: 0x38bdf8 },
-      { ids: [9, 23, 24, 25, 26, 27, 0], closed: false, color: 0x38bdf8 }
-    ],
     zones: {
-      outer: { name: 'Pine Trail', color: '#38bdf8' },
-      core: { name: 'Crystal Ice Ridge', color: '#e0f2fe' }
+      alpine: { name: 'Alpine Switchback', color: '#38bdf8' },
+      core: { name: 'Crystal Ice Ridge', color: '#e0f2fe' },
+      glacier: { name: 'Avalanche Run', color: '#7dd3fc' },
+      lake: { name: 'Frozen Lake Shore', color: '#ffffff' }
     },
-    branchMeta: {
-      0: [
-        { targetId: 1, key: '1', zone: 'outer', label: '🌲 Pine Trail', color: '#38bdf8', desc: 'Steady Alpine Lodge Shops & Ice Portals.' },
-        { targetId: 18, key: '2', zone: 'core', label: '🧊 Crystal Ridge', color: '#e0f2fe', desc: 'Ice Slide shortcut! Instant +2 extra glide steps!' }
-      ],
-      9: [
-        { targetId: 10, key: '1', zone: 'outer', label: '🌲 Pine Trail', color: '#38bdf8', desc: 'Dash Pads, Lodge Shop & Ice Portals.' },
-        { targetId: 23, key: '2', zone: 'core', label: '🧊 Crystal Ridge', color: '#e0f2fe', desc: 'Ice Slide shortcut! Instant +2 extra glide steps!' }
-      ]
-    },
-    tiles
+    ...net
   };
 }
 
-// ==================== 3. MAGMA CITADEL (VOLCANIC OBSIDIAN FORTRESS) ====================
+// ==================== 3. MAGMA CITADEL — JAGGED VOLCANO CRATER & LAVA BRIDGE ====================
 function buildVolcanoKeep() {
-  const lobePatterns = [
-    ['BONUS', 'TRAP', 'SHOP', 'CHAOS', 'BOOST', 'BONUS', 'TRAP', 'CHAOS', 'COIN'],
-    ['COIN', 'BONUS', 'CHAOS', 'TRAP', 'PORTAL', 'SHOP', 'BOOST', 'BONUS', 'TRAP'],
-    ['CHAOS', 'BONUS', 'TRAP', 'BOOST', 'PORTAL', 'CHAOS', 'BONUS', 'TRAP', 'BONUS']
-  ];
-  const lobeMeta = [
-    { zone: 'north', angleOffset: -Math.PI / 2, color: 0xffa500 },
-    { zone: 'swest', angleOffset: -Math.PI / 2 + (Math.PI * 2) / 3, color: 0xff3b1f },
-    { zone: 'seast', angleOffset: -Math.PI / 2 + (Math.PI * 4) / 3, color: 0xfacc15 }
-  ];
-
-  const tiles = [{ id: 0, type: 'NEXUS', zone: 'nexus', x: 0, y: 0, z: 0, next: [1, 10, 19], portalTarget: null }];
-  const tracks = [];
-
-  lobeMeta.forEach((lobe, lIdx) => {
-    const startId = 1 + lIdx * 9;
-    const cosA = Math.cos(lobe.angleOffset);
-    const sinA = Math.sin(lobe.angleOffset);
-    const evalLobe = (u) => {
-      const phi = u * Math.PI;
-      const f = 18.0 * Math.sin(phi);
-      const lat = 6.8 * Math.sin(2 * phi);
-      return { x: f * cosA - lat * sinA, y: Math.sin(phi) * 2.1, z: f * sinA + lat * cosA };
-    };
-    const trackIds = [0];
-    sampleArcCurve(evalLobe, 9).forEach((pos, idx) => {
-      const id = startId + idx;
-      trackIds.push(id);
-      const type = lobePatterns[lIdx][idx];
-      tiles.push({
-        id, type, zone: lobe.zone, ...pos,
-        next: [idx < 8 ? id + 1 : 0],
-        portalTarget: id === 14 ? 23 : id === 23 ? 14 : null
-      });
-    });
-    tracks.push({ ids: trackIds, closed: true, color: lobe.color });
+  const net = buildOrganicNetwork({
+    seedKey: 'VOLCANO_KEEP_V2',
+    tileWeights: { COIN: 28, BONUS: 24, TRAP: 20, CHAOS: 16, BOOST: 12 },
+    anchors: [
+      { name: 'gate', pos: [-2.0, 0, 15.0], zone: 'nexus', type: 'NEXUS' },
+      { name: 'bastion', pos: [-15.5, 2.5, -2.5], zone: 'nexus', type: 'NEXUS' },
+      { name: 'spire', pos: [14.0, 1.8, -5.5], zone: 'nexus', type: 'NEXUS' }
+    ],
+    segments: [
+      {
+        name: 'westCrag',
+        from: 'gate',
+        to: 'bastion',
+        zone: 'forge',
+        color: 0xff3b1f,
+        count: 6,
+        via: [[-13.5, 0.8, 13.0], [-18.5, 1.9, 5.5]],
+        branchLabel: '🌋 Obsidian Rim',
+        branchDesc: 'Jagged volcanic cliffside lined with Vaults & Ember Traps!'
+      },
+      {
+        name: 'sulfurPath',
+        from: 'gate',
+        to: 'spire',
+        zone: 'sulfur',
+        color: 0xfacc15,
+        count: 6,
+        via: [[10.5, 0.5, 13.5], [17.5, 1.2, 4.5]],
+        branchLabel: '⚡ Sulfur Cavern',
+        branchDesc: 'Eastern jagged gorge with Magma Warp & Forged Shops!'
+      },
+      {
+        name: 'northPeak',
+        from: 'bastion',
+        to: 'spire',
+        zone: 'ember',
+        color: 0xffa500,
+        count: 7,
+        via: [[-12.5, 3.6, -14.0], [1.5, 4.4, -15.5], [11.5, 3.0, -12.5]],
+        branchLabel: '🔥 Caldera Summit',
+        branchDesc: 'High volcano rim packed with Treasure Vaults!'
+      },
+      {
+        name: 'cauldronBridge',
+        from: 'bastion',
+        to: 'spire',
+        zone: 'forge',
+        color: 0xff5500,
+        count: 4,
+        via: [[-6.5, 2.4, -3.5], [4.5, 2.1, -4.5]],
+        branchLabel: '🌉 Cauldron Bridge',
+        branchDesc: 'Daring suspended bridge right across the bubbling magma pit!'
+      },
+      {
+        name: 'lavaDescent',
+        from: 'spire',
+        to: 'gate',
+        zone: 'ember',
+        color: 0xf97316,
+        count: 5,
+        via: [[7.5, 1.2, 2.5], [2.5, 0.6, 8.8]],
+        branchLabel: '☄️ Lava Chute',
+        branchDesc: 'Direct obsidian ramp dropping straight to Fortress Gate.'
+      }
+    ],
+    portals: [[{ seg: 'northPeak', idx: 2 }, { seg: 'sulfurPath', idx: 2 }, false]]
   });
 
   return {
@@ -452,14 +774,14 @@ function buildVolcanoKeep() {
     name: '🌋 Magma Citadel',
     shortName: '🌋 Magma Citadel',
     accent: '#ff5500',
-    tagline: 'Molten Fortress · 12⚡ Stars',
+    tagline: 'Crater Rim & Bridge · 12⚡ Stars',
     gimmick: '🌋 Volcanic Frenzy Quirk: Stars cost only 12⚡, and every Trap eruption showers +2⚡ embers onto all rivals!',
     starCost: 12,
     boostSteps: 3,
     shopDiscount: 0,
     quirks: { emberSplashOnTrap: true },
     theme: {
-      floorMode: 2, // Bubbling molten lava ocean
+      floorMode: 2,
       daylight: false,
       bloomStrength: 0.52,
       bg: 0x260904,
@@ -478,55 +800,90 @@ function buildVolcanoKeep() {
       floorBase: [0.65, 0.12, 0.02],
       floorWave: [1.0, 0.68, 0.05]
     },
-    tracks,
     zones: {
-      north: { name: 'Ember Ridge', color: '#ffa500' },
-      swest: { name: 'Obsidian Forge', color: '#ff3b1f' },
-      seast: { name: 'Sulfur Crag', color: '#facc15' }
+      forge: { name: 'Obsidian Rim', color: '#ff3b1f' },
+      ember: { name: 'Caldera Summit', color: '#ffa500' },
+      sulfur: { name: 'Sulfur Cavern', color: '#facc15' }
     },
-    branchMeta: {
-      0: [
-        { targetId: 1, key: '1', zone: 'north', label: '🔥 Ember Ridge', color: '#ffa500', desc: 'Forge Shop, Dash & Vaults.' },
-        { targetId: 10, key: '2', zone: 'swest', label: '🌋 Obsidian Forge', color: '#ff3b1f', desc: 'Magma Portal, Shop & Dash.' },
-        { targetId: 19, key: '3', zone: 'seast', label: '⚡ Sulfur Crag', color: '#facc15', desc: 'Chaos Rifts, Portal & +6 Vaults.' }
-      ]
-    },
-    tiles
+    ...net
   };
 }
 
-// ==================== 4. CLOUDTOP SANCTUARY (GOLDEN SUNLIT MARBLE SKY TEMPLE) ====================
+// ==================== 4. CLOUDTOP SANCTUARY — ASCENDING STEPPED SKY-ARCHIPELAGO ====================
 function buildSkyTemple() {
-  const alphaPattern = ['COIN', 'SHOP', 'BOOST', 'COIN', 'CHAOS', 'BONUS', 'TRAP', 'COIN', 'BONUS', 'CHAOS', 'BOOST', 'BONUS', 'TRAP'];
-  const omegaPattern = ['BONUS', 'TRAP', 'CHAOS', 'SHOP', 'BONUS', 'BOOST', 'TRAP', 'CHAOS', 'BONUS', 'COIN', 'TRAP', 'BONUS', 'CHAOS'];
-
-  const tiles = [{ id: 0, type: 'NEXUS', zone: 'nexus', x: 0, y: 0, z: 14.5, next: [1, 14], portalTarget: null }];
-
-  const makeHelix = (phaseOffset) => {
-    const arr = [];
-    for (let k = 0; k < 13; k++) {
-      const t = (k + 1) / 14;
-      const radius = 14.5 - t * 9.5;
-      const angle = Math.PI / 2 + phaseOffset + t * Math.PI * 2.15;
-      arr.push({
-        x: Number((Math.cos(angle) * radius).toFixed(3)),
-        y: Number((t * 7.6).toFixed(3)),
-        z: Number((Math.sin(angle) * radius).toFixed(3))
-      });
-    }
-    return arr;
-  };
-
-  makeHelix(-0.22).forEach((pos, idx) => {
-    const id = idx + 1;
-    tiles.push({ id, type: alphaPattern[idx], zone: 'alpha', ...pos, next: [idx < 12 ? id + 1 : 27], portalTarget: null });
+  const net = buildOrganicNetwork({
+    seedKey: 'SKY_TEMPLE_V2',
+    tileWeights: { COIN: 33, BONUS: 22, BOOST: 17, CHAOS: 16, TRAP: 12 },
+    anchors: [
+      { name: 'cloudGate', pos: [-13.5, 0, 12.0], zone: 'nexus', type: 'NEXUS' },
+      { name: 'terrace', pos: [12.5, 3.0, 5.5], zone: 'nexus', type: 'NEXUS' },
+      { name: 'nimbus', pos: [-7.5, 5.6, -11.5], zone: 'nexus', type: 'NEXUS' },
+      { name: 'summit', pos: [2.0, 8.6, -1.5], zone: 'summit', type: 'PORTAL' }
+    ],
+    segments: [
+      {
+        name: 'sunSteps',
+        from: 'cloudGate',
+        to: 'terrace',
+        zone: 'sun',
+        color: 0xfacc15,
+        count: 6,
+        via: [[-2.0, 1.0, 15.5], [8.5, 2.0, 13.0]],
+        branchLabel: '☀️ Sun Terrace',
+        branchDesc: 'Golden marble steps climbing toward the Eastern Sky Plaza!'
+      },
+      {
+        name: 'windmill',
+        from: 'cloudGate',
+        to: 'nimbus',
+        zone: 'ivory',
+        color: 0xe2e8f0,
+        count: 7,
+        via: [[-18.0, 1.8, 2.5], [-16.5, 3.9, -7.5]],
+        branchLabel: '🏛️ Windmill Ascent',
+        branchDesc: 'High western cloud cliff sweeping up to Nimbus Arch!'
+      },
+      {
+        name: 'eastArch',
+        from: 'terrace',
+        to: 'nimbus',
+        zone: 'sun',
+        color: 0xfde047,
+        count: 6,
+        via: [[16.5, 4.2, -5.0], [7.0, 5.2, -14.0]],
+        branchLabel: '🌤️ Rainbow Arch',
+        branchDesc: 'Scenic northern altitude bridge paying +3⚡ Altitude Bonus!'
+      },
+      {
+        name: 'directSpire',
+        from: 'terrace',
+        to: 'summit',
+        zone: 'ivory',
+        color: 0xffffff,
+        count: 3,
+        via: [[10.5, 5.0, 2.5], [6.5, 7.1, 0.5]],
+        branchLabel: '⚡ Direct Skyway',
+        branchDesc: 'Steep marble climb straight to the Celestial Apex Shield!'
+      },
+      {
+        name: 'apexClimb',
+        from: 'nimbus',
+        to: 'summit',
+        zone: 'sun',
+        color: 0xfbbf24,
+        count: 3,
+        via: [[-4.8, 6.7, -8.0], [-1.5, 7.8, -5.2]],
+        branchLabel: '👑 Celestial Apex',
+        branchDesc: 'Reach the Sky Summit for a FREE Shield & Sky-Dive Portal!'
+      }
+    ],
+    // One-way Sky-Dive Portal from Celestial Summit straight back to Cloud Gate!
+    portals: [['summit', 'cloudGate', true]]
   });
-  makeHelix(Math.PI - 0.22).forEach((pos, idx) => {
-    const id = 14 + idx;
-    tiles.push({ id, type: omegaPattern[idx], zone: 'omega', ...pos, next: [idx < 12 ? id + 1 : 27], portalTarget: null });
-  });
 
-  tiles.push({ id: 27, type: 'PORTAL', zone: 'summit', x: 0, y: 8.4, z: 0, next: [0], portalTarget: 0 });
+  // Also ensure summit.next = [0] for shortestDistance graph reachability
+  const summitId = net.tiles.findIndex((t) => t.zone === 'summit');
+  if (summitId !== -1) net.tiles[summitId].next = [0];
 
   return {
     id: 'SKY_TEMPLE',
@@ -534,14 +891,14 @@ function buildSkyTemple() {
     name: '☁️ Cloudtop Sanctuary',
     shortName: '☁️ Cloud Temple',
     accent: '#facc15',
-    tagline: 'Marble Spire · Summit Shield',
+    tagline: 'Stepped Sky-Islands · Summit Shield',
     gimmick: '🌤️ Celestial Quirk: Upper spire tiles pay +3⚡ Altitude Bonus & reaching the Sky Summit grants a FREE Shield!',
     starCost: 15,
     boostSteps: 3,
     shopDiscount: 0,
     quirks: { altitudeBonus: 3, summitShield: true },
     theme: {
-      floorMode: 3, // Golden sunlit drifting cloud sea
+      floorMode: 3,
       daylight: true,
       bloomStrength: 0.26,
       bg: 0x7cc8f8,
@@ -560,74 +917,95 @@ function buildSkyTemple() {
       floorBase: [0.98, 0.96, 0.92],
       floorWave: [1.0, 0.88, 0.52]
     },
-    tracks: [
-      { ids: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 27], closed: false, color: 0xfacc15 },
-      { ids: [0, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27], closed: false, color: 0xffffff }
-    ],
     zones: {
-      alpha: { name: 'Sun Stairway', color: '#facc15' },
-      omega: { name: 'Ivory Ascent', color: '#e2e8f0' },
-      summit: { name: 'Heavenly Apex', color: '#fbbf24' }
+      sun: { name: 'Sun Terrace', color: '#facc15' },
+      ivory: { name: 'Windmill Cliffs', color: '#e2e8f0' },
+      summit: { name: 'Celestial Apex', color: '#fbbf24' }
     },
-    branchMeta: {
-      0: [
-        { targetId: 1, key: '1', zone: 'alpha', label: '☀️ Sun Stairway', color: '#facc15', desc: 'Temple Shop, Dash Pads & Altitude Vaults.' },
-        { targetId: 14, key: '2', zone: 'omega', label: '🏛️ Ivory Ascent', color: '#e2e8f0', desc: 'High-reward Marble Spire packed with Vaults!' }
-      ]
-    },
-    tiles
+    ...net
   };
 }
 
-// ==================== 5. PHANTOM CARNIVAL (SPOOKY MOONLIT HAUNTED MANOR) ====================
+// ==================== 5. PHANTOM CARNIVAL — CROOKED MANOR, MIDWAY & GRAVEYARD MAZE ====================
 function buildHauntedManor() {
-  const wingPatterns = [
-    ['COIN', 'BONUS', 'CHAOS', 'SHOP', 'BOOST', 'TRAP', 'BONUS'],
-    ['CHAOS', 'BONUS', 'TRAP', 'PORTAL', 'CHAOS', 'BOOST', 'BONUS'],
-    ['BONUS', 'CHAOS', 'SHOP', 'TRAP', 'BOOST', 'CHAOS', 'COIN'],
-    ['CHAOS', 'TRAP', 'BONUS', 'PORTAL', 'CHAOS', 'BONUS', 'BOOST']
-  ];
-  const wingMeta = [
-    { zone: 'wNorth', angle: -Math.PI / 2, color: 0x4ade80, label: '🪦 Crypt Garden', desc: 'Shop, Vaults & Dash Pads.' },
-    { zone: 'wEast', angle: 0, color: 0xf97316, label: '🎃 Pumpkin Fair', desc: 'Mirror Portal & Chaos Bonus.' },
-    { zone: 'wSouth', angle: Math.PI / 2, color: 0xfacc15, label: '🕯️ Candle Hall', desc: 'Curio Shop & Chaos Rifts.' },
-    { zone: 'wWest', angle: Math.PI, color: 0xc084fc, label: '👻 Ghost Manor', desc: 'Mirror Portal & Vaults.' }
-  ];
-
-  const tiles = [{ id: 0, type: 'NEXUS', zone: 'nexus', x: 0, y: 0, z: 0, next: [1, 8, 15, 22], portalTarget: null }];
-  const tracks = [];
-  const branch0 = [];
-
-  wingMeta.forEach((wing, wIdx) => {
-    const startId = 1 + wIdx * 7;
-    const cosA = Math.cos(wing.angle);
-    const sinA = Math.sin(wing.angle);
-    const evalWing = (u) => {
-      const phi = u * Math.PI;
-      const f = 19.0 * Math.sin(phi);
-      const lat = 5.6 * Math.sin(2 * phi);
-      return { x: f * cosA - lat * sinA, y: Math.sin(phi) * 1.6, z: f * sinA + lat * cosA };
-    };
-    const trackIds = [0];
-    sampleArcCurve(evalWing, 7).forEach((pos, idx) => {
-      const id = startId + idx;
-      trackIds.push(id);
-      const type = wingPatterns[wIdx][idx];
-      tiles.push({
-        id, type, zone: wing.zone, ...pos,
-        next: [idx < 6 ? id + 1 : 0],
-        portalTarget: id === 11 ? 25 : id === 25 ? 11 : null
-      });
-    });
-    tracks.push({ ids: trackIds, closed: true, color: wing.color });
-    branch0.push({
-      targetId: startId,
-      key: String(wIdx + 1),
-      zone: wing.zone,
-      label: wing.label,
-      color: `#${wing.color.toString(16).padStart(6, '0')}`,
-      desc: wing.desc
-    });
+  const net = buildOrganicNetwork({
+    seedKey: 'HAUNTED_MANOR_V2',
+    tileWeights: { COIN: 28, BONUS: 18, CHAOS: 24, TRAP: 17, BOOST: 13 },
+    anchors: [
+      { name: 'foyer', pos: [-13.5, 0, 10.5], zone: 'nexus', type: 'NEXUS' },
+      { name: 'midway', pos: [10.5, 0.6, 12.0], zone: 'nexus', type: 'NEXUS' },
+      { name: 'crypt', pos: [14.5, 1.8, -10.5], zone: 'nexus', type: 'NEXUS' },
+      { name: 'belltower', pos: [-10.0, 2.2, -10.5], zone: 'nexus', type: 'NEXUS' }
+    ],
+    segments: [
+      {
+        name: 'pumpkinMidway',
+        from: 'foyer',
+        to: 'midway',
+        zone: 'midway',
+        color: 0xf97316,
+        count: 5,
+        via: [[-4.0, 0.3, 14.5], [3.5, 0.5, 10.0]],
+        branchLabel: '🎃 Pumpkin Midway',
+        branchDesc: 'Crooked carnival boardwalk packed with Chaos Rifts!'
+      },
+      {
+        name: 'ghostHall',
+        from: 'foyer',
+        to: 'belltower',
+        zone: 'manor',
+        color: 0xc084fc,
+        count: 5,
+        via: [[-17.5, 1.0, 1.5], [-15.0, 1.8, -5.5]],
+        branchLabel: '👻 Ghost Hallway',
+        branchDesc: 'Eerie manor wing with Cursed Mirror Portal!'
+      },
+      {
+        name: 'cemetery',
+        from: 'midway',
+        to: 'crypt',
+        zone: 'crypt',
+        color: 0x4ade80,
+        count: 5,
+        via: [[17.5, 1.1, 4.0], [17.0, 1.6, -4.0]],
+        branchLabel: '🪦 Cemetery Alley',
+        branchDesc: 'Twisting graveyard lane leading to Crypt Gate!'
+      },
+      {
+        name: 'ferrisCut',
+        from: 'midway',
+        to: 'belltower',
+        zone: 'midway',
+        color: 0xfacc15,
+        count: 4,
+        via: [[4.5, 1.6, 3.5], [-3.5, 2.0, -3.5]],
+        branchLabel: '🎡 Haunted Shortcut',
+        branchDesc: 'Cut diagonally across the ghostly carnival grounds!'
+      },
+      {
+        name: 'hauntedRidge',
+        from: 'crypt',
+        to: 'belltower',
+        zone: 'crypt',
+        color: 0x22c55e,
+        count: 5,
+        via: [[6.0, 2.5, -15.5], [-2.5, 2.6, -14.0]],
+        branchLabel: '🕯️ Candle Ridge',
+        branchDesc: 'High moonlit parapet overlooking the spooky carnival.'
+      },
+      {
+        name: 'atticDrop',
+        from: 'belltower',
+        to: 'foyer',
+        zone: 'manor',
+        color: 0xa855f7,
+        count: 4,
+        via: [[-8.5, 1.4, -2.5], [-10.5, 0.6, 4.5]],
+        branchLabel: '🦇 Belltower Spiral',
+        branchDesc: 'Direct shadowy descent back to Manor Foyer.'
+      }
+    ],
+    portals: [[{ seg: 'ghostHall', idx: 2 }, { seg: 'cemetery', idx: 2 }, false]]
   });
 
   return {
@@ -636,14 +1014,14 @@ function buildHauntedManor() {
     name: '🎃 Phantom Carnival',
     shortName: '🎃 Phantom Manor',
     accent: '#f97316',
-    tagline: 'Spooky 4-Wing · Ghost Tax',
-    gimmick: '👻 Haunted Quirk: Crossing the Manor Hub siphons 2⚡ from the 1st-place leader + Chaos Rifts pay +3⚡!',
+    tagline: 'Crooked 4-Fork Maze · Ghost Tax',
+    gimmick: '👻 Haunted Quirk: Crossing any Manor Hub siphons 2⚡ from the 1st-place leader + Chaos Rifts pay +3⚡!',
     starCost: 15,
     boostSteps: 3,
     shopDiscount: 0,
     quirks: { ghostTaxOnHub: true, doubleChaosBonus: true },
     theme: {
-      floorMode: 4, // Eerie moonlit haunted fog marsh
+      floorMode: 4,
       daylight: false,
       bloomStrength: 0.42,
       bg: 0x160d2b,
@@ -662,66 +1040,207 @@ function buildHauntedManor() {
       floorBase: [0.16, 0.08, 0.28],
       floorWave: [0.22, 0.78, 0.36]
     },
-    tracks,
     zones: {
-      wNorth: { name: 'Crypt Garden', color: '#4ade80' },
-      wEast: { name: 'Pumpkin Fair', color: '#f97316' },
-      wSouth: { name: 'Candle Hall', color: '#facc15' },
-      wWest: { name: 'Ghost Manor', color: '#c084fc' }
+      midway: { name: 'Pumpkin Midway', color: '#f97316' },
+      manor: { name: 'Ghost Manor', color: '#c084fc' },
+      crypt: { name: 'Cemetery Alley', color: '#4ade80' }
     },
-    branchMeta: { 0: branch0 },
-    tiles
+    ...net
   };
 }
 
-// ==================== 6. CYBER METRO MATRIX (THE ONE TRUE SCI-FI NEON WORLD!) ====================
-function buildCyberMetro() {
-  const E = 14.0;
-  const cleanPerim = [
-    [0, E], [5.4, E], [11.0, E], [E, 9.8], [E, 4.8],
-    [E, 0], [E, -5.4], [E, -11.0], [9.8, -E], [4.8, -E],
-    [0, -E], [-5.4, -E], [-11.0, -E], [-E, -9.8], [-E, -4.8],
-    [-E, 0], [-E, 5.4], [-E, 11.0], [-9.8, E], [-4.8, E]
-  ];
-  const perimTypes = [
-    'NEXUS', 'COIN', 'BOOST', 'SHOP', 'COIN',
-    'NEXUS', 'BONUS', 'TRAP', 'CHAOS', 'BOOST',
-    'NEXUS', 'COIN', 'SHOP', 'BONUS', 'TRAP',
-    'NEXUS', 'CHAOS', 'BOOST', 'COIN', 'BONUS'
-  ];
-
-  const tiles = cleanPerim.map(([x, z], i) => {
-    let next = [(i + 1) % 20];
-    if (i === 0) next = [1, 20];
-    if (i === 15) next = [16, 25];
-    return { id: i, type: perimTypes[i], zone: i % 5 === 0 ? 'nexus' : 'perimeter', x, y: 0, z, next, portalTarget: null };
+// ==================== 6. SUGAR RUSH KINGDOM — WINDING S-CURVE GINGERBREAD RIVER ====================
+function buildCandyCircuit() {
+  const net = buildOrganicNetwork({
+    seedKey: 'CANDY_CIRCUIT_V2',
+    tileWeights: { COIN: 32, BONUS: 24, BOOST: 18, CHAOS: 15, TRAP: 11 },
+    anchors: [
+      { name: 'bakery', pos: [-15.5, 0, 6.5], zone: 'nexus', type: 'NEXUS' },
+      { name: 'donut', pos: [0.5, 3.0, -2.5], zone: 'nexus', type: 'NEXUS' },
+      { name: 'caramel', pos: [15.0, 0.8, 7.5], zone: 'nexus', type: 'NEXUS' }
+    ],
+    segments: [
+      {
+        name: 'berryRiver',
+        from: 'bakery',
+        to: 'donut',
+        zone: 'berry',
+        color: 0xff4da6,
+        count: 6,
+        via: [[-16.5, 0.8, -6.0], [-9.0, 2.0, -13.0], [-2.5, 2.7, -9.5]],
+        branchLabel: '🍓 Berry Swirl River',
+        branchDesc: 'Sweeping pink frosting bend climbing onto Donut Overpass!'
+      },
+      {
+        name: 'gumdropCut',
+        from: 'bakery',
+        to: 'donut',
+        zone: 'mint',
+        color: 0x2dd4bf,
+        count: 4,
+        via: [[-9.5, 1.4, 3.0], [-4.5, 2.4, 0.5]],
+        branchLabel: '🌿 Gumdrop Hill',
+        branchDesc: 'Quick minty climb straight onto the elevated Donut Overpass!'
+      },
+      {
+        name: 'caramelLoop',
+        from: 'donut',
+        to: 'caramel',
+        zone: 'caramel',
+        color: 0xfbbf24,
+        count: 7,
+        via: [[6.0, 2.5, -13.0], [16.5, 1.8, -10.0], [18.5, 1.2, 0.0]],
+        branchLabel: '🍮 Caramel Spiral',
+        branchDesc: 'Outer golden caramel loop packed with Vaults & Candy Shops!'
+      },
+      {
+        name: 'frostBridge',
+        from: 'donut',
+        to: 'caramel',
+        zone: 'berry',
+        color: 0xf472b6,
+        count: 4,
+        via: [[6.0, 2.2, 1.5], [10.5, 1.4, 4.8]],
+        branchLabel: '🍩 Sprinkle Bridge',
+        branchDesc: 'Direct frosting chute dropping down to Caramel Bend!'
+      },
+      {
+        name: 'mintReturn',
+        from: 'caramel',
+        to: 'bakery',
+        zone: 'mint',
+        color: 0x5eead4,
+        count: 7,
+        via: [[6.5, 0.4, 14.5], [-4.5, 0.2, 13.5], [-11.5, 0.1, 11.0]],
+        branchLabel: '🍬 Marshmallow Shore',
+        branchDesc: 'Winding southern river return to Gingerbread Bakery.'
+      }
+    ],
+    portals: [[{ seg: 'berryRiver', idx: 2 }, { seg: 'mintReturn', idx: 2 }, false]]
   });
 
-  const sb1Types = ['BONUS', 'CHAOS', 'PORTAL', 'TRAP', 'BONUS'];
-  for (let k = 0; k < 5; k++) {
-    const id = 20 + k;
-    const t = (k + 1) / 6;
-    tiles.push({
-      id, type: sb1Types[k], zone: 'skybridge',
-      x: Number((-Math.sin(t * Math.PI) * 4.2).toFixed(3)),
-      y: Number((Math.sin(t * Math.PI) * 1.9 + 0.4).toFixed(3)),
-      z: Number((E - t * (E * 2)).toFixed(3)),
-      next: [k < 4 ? id + 1 : 10], portalTarget: id === 22 ? 27 : null
-    });
-  }
+  return {
+    id: 'CANDY_CIRCUIT',
+    name: 'Sugar Rush Kingdom',
+    shortName: '🍭 Sugar Rush',
+    biome: 'candy',
+    tagline: 'Gingerbread S-River · Donut Overpass',
+    accent: '#ff66b2',
+    starCost: 14,
+    boostSteps: 3,
+    shopDiscount: 1,
+    quirks: { sugarCombo: true, candyShowerOnBoost: true },
+    gimmick: '🍭 SUGAR RUSH: Flux/Vault spaces pay +2⚡ Sugar Combo when you hold 10⚡+, & Dash Pads drop a +5⚡ Candy Cache!',
+    theme: {
+      bg: 0xffd6ec,
+      fog: 0xffe4f2,
+      fogDensity: 0.0055,
+      daylight: true,
+      bloomStrength: 0.24,
+      hemiSky: 0xfff5fa,
+      hemiGround: 0xf472b6,
+      hemiInt: 1.55,
+      dirInt: 1.8,
+      floorMode: 6,
+      floorBase: [1.0, 0.72, 0.86],
+      floorWave: [1.0, 0.96, 0.98],
+      trackBody: 0xfff1f2,
+      trackTrim: 0xff4da6,
+      tileBase: 0xfff7fb,
+      westLight: 0xff66b2,
+      eastLight: 0x5eead4,
+      coreColor: 0xfacc15
+    },
+    zones: {
+      berry: { name: 'Berry Swirl River', color: '#ff4da6' },
+      mint: { name: 'Mint Marshmallow Shore', color: '#2dd4bf' },
+      caramel: { name: 'Caramel Spiral', color: '#fbbf24' }
+    },
+    ...net
+  };
+}
 
-  const sb2Types = ['CHAOS', 'BONUS', 'PORTAL', 'BOOST', 'BONUS'];
-  for (let k = 0; k < 5; k++) {
-    const id = 25 + k;
-    const t = (k + 1) / 6;
-    tiles.push({
-      id, type: sb2Types[k], zone: 'skybridge',
-      x: Number((-E + t * (E * 2)).toFixed(3)),
-      y: Number((Math.sin(t * Math.PI) * 4.4 + 0.9).toFixed(3)),
-      z: Number((Math.sin(t * Math.PI) * 4.2).toFixed(3)),
-      next: [k < 4 ? id + 1 : 5], portalTarget: id === 27 ? 22 : null
-    });
-  }
+// ==================== 7. CYBER METRO MATRIX — STAGGERED CITY BLOCKS & CURVED MONORAIL ====================
+function buildCyberMetro() {
+  const net = buildOrganicNetwork({
+    seedKey: 'CYBER_METRO_V2',
+    tileWeights: { COIN: 31, BONUS: 18, BOOST: 23, CHAOS: 15, TRAP: 13 },
+    anchors: [
+      { name: 'plaza', pos: [-14.0, 0, 12.0], zone: 'nexus', type: 'NEXUS' },
+      { name: 'nwTech', pos: [-11.5, 0.8, -11.0], zone: 'nexus', type: 'NEXUS' },
+      { name: 'eastSpire', pos: [14.5, 1.4, -8.5], zone: 'nexus', type: 'NEXUS' },
+      { name: 'arcade', pos: [11.5, 0.0, 11.5], zone: 'nexus', type: 'NEXUS' }
+    ],
+    segments: [
+      {
+        name: 'neonAve',
+        from: 'plaza',
+        to: 'nwTech',
+        zone: 'express',
+        color: 0x00e5ff,
+        count: 5,
+        via: [[-16.0, 0.2, 4.0], [-14.5, 0.5, -4.0]],
+        branchLabel: '🌃 Neon Avenue',
+        branchDesc: 'High-speed northbound boulevard with +4 Boosts & -2⚡ Shops!'
+      },
+      {
+        name: 'subwayTrench',
+        from: 'plaza',
+        to: 'arcade',
+        zone: 'subway',
+        color: 0x38bdf8,
+        count: 5,
+        via: [[-5.5, -0.8, 14.0], [3.5, -0.6, 13.5]],
+        branchLabel: '🚇 Subway Trench',
+        branchDesc: 'Recessed express line running underneath Downtown!'
+      },
+      {
+        name: 'skywayNorth',
+        from: 'nwTech',
+        to: 'eastSpire',
+        zone: 'express',
+        color: 0x00ffea,
+        count: 5,
+        via: [[-2.0, 1.2, -14.5], [7.5, 1.4, -13.0]],
+        branchLabel: '⚡ Tech Skyway',
+        branchDesc: 'Northern cyber boulevard with Data Uplink Warp!'
+      },
+      {
+        name: 'monorail',
+        from: 'nwTech',
+        to: 'arcade',
+        zone: 'monorail',
+        color: 0xffe600,
+        count: 5,
+        via: [[-3.5, 4.4, -4.5], [5.0, 4.8, 1.5]],
+        branchLabel: '🚝 Elevated Monorail',
+        branchDesc: 'Soaring curved overpass swooping straight across Downtown!'
+      },
+      {
+        name: 'cyberBlvd',
+        from: 'eastSpire',
+        to: 'arcade',
+        zone: 'express',
+        color: 0xff00c8,
+        count: 5,
+        via: [[16.5, 1.0, -0.5], [15.5, 0.4, 6.0]],
+        branchLabel: '👾 Arcade Strip',
+        branchDesc: 'Neon eastbound expressway loaded with Vaults & Boosts!'
+      },
+      {
+        name: 'westReturn',
+        from: 'arcade',
+        to: 'plaza',
+        zone: 'subway',
+        color: 0xbd00ff,
+        count: 4,
+        via: [[3.5, 0.5, 7.2], [-5.5, 0.5, 7.8]],
+        branchLabel: '🌉 Mid-City Viaduct',
+        branchDesc: 'Fast cross-town return lane to Downtown Plaza.'
+      }
+    ],
+    portals: [[{ seg: 'neonAve', idx: 2 }, { seg: 'cyberBlvd', idx: 2 }, false]]
+  });
 
   return {
     id: 'CYBER_METRO',
@@ -729,14 +1248,14 @@ function buildCyberMetro() {
     name: '🌃 Cyber Metro Matrix',
     shortName: '🌃 Cyber Metro',
     accent: '#00e5ff',
-    tagline: 'Neon City · +4 Boost & -2⚡ Shops',
+    tagline: 'City Grid & Monorail · +4 Boost',
     gimmick: '⚡ Hyper-Rail Quirk: Boost Pads rocket +4 spaces & Cyber Shops sell all items at -2⚡ Black Market discount!',
     starCost: 15,
     boostSteps: 4,
     shopDiscount: 2,
     quirks: {},
     theme: {
-      floorMode: 5, // Classic synthwave neon grid
+      floorMode: 5,
       daylight: false,
       bloomStrength: 0.6,
       bg: 0x060814,
@@ -755,49 +1274,71 @@ function buildCyberMetro() {
       floorBase: [0.0, 0.78, 0.95],
       floorWave: [0.75, 0.0, 1.0]
     },
-    tracks: [
-      { ids: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19], closed: true, color: 0x00e5ff },
-      { ids: [0, 20, 21, 22, 23, 24, 10], closed: false, color: 0xffe600 },
-      { ids: [15, 25, 26, 27, 28, 29, 5], closed: false, color: 0xff00c8 }
-    ],
     zones: {
-      perimeter: { name: 'Neon Expressway', color: '#00e5ff' },
-      skybridge: { name: 'Skybridge Overpass', color: '#ffe600' }
+      express: { name: 'Neon Expressway', color: '#00e5ff' },
+      monorail: { name: 'Elevated Monorail', color: '#ffe600' },
+      subway: { name: 'Subway Trench', color: '#bd00ff' }
     },
-    branchMeta: {
-      0: [
-        { targetId: 1, key: '1', zone: 'perimeter', label: '🌃 Neon Expressway', color: '#00e5ff', desc: 'Discount Shops (-2⚡) & +4 Boosts.' },
-        { targetId: 20, key: '2', zone: 'skybridge', label: '🌉 North Skybridge', color: '#ffe600', desc: 'Elevated expressway to North Hub!' }
-      ],
-      15: [
-        { targetId: 16, key: '1', zone: 'perimeter', label: '🌃 Neon Expressway', color: '#00e5ff', desc: 'Southbound Highway with +4 Boosts.' },
-        { targetId: 25, key: '2', zone: 'skybridge', label: '🌉 East Skybridge', color: '#ff00c8', desc: 'High-altitude overpass to East Hub!' }
-      ]
-    },
-    tiles
+    ...net
   };
 }
 
-// ==================== 7. CLASSIC v1.0: MULTIVERSE MAYHEM (THROWBACK ARENA) ====================
+// ==================== 8. CLASSIC v1.0 MAYHEM — TILTED ASYMMETRIC 3D MÖBIUS RIBBON ====================
 function buildClassicV1() {
-  const westPattern = ['COIN', 'CHAOS', 'BOOST', 'SHOP', 'COIN', 'TRAP', 'PORTAL', 'BONUS', 'CHAOS', 'COIN', 'BOOST', 'TRAP', 'BONUS'];
-  const eastPattern = ['BONUS', 'CHAOS', 'SHOP', 'TRAP', 'BOOST', 'BONUS', 'PORTAL', 'CHAOS', 'BONUS', 'TRAP', 'CHAOS', 'BOOST', 'BONUS'];
-
-  const tiles = [{ id: 0, type: 'NEXUS', zone: 'nexus', x: 0, y: 0, z: 0, next: [1, 14], portalTarget: null }];
-  const makeLemniscate = (side) => (u) => {
-    const phi = u * Math.PI;
-    return { x: side * 19.2 * Math.sin(phi), y: Math.sin(phi) * 1.25, z: 11.6 * Math.sin(2 * phi) };
-  };
-
-  sampleArcCurve(makeLemniscate(-1), westPattern.length).forEach((pos, idx) => {
-    const id = idx + 1;
-    const type = westPattern[idx];
-    tiles.push({ id, type, zone: 'west', ...pos, next: [id < 13 ? id + 1 : 0], portalTarget: type === 'PORTAL' ? 20 : null });
-  });
-  sampleArcCurve(makeLemniscate(1), eastPattern.length).forEach((pos, idx) => {
-    const id = 14 + idx;
-    const type = eastPattern[idx];
-    tiles.push({ id, type, zone: 'east', ...pos, next: [id < 26 ? id + 1 : 0], portalTarget: type === 'PORTAL' ? 7 : null });
+  const net = buildOrganicNetwork({
+    seedKey: 'CLASSIC_V1_V2',
+    tileWeights: { COIN: 30, BONUS: 20, CHAOS: 20, BOOST: 16, TRAP: 14 },
+    anchors: [
+      { name: 'core', pos: [-2.0, 0, 3.0], zone: 'nexus', type: 'NEXUS' },
+      { name: 'overpass', pos: [12.0, 3.2, -9.5], zone: 'nexus', type: 'NEXUS' }
+    ],
+    segments: [
+      {
+        name: 'westRibbon',
+        from: 'core',
+        to: 'core',
+        zone: 'west',
+        color: 0x00e5ff,
+        count: 10,
+        via: [[-10.5, 0.8, 12.5], [-19.0, 1.6, 4.0], [-17.5, 2.2, -8.5], [-10.0, 1.0, -4.0]],
+        branchLabel: '💠 Cyan Ribbon',
+        branchDesc: 'Skewed retro loop with West Portal Loot Drop!'
+      },
+      {
+        name: 'eastClimb',
+        from: 'core',
+        to: 'overpass',
+        zone: 'east',
+        color: 0xff2a54,
+        count: 6,
+        via: [[7.5, 0.9, 10.0], [17.0, 2.1, 4.0], [17.5, 2.9, -4.0]],
+        branchLabel: '🔥 Crimson Bank',
+        branchDesc: 'High-banked neon curve climbing to the Retro Overpass!'
+      },
+      {
+        name: 'highFlyover',
+        from: 'overpass',
+        to: 'core',
+        zone: 'east',
+        color: 0xffe600,
+        count: 4,
+        via: [[7.0, 3.6, -4.5], [3.2, 2.2, -0.8]],
+        branchLabel: '🚀 Overpass Shortcut',
+        branchDesc: 'Elevated neon flyover straight back to Classic Core!'
+      },
+      {
+        name: 'outerArc',
+        from: 'overpass',
+        to: 'core',
+        zone: 'west',
+        color: 0x38bdf8,
+        count: 6,
+        via: [[4.5, 2.5, -16.0], [-4.5, 1.8, -14.5], [-3.2, 0.7, -5.8]],
+        branchLabel: '⚡ North Warp Arc',
+        branchDesc: 'Outer bonus arc packed with Chaos Rifts & Vaults!'
+      }
+    ],
+    portals: [[{ seg: 'westRibbon', idx: 4 }, { seg: 'eastClimb', idx: 3 }, false]]
   });
 
   return {
@@ -806,7 +1347,7 @@ function buildClassicV1() {
     name: '💠 Classic v1.0 Mayhem',
     shortName: '💠 Classic v1.0',
     accent: '#ff2a54',
-    tagline: 'Throwback ∞ · Portal Loot',
+    tagline: 'Tilted 3D Ribbon · Portal Loot',
     gimmick: '💠 Retro v1.0 Quirk: Rolling a 1 auto-boosts +3 spaces, and Warp Portals drop a FREE tactical item!',
     starCost: 15,
     boostSteps: 3,
@@ -832,179 +1373,25 @@ function buildClassicV1() {
       floorBase: [0.0, 0.88, 1.0],
       floorWave: [1.0, 0.16, 0.33]
     },
-    tracks: [
-      { ids: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], closed: true, color: 0x00e5ff },
-      { ids: [0, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26], closed: true, color: 0xff2a54 }
-    ],
     zones: {
-      west: { name: 'Cyan v1.0 Loop', color: '#00e5ff' },
-      east: { name: 'Crimson v1.0 Loop', color: '#ff2a54' }
+      west: { name: 'Cyan Ribbon', color: '#00e5ff' },
+      east: { name: 'Crimson Overpass', color: '#ff2a54' }
     },
-    branchMeta: {
-      0: [
-        { targetId: 1, key: '1', zone: 'west', label: '💠 Cyan v1.0 Loop', color: '#00e5ff', desc: 'Original Figure-8 West Circuit with Portal Loot.' },
-        { targetId: 14, key: '2', zone: 'east', label: '🔥 Crimson v1.0 Loop', color: '#ff2a54', desc: 'High-voltage Chaos Rifts & Portal Loot Drops.' }
-      ]
-    },
-    tiles
+    ...net
   };
 }
 
-export const RULE_MUTATORS = [
-  {
-    id: 'highRoller',
-    icon: '💰',
-    name: 'High Roller',
-    desc: 'Start with 35⚡ Flux & 2 tactical items!'
-  },
-  {
-    id: 'alwaysDual',
-    icon: '🎲',
-    name: '2× Dice Always',
-    desc: 'Every normal roll throws Dual 3D Dice (2–12)!'
-  },
-  {
-    id: 'cheapStars',
-    icon: '⭐',
-    name: '10⚡ Stars',
-    desc: 'Chaos Stars cost only 10⚡ all match long!'
-  },
-  {
-    id: 'chaosFrenzy',
-    icon: '🌀',
-    name: 'Chaos Frenzy',
-    desc: '2× Ultimate Charge speed & Traps also trigger Chaos Cards!'
-  }
-];
-
-export const TEAM_META = [
-  { id: 0, name: 'TEAM ALPHA', short: 'ALPHA', icon: '🔴', hex: '#ff2a54' },
-  { id: 1, name: 'TEAM OMEGA', short: 'OMEGA', icon: '🔵', hex: '#00e5ff' }
-];
-
-// ==================== 8. SUGAR RUSH KINGDOM (CANDY LAND) ====================
-function buildCandyCircuit() {
-  // 3-Petal Lollipop Clover (Hub -> 3 bright candy loops returning to Hub!)
-  const tiles = [{ id: 0, type: 'NEXUS', zone: 'nexus', x: 0, y: 0, z: 0, next: [1, 10, 19], portalTarget: null }];
-
-  const petalConfigs = [
-    {
-      zone: 'berry',
-      angle: -Math.PI / 2,
-      types: ['COIN', 'BOOST', 'BONUS', 'SHOP', 'CHAOS', 'COIN', 'PORTAL', 'TRAP', 'BONUS']
-    },
-    {
-      zone: 'mint',
-      angle: Math.PI / 6,
-      types: ['BONUS', 'COIN', 'TRAP', 'BOOST', 'SHOP', 'COIN', 'CHAOS', 'BONUS', 'COIN']
-    },
-    {
-      zone: 'caramel',
-      angle: (5 * Math.PI) / 6,
-      types: ['COIN', 'CHAOS', 'BOOST', 'BONUS', 'TRAP', 'SHOP', 'PORTAL', 'COIN', 'BONUS']
-    }
-  ];
-
-  petalConfigs.forEach((cfg, pIdx) => {
-    const startId = tiles.length;
-    const baseA = cfg.angle;
-    const evalPetal = (u) => {
-      // Polar teardrop petal strictly inside its 120° wedge (max ±28° spread -> zero hub crowding!)
-      const bulge = Math.sin(u * Math.PI);
-      const rad = 23.5 * bulge;
-      const ang = baseA + (u - 0.5) * 0.98;
-      return {
-        x: Math.cos(ang) * rad,
-        y: Math.pow(bulge, 1.4) * 2.2,
-        z: Math.sin(ang) * rad
-      };
-    };
-    const pts = sampleArcCurve(evalPetal, cfg.types.length);
-    pts.forEach((pt, i) => {
-      const id = startId + i;
-      const nextId = i === cfg.types.length - 1 ? 0 : id + 1;
-      tiles.push({
-        id,
-        type: cfg.types[i],
-        zone: cfg.zone,
-        x: pt.x,
-        y: pt.y,
-        z: pt.z,
-        next: [nextId],
-        portalTarget: null
-      });
-    });
-  });
-
-  // Link Strawberry Portal (7) <-> Caramel Portal (25)
-  tiles[7].portalTarget = 25;
-  tiles[25].portalTarget = 7;
-
-  return {
-    id: 'CANDY_CIRCUIT',
-    name: 'Sugar Rush Kingdom',
-    shortName: '🍭 Sugar Rush',
-    biome: 'candy',
-    tagline: 'Pastel Candy Kingdom · 3-Petal Lollipop Loops',
-    accent: '#ff66b2',
-    starCost: 14,
-    boostSteps: 3,
-    shopDiscount: 1,
-    quirks: {
-      sugarCombo: true,
-      candyShowerOnBoost: true
-    },
-    gimmick: '🍭 SUGAR RUSH: Flux/Vault spaces pay +2⚡ Sugar Combo when you hold 10⚡+, & Dash Pads drop a +5⚡ Candy Cache!',
-    theme: {
-      bg: 0xffd6ec,
-      fog: 0xffe4f2,
-      fogDensity: 0.0055,
-      daylight: true,
-      bloomStrength: 0.24,
-      hemiSky: 0xfff5fa,
-      hemiGround: 0xf472b6,
-      hemiInt: 1.55,
-      dirInt: 1.8,
-      floorMode: 6,
-      floorBase: [1.0, 0.72, 0.86],
-      floorWave: [1.0, 0.96, 0.98],
-      trackBody: 0xfff1f2,
-      trackTrim: 0xff4da6,
-      tileBase: 0xfff7fb,
-      westLight: 0xff66b2,
-      eastLight: 0x5eead4,
-      coreColor: 0xfacc15
-    },
-    tracks: [
-      { ids: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], closed: true, color: 0xff4da6 },
-      { ids: [0, 10, 11, 12, 13, 14, 15, 16, 17, 18], closed: true, color: 0x2dd4bf },
-      { ids: [0, 19, 20, 21, 22, 23, 24, 25, 26, 27], closed: true, color: 0xfbbf24 }
-    ],
-    zones: {
-      berry: { name: 'Strawberry Loop', color: '#ff4da6' },
-      mint: { name: 'Mint Frosting Loop', color: '#2dd4bf' },
-      caramel: { name: 'Caramel Swirl Loop', color: '#fbbf24' }
-    },
-    branchMeta: {
-      0: [
-        { targetId: 1, key: '1', zone: 'berry', label: '🍓 Strawberry Loop', color: '#ff4da6', desc: 'Early Dash Pad + Candy Shower & Sugar Portal.' },
-        { targetId: 10, key: '2', zone: 'mint', label: '🌿 Mint Frosting Loop', color: '#2dd4bf', desc: 'Rich Treasure Vaults & discounted Candy Shop.' },
-        { targetId: 19, key: '3', zone: 'caramel', label: '🍮 Caramel Swirl Loop', color: '#fbbf24', desc: 'High-payout Vaults & direct Portal shortcut.' }
-      ]
-    },
-    tiles
-  };
-}
-
+// ==================== DYNAMIC 3-TIER MAP SIZE ENGINE ====================
 export const BOARD_SIZES = {
   compact: {
     id: 'compact',
     icon: '⚡',
     label: 'Compact',
-    approx: '~28 tiles',
+    approx: '~29 tiles',
     desc: 'Fast Blitz / Jackbox pace — quick laps & frequent duels',
     posScale: 1.0,
-    insertRatio: 0
+    insertRatio: 0,
+    shopCount: 3
   },
   standard: {
     id: 'standard',
@@ -1012,8 +1399,9 @@ export const BOARD_SIZES = {
     label: 'Standard',
     approx: '~49 tiles',
     desc: 'Median of Mario Party (~64), Pummel (~52) & Jackbox (~24)',
-    posScale: 2.15,
-    insertRatio: 0.92
+    posScale: 1.95,
+    insertRatio: 0.85,
+    shopCount: 4
   },
   grand: {
     id: 'grand',
@@ -1021,42 +1409,27 @@ export const BOARD_SIZES = {
     label: 'Grand',
     approx: '~68 tiles',
     desc: 'Classic Mario Party epic scale — huge routes & big portal shortcuts',
-    posScale: 3.18,
-    insertRatio: 1.72
+    posScale: 2.85,
+    insertRatio: 1.55,
+    shopCount: 5
   }
 };
 
 export const BOARD_SIZE_LIST = Object.values(BOARD_SIZES);
 
-const EXPANSION_TILE_CYCLE = ['COIN', 'BONUS', 'CHAOS', 'TRAP', 'COIN', 'BOOST', 'SHOP', 'COIN', 'TRAP', 'CHAOS'];
-
-function catmullPoint(p0, p1, p2, p3, t) {
-  const t2 = t * t;
-  const t3 = t2 * t;
-  const interp = (a, b, c, d) =>
-    0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
-  return {
-    x: Number(interp(p0.x, p1.x, p2.x, p3.x).toFixed(3)),
-    y: Number(interp(p0.y, p1.y, p2.y, p3.y).toFixed(3)),
-    z: Number(interp(p0.z, p1.z, p2.z, p3.z).toFixed(3))
-  };
-}
-
 const _scaledBoardCache = new Map();
 
-function buildScaledBoard(baseBoard, sizeId = 'standard') {
+function buildScaledBoard(baseBoard, sizeId = 'standard', matchSeed = null) {
   const cfg = BOARD_SIZES[sizeId] || BOARD_SIZES.standard;
-  if (cfg.id === 'compact' || cfg.insertRatio <= 0) {
-    return { ...baseBoard, boardSize: 'compact', worldScale: 1.0 };
-  }
-
-  const cacheKey = `${baseBoard.id}:${cfg.id}`;
+  const effectiveSeed = matchSeed != null ? Number(matchSeed) >>> 0 : hashStr(`${baseBoard.id}:${cfg.id}:default`);
+  const cacheKey = `${baseBoard.id}:${cfg.id}:${effectiveSeed}`;
   if (_scaledBoardCache.has(cacheKey)) return _scaledBoardCache.get(cacheKey);
 
   const s = cfg.posScale;
   const yScale = s;
+  const rng = mulberry32(effectiveSeed ^ 0x9e3779b9);
 
-  // Deep-clone original tiles with scaled coordinates (preserving all original IDs 0..N-1 & portalTarget!)
+  // Deep-clone base tiles with scaled coordinates (preserving all original IDs 0..N-1 & portalTarget!)
   const tiles = baseBoard.tiles.map((t) => ({
     ...t,
     x: Number((t.x * s).toFixed(3)),
@@ -1070,116 +1443,132 @@ function buildScaledBoard(baseBoard, sizeId = 'standard') {
     branchMeta[k] = list.map((o) => ({ ...o }));
   });
 
-  // Track edge subdivision map: "u->v" -> [midId1, midId2, ...]
-  const edgeMids = new Map();
-  let acc = 0;
-  let cycleIdx = 0;
+  let tracks = baseBoard.tracks.map((tr) => ({ ...tr, ids: [...tr.ids] }));
 
-  const subdivideEdge = (u, v, pPrev, pNext) => {
-    const key = `${u}->${v}`;
-    if (edgeMids.has(key)) return edgeMids.get(key);
-    // Keep edges touching Crossroads Hubs (NEXUS) crisp & uncrowded; subdivide outer loop segments!
-    if (!tiles[u].next.includes(v) || tiles[u].type === 'NEXUS' || tiles[v].type === 'NEXUS') {
-      edgeMids.set(key, []);
-      return [];
-    }
+  if (cfg.insertRatio > 0) {
+    const edgeMids = new Map();
+    let acc = 0;
 
-    acc += cfg.insertRatio;
-    const count = Math.floor(acc);
-    acc -= count;
-    if (count <= 0) {
-      edgeMids.set(key, []);
-      return [];
-    }
+    const subdivideEdge = (u, v, pPrev, pNext) => {
+      const key = `${u}->${v}`;
+      if (edgeMids.has(key)) return edgeMids.get(key);
+      if (
+        !tiles[u].next.includes(v) ||
+        tiles[u].type === 'NEXUS' ||
+        tiles[v].type === 'NEXUS' ||
+        tiles[u].zone === 'summit' ||
+        tiles[v].zone === 'summit'
+      ) {
+        edgeMids.set(key, []);
+        return [];
+      }
 
-    const p1 = tiles[u];
-    const p2 = tiles[v];
-    const p0 = pPrev || p1;
-    const p3 = pNext || p2;
-    const segZone = p2.zone !== 'nexus' ? p2.zone : p1.zone;
-    const insertedIds = [];
+      acc += cfg.insertRatio;
+      const count = Math.floor(acc);
+      acc -= count;
+      if (count <= 0) {
+        edgeMids.set(key, []);
+        return [];
+      }
 
-    for (let k = 1; k <= count; k++) {
-      const frac = k / (count + 1);
-      const pt = catmullPoint(p0, p1, p2, p3, frac);
-      let tileType = EXPANSION_TILE_CYCLE[cycleIdx++ % EXPANSION_TILE_CYCLE.length];
-      // Avoid duplicating SHOP/TRAP right next to an identical neighbor
-      if (tileType === p1.type || tileType === p2.type) tileType = 'COIN';
-      const newId = tiles.length;
-      tiles.push({
-        id: newId,
-        type: tileType,
-        zone: segZone,
-        x: pt.x,
-        y: pt.y,
-        z: pt.z,
-        next: [],
-        portalTarget: null
-      });
-      insertedIds.push(newId);
-    }
+      const p1 = tiles[u];
+      const p2 = tiles[v];
+      const p0 = pPrev || p1;
+      const p3 = pNext || p2;
+      const segZone = p2.zone !== 'nexus' ? p2.zone : p1.zone;
+      const insertedIds = [];
 
-    // Rewire directed graph: u -> mid[0] -> ... -> mid[last] -> v
-    const nextIdx = tiles[u].next.indexOf(v);
-    if (nextIdx !== -1) tiles[u].next[nextIdx] = insertedIds[0];
-    for (let i = 0; i < insertedIds.length; i++) {
-      tiles[insertedIds[i]].next = [i < insertedIds.length - 1 ? insertedIds[i + 1] : v];
-    }
+      // Subtle organic perpendicular road meander so longer roads wind naturally!
+      const dx = p2.x - p1.x;
+      const dz = p2.z - p1.z;
+      const segLen = Math.max(0.1, Math.hypot(dx, dz));
+      const perpX = -dz / segLen;
+      const perpZ = dx / segLen;
+      const sway = (rng() - 0.5) * 0.9;
 
-    // Keep crossroads branchMeta pointing at the first tile of the outgoing branch!
-    if (branchMeta[u]) {
-      branchMeta[u].forEach((opt) => {
-        if (opt.targetId === v) opt.targetId = insertedIds[0];
-      });
-    }
+      for (let k = 1; k <= count; k++) {
+        const frac = k / (count + 1);
+        const pt = catmullPoint(p0, p1, p2, p3, frac);
+        const arch = Math.sin(frac * Math.PI);
+        const newId = tiles.length;
+        tiles.push({
+          id: newId,
+          type: 'COIN', // scattered organically below!
+          zone: segZone,
+          x: Number((pt.x + perpX * sway * arch).toFixed(3)),
+          y: pt.y,
+          z: Number((pt.z + perpZ * sway * arch).toFixed(3)),
+          next: [],
+          portalTarget: null
+        });
+        insertedIds.push(newId);
+      }
 
-    edgeMids.set(key, insertedIds);
-    return insertedIds;
-  };
+      const nextIdx = tiles[u].next.indexOf(v);
+      if (nextIdx !== -1) tiles[u].next[nextIdx] = insertedIds[0];
+      for (let i = 0; i < insertedIds.length; i++) {
+        tiles[insertedIds[i]].next = [i < insertedIds.length - 1 ? insertedIds[i + 1] : v];
+      }
 
-  // Subdivide along all track curves first so Catmull-Rom tangents stay silky smooth
-  const tracks = baseBoard.tracks.map((tr) => {
-    const src = tr.ids;
-    const n = src.length;
-    const newIds = [];
-    for (let i = 0; i < n; i++) {
-      const u = src[i];
-      newIds.push(u);
-      const isLast = i === n - 1;
-      if (isLast && !tr.closed) continue;
-      const v = isLast ? src[0] : src[i + 1];
-      const prevId = i > 0 ? src[i - 1] : tr.closed ? src[n - 1] : u;
-      const nextId = isLast
-        ? src[1 % n]
-        : i + 2 < n
-        ? src[i + 2]
-        : tr.closed
-        ? src[(i + 2) % n]
-        : v;
-      const mids = subdivideEdge(u, v, tiles[prevId], tiles[nextId]);
-      mids.forEach((id) => newIds.push(id));
-    }
-    return { ...tr, ids: newIds };
-  });
+      if (branchMeta[u]) {
+        branchMeta[u].forEach((opt) => {
+          if (opt.targetId === v) opt.targetId = insertedIds[0];
+        });
+      }
 
-  // Catch any directed graph edges not explicitly in tracks
-  const origCount = baseBoard.tiles.length;
-  for (let u = 0; u < origCount; u++) {
-    [...baseBoard.tiles[u].next].forEach((v) => {
-      if (!edgeMids.has(`${u}->${v}`)) subdivideEdge(u, v, tiles[u], tiles[v]);
+      edgeMids.set(key, insertedIds);
+      return insertedIds;
+    };
+
+    tracks = baseBoard.tracks.map((tr) => {
+      const src = tr.ids;
+      const n = src.length;
+      const newIds = [];
+      for (let i = 0; i < n; i++) {
+        const u = src[i];
+        newIds.push(u);
+        const isLast = i === n - 1;
+        if (isLast && !tr.closed) continue;
+        const v = isLast ? src[0] : src[i + 1];
+        const prevId = i > 0 ? src[i - 1] : tr.closed ? src[n - 1] : u;
+        const nextId = isLast
+          ? src[1 % n]
+          : i + 2 < n
+          ? src[i + 2]
+          : tr.closed
+          ? src[(i + 2) % n]
+          : v;
+        const mids = subdivideEdge(u, v, tiles[prevId], tiles[nextId]);
+        mids.forEach((id) => newIds.push(id));
+      }
+      return { ...tr, ids: newIds };
     });
+
+    const origCount = baseBoard.tiles.length;
+    for (let u = 0; u < origCount; u++) {
+      [...baseBoard.tiles[u].next].forEach((v) => {
+        if (!edgeMids.has(`${u}->${v}`)) subdivideEdge(u, v, tiles[u], tiles[v]);
+      });
+    }
   }
 
-  const scaled = {
+  // Run full anti-repetition organic tile scatter across the entire final board!
+  scatterOrganicTiles(tiles, baseBoard.tileWeights || {}, effectiveSeed, cfg.shopCount || 3);
+
+  const built = {
     ...baseBoard,
     boardSize: cfg.id,
+    boardSeed: effectiveSeed,
     worldScale: s,
     tiles,
     tracks,
     branchMeta
   };
-  _scaledBoardCache.set(cacheKey, scaled);
-  return scaled;
+
+  // Cap cache size so fresh match seeds never grow memory unbounded
+  if (_scaledBoardCache.size > 48) _scaledBoardCache.clear();
+  _scaledBoardCache.set(cacheKey, built);
+  return built;
 }
 
 export const BOARDS = {
@@ -1195,9 +1584,9 @@ export const BOARDS = {
 
 export const BOARD_LIST = Object.values(BOARDS);
 
-export function getBoard(boardId = 'TROPICAL_LAGOON', boardSize = 'standard') {
+export function getBoard(boardId = 'TROPICAL_LAGOON', boardSize = 'standard', seed = null) {
   const base = BOARDS[boardId] || BOARDS.TROPICAL_LAGOON;
-  return buildScaledBoard(base, boardSize);
+  return buildScaledBoard(base, boardSize, seed);
 }
 
 export function getStarCandidateIds(board) {

@@ -244,7 +244,8 @@ export class GameEngine {
     const sid = this.sessionId;
 
     this.boardSize = boardSize || 'standard';
-    this.board = getBoard(boardId, this.boardSize);
+    this.boardSeed = seed;
+    this.board = getBoard(boardId, this.boardSize, this.boardSeed);
     this.mode = mode;
     this.isHost = mode === 'local' ? true : Boolean(isHost);
     this.hostFastForward = false;
@@ -334,7 +335,7 @@ export class GameEngine {
     this.starTileId = this._pickNextStarTile(null);
 
     this.scene.exitMinigameStage?.();
-    this.scene.loadBoard(this.board.id, this.boardSize);
+    this.scene.loadBoard(this.board.id, this.boardSize, this.boardSeed);
     this.scene.setOverdrive(false);
     this.scene.syncTileMines(this.tileMines);
     this.scene.syncFluxCaches(this.fluxCaches);
@@ -373,6 +374,7 @@ export class GameEngine {
       savedAt: Date.now(),
       boardId: this.board.id,
       boardSize: this.boardSize || 'standard',
+      boardSeed: this.boardSeed ?? null,
       boardName: this.board.name,
       maxRounds: this.maxRounds,
       round: this.round,
@@ -415,7 +417,8 @@ export class GameEngine {
     const sid = this.sessionId;
 
     this.boardSize = save.boardSize || 'standard';
-    this.board = getBoard(save.boardId || 'TROPICAL_LAGOON', this.boardSize);
+    this.boardSeed = save.boardSeed ?? null;
+    this.board = getBoard(save.boardId || 'TROPICAL_LAGOON', this.boardSize, this.boardSeed);
     this.mode = 'local';
     this.aiDifficulty = save.aiDifficulty || 'pro';
     this.teamMode = Boolean(save.teamMode);
@@ -476,7 +479,7 @@ export class GameEngine {
     }));
 
     this.scene.exitMinigameStage?.();
-    this.scene.loadBoard(this.board.id, this.boardSize);
+    this.scene.loadBoard(this.board.id, this.boardSize, this.boardSeed);
     this.scene.setOverdrive(this.overdriveActive);
     this.scene.syncTileMines(this.tileMines);
     this.scene.syncFluxCaches(this.fluxCaches);

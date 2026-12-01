@@ -853,8 +853,8 @@ export class ChaosScene {
   }
 
   // ==================== DYNAMIC MULTI-BOARD BUILDER ====================
-  loadBoard(boardId, boardSize = 'standard') {
-    this.board = getBoard(boardId, boardSize);
+  loadBoard(boardId, boardSize = 'standard', seed = null) {
+    this.board = getBoard(boardId, boardSize, seed);
     const theme = this.board.theme;
     const wScale = this.board.worldScale || 1.0;
 
