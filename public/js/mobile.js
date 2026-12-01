@@ -324,23 +324,36 @@ function renderLobbyRemote(state) {
   }
 }
 
-function renderMinigameController(mg) {
+function renderMinigameController(mg, me = null) {
   const box = $('ctrl-mg-box');
   const gameId = mg?.id || 'BUMPER_BRAWL';
+  const accent = mg?.color || '#00e5ff';
 
-  // 0. PRACTICE MINI-GAME FINISHED -> SHOW REPLAY / BACK TO LOBBY ON PHONE!
+  // Update sleek top Netflix bar
+  if ($('nf-pilot-name') && me) {
+    $('nf-pilot-name').textContent = me.name;
+    $('nf-pilot-dot').style.background = me.hex;
+    $('nf-pilot-dot').style.boxShadow = `0 0 10px ${me.hex}`;
+  }
+  if ($('nf-game-title')) {
+    $('nf-game-title').textContent = `${mg?.icon || '🎮'} ${mg?.shortName || mg?.title || '3D SHOWDOWN'}`;
+  }
+
+  // 0. PRACTICE MINI-GAME FINISHED -> CENTERED NETFLIX RESULT CARD
   if (mg?.practiceMode && mg?.practiceEnded) {
     renderedMgMode = 'PRACTICE_DONE';
     box.innerHTML = `
-      <div class="field-label" style="margin-top:0; color:var(--gold); text-align:center;">
-        ${mg.icon || '🎮'} ${mg.shortName || 'MINI-GAME'} COMPLETE!
-      </div>
-      <div style="text-align:center; font-size:13px; font-weight:800; color:#fff; margin:8px 0 14px;">
-        ${mg.practiceSummary || 'Great round!'}
-      </div>
-      <div class="grid-2">
-        <button class="btn btn-gold" id="m-mg-replay" style="padding:14px 8px; font-size:13.5px;">🔄 PLAY AGAIN</button>
-        <button class="btn btn-ghost" id="m-mg-exit" style="padding:14px 8px; font-size:13.5px;">🏠 LOBBY</button>
+      <div class="nf-done-card">
+        <div class="field-label" style="margin-top:0; color:var(--gold); text-align:center;">
+          ${mg.icon || '🎮'} ${mg.shortName || 'MINI-GAME'} COMPLETE!
+        </div>
+        <div style="font-size:14px; font-weight:800; color:#fff; margin:10px 0 18px;">
+          ${mg.practiceSummary || 'Great round!'}
+        </div>
+        <div class="grid-2">
+          <button class="btn btn-gold" id="m-mg-replay" style="padding:14px 8px; font-size:13.5px;">🔄 PLAY AGAIN</button>
+          <button class="btn btn-ghost" id="m-mg-exit" style="padding:14px 8px; font-size:13.5px;">🏠 LOBBY</button>
+        </div>
       </div>`;
     $('m-mg-replay')?.addEventListener('click', () => {
       buzz(22);
@@ -353,7 +366,7 @@ function renderMinigameController(mg) {
     return;
   }
 
-  // 1. JACKBOX PRIVATE PHONE TRIVIA SCREEN
+  // 1. FULL-SCREEN 2×2 NETFLIX / JACKBOX TRIVIA DECK
   if (gameId === 'TRIVIA_BLITZ' && mg?.trivia) {
     renderedMgMode = 'TRIVIA';
     const tr = mg.trivia;
@@ -362,35 +375,26 @@ function renderMinigameController(mg) {
     const optColors = ['#00e5ff', '#ffe600', '#00ff9d', '#ff2a54'];
 
     box.innerHTML = `
-      <div class="field-label" style="margin-top:0; color:#e0aaff; text-align:center;">
-        🧠 CHAOS TRIVIA BLITZ · QUESTION ${tr.qNum}/${tr.total}
-      </div>
-      <div class="trivia-q-box">${tr.q}</div>
-      <div>
-        ${(tr.opts || [])
-          .map((opt, idx) => {
-            let cls = '';
-            if (tr.revealing) cls = idx === tr.ans ? 'correct' : 'wrong';
-            else if (myPick === idx) cls = 'picked';
-            const locked = tr.revealing || myPick != null;
-            return `
-              <button class="trivia-opt-btn ${cls}" style="--opt-col:${optColors[idx]}" data-triv-opt="${idx}" ${locked ? 'disabled' : ''}>
-                <span style="color:${optColors[idx]}; font-weight:900; min-width:22px;">${optKeys[idx]}</span>
-                <span>${opt}</span>
-              </button>`;
-          })
-          .join('')}
-      </div>
-      <div style="text-align:center; font-size:12px; font-weight:800; color:var(--muted); margin-top:4px;">
-        ${
-          tr.revealing
-            ? myPick === tr.ans
-              ? '✅ CORRECT! +POINTS!'
-              : '❌ NEXT QUESTION INCOMING...'
-            : myPick != null
-            ? `🔒 Locked in ${optKeys[myPick]} — waiting for rivals...`
-            : 'Tap your answer fast for bonus speed points!'
-        }
+      <div class="nf-trivia-wrap">
+        <div class="nf-trivia-q">
+          <span style="color:#e0aaff; font-size:11px; letter-spacing:1.2px; display:block; margin-bottom:3px;">QUESTION ${tr.qNum} / ${tr.total}</span>
+          ${tr.q}
+        </div>
+        <div class="nf-trivia-grid">
+          ${(tr.opts || [])
+            .map((opt, idx) => {
+              let cls = '';
+              if (tr.revealing) cls = idx === tr.ans ? 'correct' : 'wrong';
+              else if (myPick === idx) cls = 'picked';
+              const locked = tr.revealing || myPick != null;
+              return `
+                <button class="nf-trivia-pad ${cls}" style="--opt-col:${optColors[idx]}" data-triv-opt="${idx}" ${locked ? 'disabled' : ''}>
+                  <span style="color:${optColors[idx]}; font-size:20px; font-weight:900; min-width:24px;">${optKeys[idx]}</span>
+                  <span>${opt}</span>
+                </button>`;
+            })
+            .join('')}
+        </div>
       </div>`;
 
     box.querySelectorAll('[data-triv-opt]').forEach((btn) => {
@@ -404,19 +408,16 @@ function renderMinigameController(mg) {
     return;
   }
 
-  // 2. RED LIGHT, CHAOS LIGHT — GIANT HOLD-TO-SPRINT PEDAL (NEVER REBUILT MID-TOUCH!)
+  // 2. RED LIGHT, CHAOS LIGHT — FULL-BLEED NETFLIX HOLD-TO-SPRINT PAD
   if (gameId === 'RED_LIGHT_DASH') {
     if (renderedMgMode !== 'RED_LIGHT') {
       renderedMgMode = 'RED_LIGHT';
       box.innerHTML = `
-        <div class="field-label" style="margin-top:0; color:var(--emerald); text-align:center;">
-          🚦 RED LIGHT, CHAOS LIGHT
-        </div>
-        <button class="sprint-pedal" id="m-sprint-pedal">
-          🟢 HOLD TO SPRINT!
-        </button>
-        <div style="text-align:center; font-size:12px; color:var(--muted); margin-top:10px; font-weight:700;">
-          Hold thumb down on GREEN · Lift finger on RED!
+        <div class="nf-single-wrap">
+          <button class="nf-mega-pad" id="m-sprint-pedal">
+            <span id="m-sprint-main">🟢 HOLD TO SPRINT</span>
+            <small style="font-size:12px; opacity:0.75; letter-spacing:1px;">HOLD ON GREEN · RELEASE ON RED</small>
+          </button>
         </div>`;
 
       const pedal = $('m-sprint-pedal');
@@ -441,35 +442,32 @@ function renderMinigameController(mg) {
       pedal.addEventListener('pointercancel', endHold);
     }
 
-    // Update live signal colors in-place without breaking touch capture!
     const pedal = $('m-sprint-pedal');
-    if (pedal) {
+    const lbl = $('m-sprint-main');
+    if (pedal && lbl) {
       const sig = mg?.signal || 'GREEN';
       pedal.classList.toggle('signal-yellow', sig === 'YELLOW');
       pedal.classList.toggle('signal-red', sig === 'RED');
-      pedal.textContent =
+      lbl.textContent =
         sig === 'RED'
           ? '🔴 FREEZE! LIFT FINGER!'
           : sig === 'YELLOW'
           ? '🟡 READY TO STOP...'
-          : '🟢 HOLD TO SPRINT!';
+          : '🟢 HOLD TO SPRINT';
     }
     return;
   }
 
-  // 3. LASER JUMP ROPE — GIANT ZERO-LATENCY JUMP BUTTON!
+  // 3. LASER JUMP ROPE — FULL-BLEED NETFLIX JUMP TRIGGER PAD
   if (mg?.controlMode === 'JUMP' || gameId === 'LASER_ROPE') {
     if (renderedMgMode !== 'JUMP') {
       renderedMgMode = 'JUMP';
       box.innerHTML = `
-        <div class="field-label" style="margin-top:0; color:var(--gold); text-align:center;">
-          ${mg?.icon || '⚡'} ${mg?.title || 'LASER JUMP ROPE'}
-        </div>
-        <button class="sprint-pedal" id="m-jump-pad" style="border-color:var(--gold); background:linear-gradient(135deg,#ffe600,#ff9900); color:#1a1000;">
-          🦘 TAP TO JUMP!
-        </button>
-        <div style="text-align:center; font-size:12px; color:var(--muted); margin-top:10px; font-weight:700;">
-          Time your jump over the spinning 3D laser beam!
+        <div class="nf-single-wrap">
+          <button class="nf-mega-pad signal-yellow" id="m-jump-pad">
+            <span>🦘 TAP TO JUMP</span>
+            <small style="font-size:12px; opacity:0.78; letter-spacing:1px;">LEAP OVER THE SPINNING 3D LASER!</small>
+          </button>
         </div>`;
 
       const jp = $('m-jump-pad');
@@ -486,19 +484,16 @@ function renderMinigameController(mg) {
     return;
   }
 
-  // 4. HIGH-NOON QUICK DRAW — LIVE SYNCED STANDOFF BUTTON WITH FAKE-OUTS!
+  // 4. HIGH-NOON QUICK DRAW — FULL-BLEED NETFLIX STANDOFF TRIGGER PAD
   if (mg?.controlMode === 'DRAW' || gameId === 'QUICK_DRAW') {
     if (renderedMgMode !== 'DRAW') {
       renderedMgMode = 'DRAW';
       box.innerHTML = `
-        <div class="field-label" id="m-draw-label" style="margin-top:0; color:var(--crimson); text-align:center;">
-          🤠 HIGH-NOON QUICK DRAW
-        </div>
-        <button class="sprint-pedal signal-red" id="m-draw-pad">
-          ⏳ HOLD STEADY...
-        </button>
-        <div style="text-align:center; font-size:12px; color:var(--muted); margin-top:10px; font-weight:700;">
-          Don’t flinch on FAKE-OUTS — slam when GREEN ⚡ DRAW flashes!
+        <div class="nf-single-wrap">
+          <button class="nf-mega-pad signal-red" id="m-draw-pad">
+            <span id="m-draw-main">⏳ HOLD STEADY...</span>
+            <small id="m-draw-sub" style="font-size:12px; opacity:0.78; letter-spacing:1px;">DON’T FLINCH ON FAKE-OUTS!</small>
+          </button>
         </div>`;
 
       const dp = $('m-draw-pad');
@@ -514,8 +509,9 @@ function renderMinigameController(mg) {
     }
 
     const dp = $('m-draw-pad');
-    const lbl = $('m-draw-label');
-    if (dp) {
+    const main = $('m-draw-main');
+    const sub = $('m-draw-sub');
+    if (dp && main) {
       const sig = mg?.signal || 'WAIT';
       if (sig === 'DRAW' && lastDuelState !== 'MG_DRAW') {
         lastDuelState = 'MG_DRAW';
@@ -525,51 +521,64 @@ function renderMinigameController(mg) {
       }
       dp.classList.toggle('signal-red', sig === 'WAIT');
       dp.classList.toggle('signal-yellow', sig === 'FAKE' || sig === 'REVEAL');
-      dp.textContent =
+      main.textContent =
         sig === 'DRAW'
-          ? '⚡ DRAW! FIRE NOW!'
+          ? '⚡ DRAW! FIRE!'
           : sig === 'FAKE'
           ? '🐦 FAKE-OUT! HOLD!'
           : sig === 'REVEAL'
           ? '✨ NEXT ROUND...'
           : '⏳ HOLD STEADY...';
-      if (lbl && mg?.signalLabel) lbl.textContent = mg.signalLabel;
+      if (sub && mg?.signalLabel) sub.textContent = mg.signalLabel;
     }
     return;
   }
 
-  // 5. ALL STICK / AIM 3D ARENAS — SMOOTH 360° TOUCH-DRAG JOYSTICK + CONTEXT ACTION BUTTON (PERSISTENT!)
-  const stickModeKey = `STICK:${gameId}`;
+  // 5. FULL-BLEED NETFLIX GAME CONTROLLER — LEFT FLOATING THUMBSTICK + RIGHT ABXY DIAMOND!
+  const stickModeKey = `NF_DUAL:${gameId}`;
   if (renderedMgMode === stickModeKey) return;
   renderedMgMode = stickModeKey;
 
   const isAim = mg?.controlMode === 'AIM';
-  const rawAct = mg?.actionLabel || '⚡ ACTION';
-  const actionLabel = `${rawAct}<br/><small>${isAim ? 'TAP TO SHOOT!' : 'TAP TO TRIGGER'}</small>`;
+  const shortAct = (mg?.actionLabel || 'ACTION').replace(/^[^\w]+/, '').trim() || 'ACTION';
 
   box.innerHTML = `
-    <div class="field-label" style="margin-top:0; color:${mg?.color || 'var(--gold)'}; text-align:center;">
-      ${mg?.icon || '🎮'} ${mg?.title || '3D SHOWDOWN'} — ${isAim ? 'AIM RETICLE & FIRE!' : 'DRAG JOYSTICK!'}
-    </div>
-    <div style="display:flex; align-items:center; justify-content:space-around; gap:14px; margin:12px 0 6px;">
-      <div id="m-stick-base" style="position:relative; width:146px; height:146px; border-radius:50%; background:rgba(0,229,255,0.1); border:2.5px solid var(--cyan); touch-action:none; flex-shrink:0;">
-        <div id="m-stick-knob" style="position:absolute; left:50%; top:50%; width:54px; height:54px; margin:-27px 0 0 -27px; border-radius:50%; background:var(--cyan); box-shadow:0 0 20px var(--cyan); pointer-events:none;"></div>
+    <div class="nf-dual-layout" style="--nf-accent:${accent}">
+      <!-- LEFT HALF: FLOATING-ORIGIN THUMBSTICK ZONE -->
+      <div class="nf-stick-zone" id="nf-stick-zone">
+        <div class="nf-stick-base" id="m-stick-base">
+          <div class="nf-stick-cap" id="m-stick-knob"></div>
+        </div>
+        <div class="nf-stick-hint">${isAim ? 'TOUCH & DRAG TO AIM' : 'TOUCH & DRAG ANYWHERE'}</div>
       </div>
-      <button class="btn btn-gold" id="m-mg-action" style="flex:1; padding:44px 10px; font-size:16px; touch-action:none;">${actionLabel}</button>
+
+      <!-- RIGHT HALF: NETFLIX DIAMOND FACE BUTTONS -->
+      <div class="nf-face-zone">
+        <div class="nf-diamond">
+          <button class="nf-face-btn nf-btn-y" id="nf-btn-y" aria-label="Emote">Y</button>
+          <button class="nf-face-btn nf-btn-x" id="nf-btn-x" aria-label="Action X">X</button>
+          <button class="nf-face-btn nf-btn-b" id="nf-btn-b" aria-label="Action B">B</button>
+          <button class="nf-face-btn nf-btn-a" id="m-mg-action" aria-label="Primary Action">
+            <span class="nf-btn-letter">A</span>
+            <span class="nf-btn-sub">${shortAct}</span>
+          </button>
+        </div>
+      </div>
     </div>`;
 
+  // Floating-Origin Left Thumbstick (Netflix Game Controller Ergonomics!)
+  const zone = $('nf-stick-zone');
   const base = $('m-stick-base');
   const knob = $('m-stick-knob');
   let stickPointerId = null;
+  let originX = 0;
+  let originY = 0;
   let lastEmitAt = 0;
 
   const updateStick = (clientX, clientY, force = false) => {
-    const rect = base.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const maxR = rect.width / 2 - 22;
-    let vx = clientX - cx;
-    let vy = clientY - cy;
+    const maxR = Math.max(46, base.offsetWidth / 2 - 22);
+    let vx = clientX - originX;
+    let vy = clientY - originY;
     const dist = Math.hypot(vx, vy);
     if (dist > maxR) {
       vx = (vx / dist) * maxR;
@@ -577,42 +586,81 @@ function renderMinigameController(mg) {
     }
     knob.style.transform = `translate(${vx}px, ${vy}px)`;
     const now = performance.now();
-    if (force || now - lastEmitAt >= 28) {
+    if (force || now - lastEmitAt >= 26) {
       lastEmitAt = now;
       socket.emit('mobile:mg_input', { dx: Number((vx / maxR).toFixed(2)), dy: Number((vy / maxR).toFixed(2)) });
     }
   };
 
-  base.addEventListener('pointerdown', (e) => {
+  zone.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    if (stickPointerId !== null) return;
     stickPointerId = e.pointerId;
-    base.setPointerCapture?.(e.pointerId);
+    zone.setPointerCapture?.(e.pointerId);
+
+    // Snap floating stick center smoothly to thumb landing point (clamped comfortably inside left zone!)
+    const zRect = zone.getBoundingClientRect();
+    const pad = Math.min(zRect.width, zRect.height) * 0.22;
+    const localX = Math.max(pad, Math.min(zRect.width - pad, e.clientX - zRect.left));
+    const localY = Math.max(pad, Math.min(zRect.height - pad, e.clientY - zRect.top));
+    base.style.left = `${localX}px`;
+    base.style.top = `${localY}px`;
+    base.classList.add('active');
+    originX = zRect.left + localX;
+    originY = zRect.top + localY;
     updateStick(e.clientX, e.clientY, true);
   });
-  base.addEventListener('pointermove', (e) => {
+
+  zone.addEventListener('pointermove', (e) => {
     if (stickPointerId !== e.pointerId) return;
     e.preventDefault();
     updateStick(e.clientX, e.clientY);
   });
+
   const resetStick = (e) => {
     if (stickPointerId !== e.pointerId) return;
     stickPointerId = null;
+    base.classList.remove('active');
+    base.style.left = '50%';
+    base.style.top = '50%';
     knob.style.transform = 'translate(0px, 0px)';
     socket.emit('mobile:mg_input', { dx: 0, dy: 0 });
   };
-  base.addEventListener('pointerup', resetStick);
-  base.addEventListener('pointercancel', resetStick);
+  zone.addEventListener('pointerup', resetStick);
+  zone.addEventListener('pointercancel', resetStick);
 
-  const actBtn = $('m-mg-action');
-  actBtn.addEventListener('pointerdown', (e) => {
+  // Netflix Diamond Action Triggers (A, B, X all trigger primary Jump/Dash/Fire so thumb never misses; Y sends Emote!)
+  const bindActionFaceBtn = (el) => {
+    if (!el) return;
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      el.setPointerCapture?.(e.pointerId);
+      el.classList.add('pressed');
+      buzz(18);
+      socket.emit('mobile:mg_input', { actionHeld: true, fire: true });
+    });
+    const rel = () => {
+      el.classList.remove('pressed');
+      socket.emit('mobile:mg_input', { actionHeld: false });
+    };
+    el.addEventListener('pointerup', rel);
+    el.addEventListener('pointercancel', rel);
+  };
+
+  bindActionFaceBtn($('m-mg-action'));
+  bindActionFaceBtn($('nf-btn-b'));
+  bindActionFaceBtn($('nf-btn-x'));
+
+  const btnY = $('nf-btn-y');
+  btnY?.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    actBtn.setPointerCapture?.(e.pointerId);
-    buzz(20);
-    socket.emit('mobile:mg_input', { actionHeld: true, fire: true });
+    btnY.classList.add('pressed');
+    buzz(14);
+    socket.emit('mobile:control', { action: 'EMOTE', emoji: '🔥' });
   });
-  const releaseAct = () => socket.emit('mobile:mg_input', { actionHeld: false });
-  actBtn.addEventListener('pointerup', releaseAct);
-  actBtn.addEventListener('pointercancel', releaseAct);
+  const relY = () => btnY?.classList.remove('pressed');
+  btnY?.addEventListener('pointerup', relY);
+  btnY?.addEventListener('pointercancel', relY);
 }
 
 function renderVictoryRemote(pilots) {
@@ -677,7 +725,7 @@ function updateFromTvState(state) {
 
     $('ctrl-lobby-box').classList.toggle('hidden', !isLobby);
     $('ctrl-board-box').classList.toggle('hidden', !isBoard);
-    $('ctrl-mg-box').classList.toggle('hidden', !isMinigame);
+    $('mg-gamepad-overlay')?.classList.toggle('hidden', !isMinigame);
     $('ctrl-victory-box').classList.toggle('hidden', !isVictory);
     $('ctrl-emote-section').classList.toggle('hidden', isMinigame);
 
@@ -689,7 +737,7 @@ function updateFromTvState(state) {
 
     const isMyTurn = state.turnIndex === mySlot;
 
-    // 1. MINI-GAME CONTROLLER MODE
+    // 1. FULL-SCREEN NETFLIX-STYLE MINI-GAME GAMEPAD MODE
     if (isMinigame) {
       const mgId = state.minigame?.id || 'SHOWDOWN';
       $('ctrl-phase-label').textContent = `3D SHOWDOWN · ${state.minigame?.shortName || 'LIVE ARENA'}`;
@@ -697,7 +745,7 @@ function updateFromTvState(state) {
         lastMgKey = mgId;
         buzz([40, 40, 70]);
       }
-      renderMinigameController(state.minigame);
+      renderMinigameController(state.minigame, me);
       return;
     }
 

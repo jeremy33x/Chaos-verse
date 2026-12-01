@@ -80,9 +80,6 @@
           </div>
         </div>
 
-        <!-- DEDICATED 3D MINI-GAME CONTROLLER (PERSISTENT, ZERO-INTERRUPTION) -->
-        <div id="ctrl-mg-box" class="hidden"></div>
-
         <!-- VICTORY SCREEN STANDINGS & HOST REMATCH REMOTE -->
         <div id="ctrl-victory-box" class="hidden"></div>
 
@@ -222,6 +219,19 @@
         </div>
       </div>
     </div>
+  </div>
+
+  <!-- ==================== FULL-SCREEN NETFLIX-STYLE MINI-GAME GAMEPAD OVERLAY ==================== -->
+  <div id="mg-gamepad-overlay" class="nf-overlay hidden">
+    <div class="nf-topbar">
+      <div class="nf-pilot-chip">
+        <span class="nf-pilot-dot" id="nf-pilot-dot"></span>
+        <span id="nf-pilot-name">NOVA</span>
+      </div>
+      <div class="nf-game-title" id="nf-game-title">🎮 3D SHOWDOWN</div>
+      <div class="nf-rotate-hint" id="nf-rotate-hint">↻ Rotate</div>
+    </div>
+    <div class="nf-deck" id="ctrl-mg-box"></div>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
