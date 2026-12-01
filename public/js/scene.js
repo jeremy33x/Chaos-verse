@@ -940,6 +940,33 @@ export class ChaosScene {
         foam.rotation.x = Math.PI / 2;
         foam.position.set(lm.x, floorY + 0.14, lm.z);
         g.add(sand, grass, foam);
+
+        // Signature Tropical Set-Piece: Cozy Beach Lighthouse / Spinning Windmill on outer edge!
+        const outA = Math.atan2(lm.z, lm.x);
+        const sx = lm.x + Math.cos(outA) * (r * 0.58);
+        const sz = lm.z + Math.sin(outA) * (r * 0.58);
+        const tower = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.65, 1.05, 4.2, 10),
+          new THREE.MeshStandardMaterial({ color: 0xfff8e7, roughness: 0.45 })
+        );
+        tower.position.set(sx, topY + 2.1, sz);
+        const roof = new THREE.Mesh(
+          new THREE.ConeGeometry(1.15, 1.4, 10),
+          new THREE.MeshStandardMaterial({ color: 0xff2a54, roughness: 0.4 })
+        );
+        roof.position.set(sx, topY + 4.85, sz);
+        const blades = new THREE.Group();
+        blades.position.set(sx, topY + 3.4, sz);
+        const bladeMat = new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.35 });
+        for (let b = 0; b < 4; b++) {
+          const bl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.2, 0.1), bladeMat);
+          bl.rotation.z = (b * Math.PI) / 2;
+          bl.position.set(Math.cos((b * Math.PI) / 2 + Math.PI / 2) * 1.1, Math.sin((b * Math.PI) / 2 + Math.PI / 2) * 1.1, 0.72);
+          blades.add(bl);
+        }
+        blades.rotation.y = outA;
+        g.add(tower, roof, blades);
+        this.ambientProps.push({ mesh: blades, kind: 'spin', speed: 1.6, phase: idx });
       } else if (lm.kind === 'mountain') {
         // ❄️ Faceted 3D Snow-Capped Glacier Mountain Terrace + Translucent Ice Band!
         const rockBase = new THREE.Mesh(
@@ -963,6 +990,32 @@ export class ChaosScene {
         iceCollar.rotation.x = Math.PI / 2;
         iceCollar.position.set(lm.x, topY - 0.9, lm.z);
         g.add(rockBase, snowCap, iceCollar);
+
+        // Signature Frost Set-Piece: Cozy A-Frame Alpine Ski Cabin with Warm Glowing Windows!
+        const outA = Math.atan2(lm.z, lm.x);
+        const sx = lm.x + Math.cos(outA) * (r * 0.56);
+        const sz = lm.z + Math.sin(outA) * (r * 0.56);
+        const cabin = new THREE.Group();
+        cabin.position.set(sx, topY + 0.15, sz);
+        cabin.rotation.y = -outA;
+        const walls = new THREE.Mesh(
+          new THREE.BoxGeometry(2.2, 1.7, 2.0),
+          new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.75 })
+        );
+        walls.position.y = 0.85;
+        const snowRoof = new THREE.Mesh(
+          new THREE.ConeGeometry(1.95, 1.65, 4),
+          new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 })
+        );
+        snowRoof.rotation.y = Math.PI / 4;
+        snowRoof.position.y = 2.45;
+        const winGlow = new THREE.Mesh(
+          new THREE.BoxGeometry(0.9, 0.65, 2.08),
+          new THREE.MeshBasicMaterial({ color: 0xfde047 })
+        );
+        winGlow.position.y = 0.95;
+        cabin.add(walls, snowRoof, winGlow);
+        g.add(cabin);
       } else if (lm.kind === 'mesa') {
         // 🌋 Jagged Volcanic Basalt Fortress Mesa + Glowing Molten Lava Base Collar!
         const basalt = new THREE.Mesh(
@@ -986,6 +1039,23 @@ export class ChaosScene {
         capTrim.rotation.x = Math.PI / 2;
         capTrim.position.set(lm.x, topY - 0.06, lm.z);
         g.add(basalt, magmaRing, capTrim);
+
+        // Signature Volcano Set-Piece: Obsidian Fortress Watchtower & Flickering Fire Brazier!
+        const outA = Math.atan2(lm.z, lm.x);
+        const sx = lm.x + Math.cos(outA) * (r * 0.58);
+        const sz = lm.z + Math.sin(outA) * (r * 0.58);
+        const turret = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.85, 1.15, 3.6, 6),
+          new THREE.MeshStandardMaterial({ color: 0x1c0f0d, roughness: 0.85, flatShading: true })
+        );
+        turret.position.set(sx, topY + 1.8, sz);
+        const flame = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.72, 0),
+          new THREE.MeshBasicMaterial({ color: 0xff6b00 })
+        );
+        flame.position.set(sx, topY + 4.15, sz);
+        g.add(turret, flame);
+        this.ambientProps.push({ mesh: flame, kind: 'spinFloat', baseY: topY + 4.15, amp: 0.28, speed: 5.5, phase: idx });
       } else if (lm.kind === 'cloud') {
         // ☁️ Fluffy Multi-Puff 3D Floating Cloud Island + Golden Marble Courtyard Disc!
         const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72, metalness: 0.02 });
@@ -1052,6 +1122,18 @@ export class ChaosScene {
         icing.rotation.x = Math.PI / 2;
         icing.position.set(lm.x, topY - 0.08, lm.z);
         g.add(sponge, icing);
+
+        // Signature Candy Set-Piece: Frosted Giant Candy Archway!
+        const outA = Math.atan2(lm.z, lm.x);
+        const sx = lm.x + Math.cos(outA) * (r * 0.56);
+        const sz = lm.z + Math.sin(outA) * (r * 0.56);
+        const arch = new THREE.Mesh(
+          new THREE.TorusGeometry(1.5, 0.26, 10, 20, Math.PI),
+          new THREE.MeshStandardMaterial({ color: idx % 2 === 0 ? 0xff4da6 : 0x2dd4bf, roughness: 0.22 })
+        );
+        arch.position.set(sx, topY + 0.1, sz);
+        arch.rotation.y = outA + Math.PI / 2;
+        g.add(arch);
       } else if (lm.kind === 'rooftop') {
         // 🌃 Sleek Dark Metallic Skyscraper Rooftop Deck + Glowing Neon Edge Strip!
         const roofW = r * 1.72;

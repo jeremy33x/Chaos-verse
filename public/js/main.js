@@ -1187,6 +1187,13 @@ function renderArcadeRoster() {
 $('btn-mg-replay').addEventListener('click', () => minigameUI.replayPractice());
 $('btn-mg-next-random')?.addEventListener('click', () => minigameUI.nextRandomPractice());
 $('btn-mg-exit').addEventListener('click', () => minigameUI.exitPractice());
+$('btn-arcade-roulette')?.addEventListener('click', async () => {
+  sfx.click();
+  const target = MINIGAME_ROSTER[Math.floor(Math.random() * MINIGAME_ROSTER.length)];
+  $('lobby-screen').classList.add('hidden');
+  await uiCallbacks.showMinigameRoulette(target, MINIGAME_ROSTER, false, false);
+  launchPracticeMinigame(target.id);
+});
 
 $('btn-classic-preset').addEventListener('click', () => {
   sfx.bonus();
@@ -1700,26 +1707,30 @@ gamepad.onEvent((evt) => {
     return;
   }
 
-  // Practice Arcade Replay / Back
+  // Practice Arcade Replay / Next Random / Back on Xbox
   if (minigameUI.active && minigameUI.practiceMode) {
     if (evt.button === 'B') minigameUI.exitPractice();
-    else if (evt.button === 'MENU' || (evt.button === 'A' && !minigameUI.currentPilot)) minigameUI.replayPractice();
+    else if (evt.button === 'Y' && minigameUI.practiceEnded) minigameUI.nextRandomPractice();
+    else if (evt.button === 'MENU' || (evt.button === 'A' && minigameUI.practiceEnded)) minigameUI.replayPractice();
     return;
   }
   if (minigameUI.active) return;
 
-  // Lobby quick controls: LB/RB cycle 8 Worlds, LT/RT cycle Map Size, X toggles 2v2, Y cycles Rounds, Menu launches!
+  // Lobby quick controls: LB/RB cycle 8 Worlds, VIEW rerolls Map Layout, LT/RT cycle Map Size, X toggles 2v2, Y cycles Rounds, Menu launches!
   if (engine.phase === 'IDLE') {
     if (evt.button === 'MENU') {
       $('btn-start-local').click();
+    } else if (evt.button === 'VIEW') {
+      $('btn-reroll-map')?.click();
     } else if (evt.button === 'LB' || evt.button === 'RB') {
       const idx = BOARD_LIST.findIndex((b) => b.id === selectedBoardId);
       const step = evt.button === 'RB' ? 1 : -1;
       const next = BOARD_LIST[(idx + step + BOARD_LIST.length) % BOARD_LIST.length];
       selectedBoardId = next.id;
+      rerollPreviewSeed();
       sfx.click();
       renderBoardPickers();
-      refreshLobbyPreview(selectedBoardId, selectedBoardSize);
+      refreshLobbyPreview(selectedBoardId, selectedBoardSize, previewBoardSeed);
       broadcastTvStateToPhones(engine.getSnapshot());
       uiCallbacks.showBanner(next.name, next.accent);
     } else if (evt.button === 'LT' || evt.button === 'RT') {
