@@ -105,9 +105,12 @@
 
         <!-- DIRECT MINI-GAME QUICK-PLAY (ALL 16 BOARD PARTY SHOWDOWNS) -->
         <div id="panel-arcade" class="hidden">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
             <div class="section-label" style="margin:0;">Practice Any 3D Mini-Game (4-Player Live Arena)</div>
-            <button class="btn-secondary" id="btn-arcade-roulette" style="padding:5px 11px; font-size:11px; border-color:var(--gold); color:var(--gold);">🎰 Spin Roulette</button>
+            <div style="display:flex; gap:6px;">
+              <button class="btn-secondary" id="btn-arcade-cup" style="padding:5px 11px; font-size:11px; border-color:var(--pink); color:#fff; background:linear-gradient(135deg, rgba(255,42,84,0.35), rgba(189,0,255,0.35)); font-weight:800;">🏆 5-Game Cup</button>
+              <button class="btn-secondary" id="btn-arcade-roulette" style="padding:5px 11px; font-size:11px; border-color:var(--gold); color:var(--gold);">🎰 Spin Roulette</button>
+            </div>
           </div>
           <p style="font-size: 12px; color: var(--muted); margin: 0 0 8px;">
             All 64 distinct 3D Party Mini-Games inspired by Mario Party, LEGO Party &amp; Pummel Party — themed to your selected World!

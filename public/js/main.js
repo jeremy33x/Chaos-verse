@@ -801,6 +801,7 @@ const uiCallbacks = {
   },
 
   showVictoryModal(standings, bonusAwards = [], careerResult = null, superlatives = [], teamStandings = null) {
+    lastVictoryWasCup = false;
     const champ = standings[0];
     if (teamStandings && teamStandings.length > 0) {
       const winTeam = teamStandings[0];
@@ -1081,6 +1082,7 @@ function enterGameUI(roomCode = null) {
 
 function returnToLobby() {
   sfx.click();
+  cancelPartyCup();
   engine.abortMatch();
   minigameUI.hide();
   duelUI.hide();
@@ -1211,9 +1213,211 @@ document.querySelectorAll('.arcade-filter-btn').forEach((btn) => {
   });
 });
 
+// ==================== 🏆 5-GAME PARTY CUP (MINI-GAME PENTATHLON) ====================
+let activePartyCup = null;
+let lastVictoryWasCup = false;
+
+function cancelPartyCup() {
+  if (activePartyCup?.nextTimer) clearTimeout(activePartyCup.nextTimer);
+  activePartyCup = null;
+}
+
+function pickBalancedCupLineup(count = 5) {
+  const cats = ['BATTLE', 'SURVIVAL', 'SPORTS', 'REFLEX'];
+  const chosen = [];
+  const used = new Set();
+  const shuffle = (arr) => [...arr].sort(() => Math.random() - 0.5);
+
+  for (const cat of cats) {
+    const pool = shuffle(MINIGAME_ROSTER.filter((g) => !used.has(g.id) && matchesArcadeCat(g, cat)));
+    if (pool[0]) {
+      chosen.push(pool[0]);
+      used.add(pool[0].id);
+    }
+  }
+  const rest = shuffle(MINIGAME_ROSTER.filter((g) => !used.has(g.id)));
+  while (chosen.length < count && rest.length > 0) {
+    const g = rest.shift();
+    chosen.push(g);
+    used.add(g.id);
+  }
+  return shuffle(chosen);
+}
+
+async function startPartyCup() {
+  cancelPartyCup();
+  lastVictoryWasCup = false;
+  sfx.bonus();
+  sfx.setMusicMode('showdown');
+  $('qr-modal')?.classList.add('hidden');
+  $('victory-modal')?.classList.add('hidden');
+  $('lobby-screen').classList.add('hidden');
+
+  const roster = localConfig.map((p, idx) => ({
+    id: idx,
+    name: p.name || PLAYER_PRESETS[idx]?.defaultName || `PILOT ${idx + 1}`,
+    shape: p.shape || 'valkyrie',
+    color: p.color || 0xff2a54,
+    hex: p.hex || '#ff2a54',
+    isBot: Boolean(p.isBot),
+    stars: 0,
+    flux: 0,
+    cupPts: 0,
+    rawPts: 0,
+    wins: 0,
+    stats: { totalFluxEarned: 0 }
+  }));
+  const humans = roster.filter((p) => !p.isBot);
+
+  activePartyCup = {
+    roster,
+    humans: humans.length > 0 ? humans : [roster[0]],
+    games: pickBalancedCupLineup(5),
+    index: 0,
+    biome: getBoard(selectedBoardId, selectedBoardSize).biome,
+    nextTimer: null
+  };
+
+  runNextCupMatch();
+}
+
+async function runNextCupMatch() {
+  const cup = activePartyCup;
+  if (!cup) return;
+  if (cup.index >= cup.games.length) {
+    finishPartyCup();
+    return;
+  }
+
+  const game = cup.games[cup.index];
+  const matchNum = cup.index + 1;
+  const totalGames = cup.games.length;
+
+  // Spin the 3D Mini-Game Roulette Stage for this Cup Match!
+  await uiCallbacks.showMinigameRoulette(game, MINIGAME_ROSTER, false, false);
+  if (activePartyCup !== cup) return;
+
+  const roundScores = new Map();
+  let roundDone = false;
+
+  minigameUI.start(
+    game.id,
+    cup.roster,
+    cup.humans,
+    (pid, score) => {
+      if (activePartyCup !== cup || roundDone) return;
+      roundScores.set(pid, score);
+      if (roundScores.size >= cup.roster.length) {
+        roundDone = true;
+        const cupBonuses = [10, 6, 3, 1];
+        const roundRank = cup.roster
+          .map((p) => ({ player: p, score: roundScores.get(p.id) ?? 20 }))
+          .sort((a, b) => b.score - a.score);
+
+        roundRank.forEach((entry, rankIdx) => {
+          const pts = cupBonuses[rankIdx] ?? 1;
+          entry.bonus = pts;
+          entry.player.cupPts += pts;
+          entry.player.rawPts += entry.score;
+          if (rankIdx === 0) entry.player.wins += 1;
+        });
+
+        const cupStandings = [...cup.roster].sort((a, b) => b.cupPts - a.cupPts || b.rawPts - a.rawPts);
+        const medals = ['🥇', '🥈', '🥉', '4️⃣'];
+        minigameUI.showResults(roundRank);
+        const listEl = $('mg-results-list');
+        if (listEl) {
+          listEl.innerHTML =
+            `<div style="font-size:11px; font-weight:900; letter-spacing:1.2px; color:var(--gold); text-transform:uppercase; margin-bottom:6px;">🏆 PARTY CUP — MATCH ${matchNum} / ${totalGames} STANDINGS</div>` +
+            cupStandings
+              .map((p, i) => {
+                const rEntry = roundRank.find((r) => r.player.id === p.id);
+                return `
+                  <div class="podium-row ${i === 0 ? 'first' : ''}">
+                    <span>${medals[i]} <span style="color:${p.hex}">${p.name}</span></span>
+                    <span><strong style="color:#ffe600">🏆 ${p.cupPts} pts</strong> <span style="color:#00ff9d; font-size:11px;">(+${rEntry?.bonus || 0} · ${rEntry?.score || 0})</span></span>
+                  </div>`;
+              })
+              .join('') +
+            `<div style="margin-top:8px; font-size:11px; color:var(--cyan); font-weight:800;">${
+              matchNum < totalGames ? `⏭️ Spinning Roulette for Match ${matchNum + 1} / ${totalGames}...` : '👑 Crowning the 5-Game Party Cup Champion...'
+            }</div>`;
+        }
+
+        cup.index += 1;
+        cup.nextTimer = setTimeout(() => {
+          if (activePartyCup !== cup) return;
+          minigameUI.hide();
+          runNextCupMatch();
+        }, 4100);
+      }
+    },
+    cup.biome
+  );
+
+  // Stamp the live HUD badge with Cup progress!
+  if ($('mg-badge')) $('mg-badge').textContent = `🏆 CUP ${matchNum}/${totalGames} · ${game.badge}`;
+}
+
+function finishPartyCup() {
+  const cup = activePartyCup;
+  if (!cup) return;
+  activePartyCup = null;
+  lastVictoryWasCup = true;
+  minigameUI.hide();
+
+  const finalStandings = [...cup.roster]
+    .sort((a, b) => b.cupPts - a.cupPts || b.rawPts - a.rawPts)
+    .map((p) => ({
+      ...p,
+      stars: p.wins,
+      flux: p.cupPts,
+      stats: { totalFluxEarned: p.rawPts }
+    }));
+
+  const champ = finalStandings[0];
+  sfx.victoryFanfare();
+  sfx.setMusicMode('victory');
+  scene.enterVictoryPodium(finalStandings);
+
+  $('victory-headline').textContent = `🏆 ${champ.name} WINS THE 5-GAME CUP!`;
+  $('victory-headline').style.color = champ.hex;
+  $('victory-xp-banner')?.classList.add('hidden');
+  $('victory-team-box')?.classList.add('hidden');
+  $('victory-superlatives-box')?.classList.add('hidden');
+
+  const bonusBox = $('victory-bonus-box');
+  if (bonusBox) {
+    bonusBox.classList.remove('hidden');
+    bonusBox.innerHTML =
+      `<div style="font-size:10.5px; font-weight:900; letter-spacing:1.2px; color:var(--gold); text-transform:uppercase; margin-bottom:2px;">🎮 5-Game Party Cup Lineup</div>` +
+      `<div style="font-size:12px; color:#e2e8f0; line-height:1.5;">${cup.games.map((g, i) => `${i + 1}. ${g.icon} ${g.shortName}`).join(' · ')}</div>`;
+  }
+
+  const medals = ['👑', '🥈', '🥉', '4️⃣'];
+  $('victory-podium').innerHTML = finalStandings
+    .map(
+      (p, idx) => `
+      <div class="podium-row ${idx === 0 ? 'first' : ''}">
+        <span>${medals[idx]} <span style="color:${p.hex}">${p.name}</span></span>
+        <span>
+          <span style="color:#ffe600">🏆 ${p.cupPts} Cup Pts</span> ·
+          <span style="color:#00e5ff">🥇 ${p.wins} Wins</span> ·
+          <span style="color:var(--muted); font-size:11px;">(${p.rawPts} raw)</span>
+        </span>
+      </div>`
+    )
+    .join('');
+
+  $('btn-play-again').classList.remove('hidden');
+  $('victory-modal').classList.remove('hidden');
+  broadcastTvStateToPhones(engine.getSnapshot());
+}
+
 $('btn-mg-replay').addEventListener('click', () => minigameUI.replayPractice());
 $('btn-mg-next-random')?.addEventListener('click', () => minigameUI.nextRandomPractice());
 $('btn-mg-exit').addEventListener('click', () => minigameUI.exitPractice());
+$('btn-arcade-cup')?.addEventListener('click', () => startPartyCup());
 $('btn-arcade-roulette')?.addEventListener('click', async () => {
   sfx.click();
   const target = MINIGAME_ROSTER[Math.floor(Math.random() * MINIGAME_ROSTER.length)];
@@ -1666,6 +1870,10 @@ $('btn-exit-lobby').addEventListener('click', returnToLobby);
 $('btn-victory-lobby').addEventListener('click', returnToLobby);
 
 $('btn-play-again').addEventListener('click', () => {
+  if (lastVictoryWasCup) {
+    startPartyCup();
+    return;
+  }
   if (!lastLocalMatchConfig) return returnToLobby();
   sfx.click();
   enterGameUI(null);
@@ -1788,9 +1996,9 @@ gamepad.onEvent((evt) => {
     return;
   }
 
-  // Victory screen quick replay/lobby
-  if (engine.phase === 'GAME_OVER') {
-    if (evt.button === 'A' && engine.mode === 'local') $('btn-play-again').click();
+  // Victory screen quick replay/lobby (Board Match or 5-Game Party Cup!)
+  if (engine.phase === 'GAME_OVER' || !$('victory-modal')?.classList.contains('hidden')) {
+    if (evt.button === 'A' && (engine.mode === 'local' || lastVictoryWasCup)) $('btn-play-again').click();
     else if (evt.button === 'B') returnToLobby();
     return;
   }
@@ -2063,7 +2271,7 @@ if (socket) {
       $('btn-speed-toggle').click();
       return;
     }
-    if (engine.phase === 'GAME_OVER' && cmd.slot === 0) {
+    if ((engine.phase === 'GAME_OVER' || !$('victory-modal')?.classList.contains('hidden')) && cmd.slot === 0) {
       if (cmd.action === 'PLAY_AGAIN') $('btn-play-again').click();
       else if (cmd.action === 'RETURN_LOBBY') returnToLobby();
       return;
@@ -2142,6 +2350,8 @@ if (socket) {
         } else if (cmd.action === 'LOBBY_START') {
           $('qr-modal').classList.add('hidden');
           $('btn-start-local').click();
+        } else if (cmd.action === 'LOBBY_START_CUP') {
+          startPartyCup();
         } else if (cmd.action === 'LOBBY_PLAY_MINIGAME') {
           const pickedId =
             cmd.gameId === 'RANDOM'

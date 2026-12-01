@@ -248,9 +248,12 @@ function renderLobbyRemote(state) {
       ${
         lobby.minigames?.length
           ? `<hr class="host-divider" />
-             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px; flex-wrap:wrap;">
                <div class="field-label" style="color:var(--cyan); margin:0;">🎮 QUICK-PLAY 3D MINI-GAMES (${lobby.minigames.length})</div>
-               <button class="ctrl-chip" style="border-color:var(--gold); color:var(--gold); padding:4px 9px; font-size:11px;" data-play-mg="RANDOM">🎲 Surprise Me</button>
+               <div style="display:flex; gap:5px;">
+                 <button class="ctrl-chip" style="border-color:var(--pink); color:#fff; background:rgba(255,42,84,0.28); padding:4px 9px; font-size:11px;" data-start-cup="1">🏆 5-Game Cup</button>
+                 <button class="ctrl-chip" style="border-color:var(--gold); color:var(--gold); padding:4px 9px; font-size:11px;" data-play-mg="RANDOM">🎲 Surprise Me</button>
+               </div>
              </div>
              <div class="grid-2" style="max-height:210px; overflow-y:auto; padding-right:2px;">
                ${lobby.minigames
@@ -329,6 +332,12 @@ function renderLobbyRemote(state) {
     $('btn-ctrl-launch')?.addEventListener('click', () => {
       buzz([30, 30, 60]);
       socket.emit('mobile:control', { action: 'LOBBY_START' });
+    });
+    box.querySelectorAll('[data-start-cup]').forEach((b) => {
+      b.addEventListener('click', () => {
+        buzz([28, 25, 40, 25, 60]);
+        socket.emit('mobile:control', { action: 'LOBBY_START_CUP' });
+      });
     });
     box.querySelectorAll('[data-play-mg]').forEach((b) => {
       b.addEventListener('click', () => {
