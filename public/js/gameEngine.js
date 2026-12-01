@@ -2034,18 +2034,23 @@ export class GameEngine {
     }
   }
 
-  _finishMatch() {
+  async _finishMatch() {
+    const sid = this.sessionId;
     this.phase = 'GAME_OVER';
     if (this.mode === 'local') clearSavedMatch();
     this.scene.setCameraMode('menu');
     sfx.setMusicMode('lobby');
-    sfx.bonusStar();
 
     const pickMax = (metricFn) => {
       const sorted = [...this.players].sort((a, b) => metricFn(b) - metricFn(a));
       const best = metricFn(sorted[0]);
       return best > 0 ? sorted[0] : null;
     };
+
+    const preBonusStandings = [...this.players].sort((a, b) => {
+      if (b.stars !== a.stars) return b.stars - a.stars;
+      return b.flux - a.flux;
+    });
 
     const bonusAwards = [];
     const fluxKing = pickMax((p) => p.stats.totalFluxEarned);
@@ -2079,6 +2084,16 @@ export class GameEngine {
         winner: arcadeKing,
         detail: `${arcadeKing.stats.minigameWins} Showdown win(s)`
       });
+    }
+
+    // Play Dramatic Mario Party / LEGO Party Bonus Star Award Ceremony on the 3D Podium!
+    const allBots = this.players.every((p) => p.isBot);
+    if (this.ui.playBonusStarCeremony && bonusAwards.length > 0) {
+      this.scene.enterVictoryPodium?.(preBonusStandings);
+      await this.ui.playBonusStarCeremony(bonusAwards, this.players, this.hostFastForward || allBots);
+      if (sid !== this.sessionId) return;
+    } else {
+      sfx.bonusStar();
     }
 
     const standings = [...this.players].sort((a, b) => {

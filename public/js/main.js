@@ -720,6 +720,70 @@ const uiCallbacks = {
     minigameUI.showResults(ranking);
   },
 
+  playBonusStarCeremony(bonusAwards = [], players = [], fastMode = false) {
+    const modal = $('bonus-ceremony-modal');
+    const card = $('bonus-ceremony-card');
+    const stepEl = $('bonus-ceremony-step');
+    const iconEl = $('bonus-ceremony-icon');
+    const titleEl = $('bonus-ceremony-title');
+    const winnerEl = $('bonus-ceremony-winner');
+    const detailEl = $('bonus-ceremony-detail');
+    if (!modal || !bonusAwards.length) return Promise.resolve();
+
+    let cancelled = false;
+    let activeTimer = null;
+    const wait = (ms) =>
+      new Promise((res) => {
+        activeTimer = setTimeout(() => {
+          activeTimer = null;
+          res();
+        }, ms);
+      });
+
+    window._bonusCeremonyCancel = () => {
+      cancelled = true;
+      if (activeTimer) clearTimeout(activeTimer);
+      modal.classList.add('hidden');
+      card.classList.remove('awarded');
+    };
+
+    modal.classList.remove('hidden');
+
+    return (async () => {
+      for (let i = 0; i < bonusAwards.length; i++) {
+        if (cancelled) break;
+        const award = bonusAwards[i];
+        card.classList.remove('awarded');
+        stepEl.textContent = `★ BONUS STAR ${i + 1} OF ${bonusAwards.length} ★`;
+        iconEl.textContent = award.icon || '★';
+        titleEl.textContent = award.title || 'BONUS STAR';
+        detailEl.textContent = 'Drumroll... who takes +1 ★?';
+
+        const ticks = fastMode ? 4 : 10;
+        for (let t = 0; t < ticks; t++) {
+          if (cancelled) break;
+          const p = players[t % Math.max(1, players.length)];
+          winnerEl.textContent = p ? p.name : '...';
+          winnerEl.style.color = p ? p.hex : '#fff';
+          sfx.diceTick();
+          await wait(fastMode ? 45 : 70 + t * 14);
+        }
+        if (cancelled) break;
+
+        winnerEl.textContent = `${award.winner.name}  +1 ★`;
+        winnerEl.style.color = award.winner.hex || '#ffe600';
+        detailEl.textContent = award.detail || '+1 Bonus Chaos Star!';
+        card.classList.add('awarded');
+        sfx.bonusStar();
+        scene.spotlightPodiumPlayer?.(award.winner.id, award.winner.hex);
+        await wait(fastMode ? 650 : 1750);
+      }
+      modal.classList.add('hidden');
+      card.classList.remove('awarded');
+      window._bonusCeremonyCancel = null;
+    })();
+  },
+
   hideMinigame() {
     minigameUI.hide(engine.players);
     if (engine.phase !== 'IDLE') $('game-hud').classList.remove('hidden');
@@ -1016,7 +1080,9 @@ function returnToLobby() {
   $('star-modal').classList.add('hidden');
   $('chaos-modal').classList.add('hidden');
   if (window._rouletteCancel) window._rouletteCancel();
+  if (window._bonusCeremonyCancel) window._bonusCeremonyCancel();
   $('roulette-modal')?.classList.add('hidden');
+  $('bonus-ceremony-modal')?.classList.add('hidden');
   $('victory-modal').classList.add('hidden');
   $('legend-panel').classList.add('hidden');
   $('game-hud').classList.add('hidden');

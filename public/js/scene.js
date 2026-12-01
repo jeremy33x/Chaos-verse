@@ -2494,15 +2494,62 @@ export class ChaosScene {
     };
   }
 
-  playMatchIntro(starTileId, durationMs = 1850) {
+  playMatchIntro(starTileId, durationMs = 2600) {
     const t = this.board.tiles[starTileId] || this.board.tiles[0];
-    this.currentCamPos.set(0, 36, 46);
+    const wScale = this.board?.worldScale || 1.0;
+    const startDist = 42 * (0.6 + wScale * 0.4);
+    this.currentCamPos.set(-startDist * 0.45, 32 * (0.7 + wScale * 0.3), startDist);
+
+    const act1Dur = Math.round(durationMs * 0.5);
+    const act2Dur = Math.max(600, durationMs - act1Dur);
+
+    // Act 1: Dramatic high sweeping fly-over across the sculpted 3D biome diorama!
     this.cinematicFocus = {
-      pos: new THREE.Vector3(t.x * 0.45, t.y + 1.2, t.z * 0.45),
+      pos: new THREE.Vector3(0, 1.5, 0),
       startTime: performance.now(),
-      endTime: performance.now() + durationMs,
-      startYaw: -0.9
+      endTime: performance.now() + act1Dur,
+      startYaw: -0.95
     };
+
+    // Act 2: Swoop straight onto the First Chaos Star descending from the sky!
+    const starOriginY = t.y;
+    if (this.starGroup) {
+      this.starGroup.position.set(t.x, starOriginY + 14, t.z);
+      this.starGroup.scale.setScalar(0.5);
+    }
+
+    this.activeAnimations.push({
+      startTime: performance.now(),
+      duration: act1Dur,
+      update: () => {},
+      done: () => {
+        if (this.minigameActive) return;
+        this.cinematicFocus = {
+          pos: new THREE.Vector3(t.x, t.y + 1.8, t.z),
+          startTime: performance.now(),
+          endTime: performance.now() + act2Dur,
+          startYaw: this.userYaw + 0.35
+        };
+        this.activeAnimations.push({
+          startTime: performance.now(),
+          duration: act2Dur,
+          update: (p) => {
+            if (!this.starGroup) return;
+            const ease = 1 - Math.pow(1 - p, 3);
+            this.starGroup.position.set(t.x, starOriginY + (1 - ease) * 14, t.z);
+            this.starGroup.scale.setScalar(0.5 + 0.5 * ease);
+          },
+          done: () => {
+            if (this.starGroup) {
+              this.starGroup.position.set(t.x, starOriginY, t.z);
+              this.starGroup.scale.setScalar(1);
+            }
+            this.spawnBurst(starTileId, 0xffe600, 34);
+            this.spawnShockwave(starTileId, '#ffe600');
+          }
+        });
+      }
+    });
   }
 
   setOverdrive(enabled) {
@@ -2713,6 +2760,16 @@ export class ChaosScene {
         this.spawn3DBurst({ x: fx, y: fy, z: fz }, col, 26);
       }
     };
+  }
+
+  spotlightPodiumPlayer(playerIdx, hexColor = '#ffe600') {
+    const pv = this.playerVisuals[playerIdx];
+    if (!pv) return;
+    const pos = pv.group.position.clone();
+    pv.poseMode = 'celebrate';
+    this.spawn3DBurst({ x: pos.x, y: pos.y + 2.2, z: pos.z }, 0xffe600, 36);
+    this.spawn3DShockwave({ x: pos.x, y: pos.y + 0.1, z: pos.z }, hexColor);
+    this.triggerShake(0.28, 0.22);
   }
 
   exitMinigameStage(restorePlayers = null) {

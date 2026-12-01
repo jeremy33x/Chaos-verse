@@ -353,7 +353,14 @@ export class ArcadeMinigameController {
     const towerMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.55 });
     const lampMat = new THREE.MeshStandardMaterial({ color: pal.accent || pal.rim, emissive: pal.accent || pal.rim, emissiveIntensity: 1.7 });
 
-    // 8 Illuminated Stadium Light Pylons
+    // 8 Illuminated Stadium Light Pylons + Volumetric Floodlight Beams!
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: pal.accent || pal.rim,
+      transparent: true,
+      opacity: 0.085,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
     const count = 8;
     for (let i = 0; i < count; i++) {
       const ang = (i / count) * Math.PI * 2 + 0.25;
@@ -361,9 +368,46 @@ export class ArcadeMinigameController {
       const z = Math.sin(ang) * radius;
       const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.5, 9.2, 8), towerMat);
       tower.position.set(x, 2.4, z);
-      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 8), lampMat);
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.62, 10, 8), lampMat);
       lamp.position.set(x, 7.2, z);
       group.add(tower, lamp);
+
+      if (i % 2 === 0) {
+        // Volumetric halogen floodlight cone angling inward toward arena center!
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(3.4, 11.5, 14, 1, true), beamMat);
+        cone.position.set(x * 0.72, 3.6, z * 0.72);
+        cone.lookAt(0, 0, 0);
+        cone.rotateX(-Math.PI / 2);
+        group.add(cone);
+      }
+    }
+
+    // Gleaming 3D Overhead Stadium Jumbotron Arch spanning the back edge of the arena!
+    const archMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.3, metalness: 0.75 });
+    const archTrimMat = new THREE.MeshBasicMaterial({ color: pal.rim });
+    const archSpan = Math.min(20, radius * 1.15);
+    const archZ = -radius * 0.88;
+    const archL = new THREE.Mesh(new THREE.BoxGeometry(0.65, 10.5, 0.65), archMat);
+    archL.position.set(-archSpan / 2, 3.4, archZ);
+    const archR = new THREE.Mesh(new THREE.BoxGeometry(0.65, 10.5, 0.65), archMat);
+    archR.position.set(archSpan / 2, 3.4, archZ);
+    const archTop = new THREE.Mesh(new THREE.BoxGeometry(archSpan + 1.2, 1.35, 0.85), archMat);
+    archTop.position.set(0, 8.8, archZ);
+    const archStrip = new THREE.Mesh(new THREE.BoxGeometry(archSpan + 0.6, 0.24, 0.96), archTrimMat);
+    archStrip.position.set(0, 8.2, archZ);
+    group.add(archL, archR, archTop, archStrip);
+
+    // Festive Colored Pennant Flags around the Upper Stadium Ring!
+    const flagCols = [0xffe600, 0x00e5ff, 0xff2a54, 0x00ff9d, 0xbd00ff];
+    for (let f = 0; f < 16; f++) {
+      const fa = (f / 16) * Math.PI * 2;
+      const flag = new THREE.Mesh(
+        new THREE.ConeGeometry(0.5, 1.15, 3),
+        new THREE.MeshBasicMaterial({ color: flagCols[f % flagCols.length] })
+      );
+      flag.rotation.x = Math.PI;
+      flag.position.set(Math.cos(fa) * (radius + 0.55), 6.2, Math.sin(fa) * (radius + 0.55));
+      group.add(flag);
     }
 
     // Floating Stadium Bleacher Rim + Cheering Crowd Orbs!
@@ -804,14 +848,42 @@ export class ArcadeMinigameController {
     this.dom.timer?.classList?.remove('urgent');
     sfx.bonus();
 
-    // 3D Victory Celebration Burst above the #1 Winner!
+    // 3D Victory Celebration Spotlight, Cheering Pose & Live Confetti Tick above the #1 Winner!
     const sortedPilots = [...this.allPilots].sort((a, b) => (scoreMap.get(b.id) ?? 0) - (scoreMap.get(a.id) ?? 0));
     const topWinner = sortedPilots[0];
-    if (topWinner && this.scene?.playerVisuals?.[topWinner.id]) {
-      const wp = this.scene.playerVisuals[topWinner.id].group.position;
-      this.scene.spawn3DBurst({ x: wp.x, y: Math.max(1.2, wp.y + 1.5), z: wp.z }, 0xffe600, 38);
-      this.scene.spawn3DShockwave({ x: wp.x, y: Math.max(0.2, wp.y), z: wp.z }, topWinner.hex);
-      this._spawnPopup(wp.x, Math.max(2.6, wp.y + 2.6), wp.z, `🏆 ${topWinner.name} WINS!`, '#ffe600');
+    const winnerPv = topWinner ? this.scene?.playerVisuals?.[topWinner.id] : null;
+    if (topWinner && winnerPv) {
+      const wp = winnerPv.group.position;
+      const baseY = wp.y;
+      winnerPv.poseMode = 'celebrate';
+      this.scene.spawn3DBurst({ x: wp.x, y: Math.max(1.2, baseY + 1.5), z: wp.z }, 0xffe600, 40);
+      this.scene.spawn3DShockwave({ x: wp.x, y: Math.max(0.2, baseY), z: wp.z }, topWinner.hex);
+      this._spawnPopup(wp.x, Math.max(2.6, baseY + 2.6), wp.z, `🏆 ${topWinner.name} WINS!`, '#ffe600');
+
+      const spotBeam = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.15, 2.1, 16, 18, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xffe600, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })
+      );
+      spotBeam.position.set(wp.x, baseY + 8, wp.z);
+      this.scene.minigameGroup?.add(spotBeam);
+
+      let celebTimer = 0.55;
+      const celebCols = [0xffe600, 0x00e5ff, 0xff2a54, 0x00ff9d];
+      this.scene.onMinigameTick = (dt, elapsed) => {
+        this._tickJuice(dt, elapsed);
+        winnerPv.group.position.y = baseY + Math.abs(Math.sin(elapsed * 5.2)) * 1.15;
+        winnerPv.group.rotation.y += dt * 3.4;
+        celebTimer -= dt;
+        if (celebTimer <= 0) {
+          celebTimer = 0.72;
+          const col = celebCols[Math.floor(Math.random() * celebCols.length)];
+          this.scene.spawn3DBurst(
+            { x: wp.x + (Math.random() - 0.5) * 3.2, y: baseY + 2.8, z: wp.z + (Math.random() - 0.5) * 3.2 },
+            col,
+            18
+          );
+        }
+      };
     }
 
     const p0 = this.localHumans[0] || this.allPilots[0];

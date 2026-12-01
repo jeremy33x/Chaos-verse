@@ -1884,6 +1884,62 @@ body {
   color: var(--gold);
 }
 
+/* ==================== BONUS STAR AWARD CEREMONY ==================== */
+#bonus-ceremony-modal {
+  align-items: flex-end;
+  padding-bottom: 34px;
+  background: linear-gradient(180deg, rgba(4, 6, 16, 0.08) 0%, rgba(4, 6, 16, 0.72) 72%);
+  backdrop-filter: none;
+  z-index: 48;
+}
+
+.bonus-ceremony-card {
+  width: 100%;
+  max-width: 540px;
+  background: linear-gradient(180deg, rgba(16, 20, 46, 0.94), rgba(8, 10, 26, 0.96));
+  border: 2.5px solid #e0aaff;
+  border-radius: 22px;
+  padding: 20px 26px 22px;
+  text-align: center;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.76), 0 0 48px rgba(189, 0, 255, 0.35);
+  transition: border-color 0.2s, box-shadow 0.25s;
+}
+
+.bonus-ceremony-card.awarded {
+  border-color: var(--gold);
+  box-shadow: 0 24px 68px rgba(0, 0, 0, 0.82), 0 0 72px rgba(255, 230, 0, 0.62);
+  animation: rouletteSlam 0.42s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+.bonus-ceremony-icon {
+  font-size: 46px;
+  line-height: 1;
+  margin: 8px 0 4px;
+}
+
+.bonus-ceremony-title {
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #e0aaff;
+}
+
+.bonus-ceremony-winner {
+  font-size: 32px;
+  font-weight: 900;
+  letter-spacing: 1.4px;
+  color: #fff;
+  margin: 8px 0 4px;
+  text-shadow: 0 3px 16px rgba(0, 0, 0, 0.8);
+}
+
+.bonus-ceremony-detail {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--gold);
+}
+
 @media (max-width: 860px) {
   #lobby-screen { padding: 10px; justify-content: center; }
   .lobby-card { padding: 16px 14px; max-height: calc(100vh - 20px); }
