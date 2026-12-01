@@ -659,7 +659,7 @@ const uiCallbacks = {
 
     card.classList.remove('roulette-locked');
     topPill.textContent = crowdVoted ? '🗳️ CROWD VOTE WINNER!' : '🎰 MINI-GAME ROULETTE';
-    subEl.textContent = crowdVoted ? 'Spectators locked in the stadium!' : 'Spinning the 40-Game 3D Stadium Wheel...';
+    subEl.textContent = crowdVoted ? 'Spectators locked in the stadium!' : 'Spinning the 48-Game 3D Stadium Wheel...';
     ctrlEl.innerHTML = '';
     modal.classList.remove('hidden');
 
@@ -1162,11 +1162,23 @@ function launchPracticeMinigame(gameId) {
   );
 }
 
+let activeArcadeCategory = 'ALL';
+function matchesArcadeCat(g, cat) {
+  if (cat === 'ALL') return true;
+  const b = (g.badge || '').toUpperCase();
+  if (cat === 'BATTLE') return /BATTLE|KNOCKOUT|TAG|ARENA|TRON|FIGHT|TERRITORY|AREA/.test(b);
+  if (cat === 'SURVIVAL') return /SURVIVAL|DODGE|CHASE|CLIMB|BELT|BALANCE|CLASSIC|HEIST/.test(b);
+  if (cat === 'SPORTS') return /SPORTS|RACE|AIM|SKILL|PRECISION|PINBALL|FISHING|DROP|SURF|COLLECT|LOOT|HUNT|RUSH|FREEFALL|ARCADE/.test(b);
+  if (cat === 'REFLEX') return /REFLEX|QUIZ|MASH|RHYTHM|MEMORY|STOP|JUMP/.test(b);
+  return true;
+}
+
 function renderArcadeRoster() {
   profile = loadProfile();
   const bests = profile.arcadeBest || {};
   const grid = $('arcade-roster-grid');
-  grid.innerHTML = MINIGAME_ROSTER.map((g) => {
+  const list = MINIGAME_ROSTER.filter((g) => matchesArcadeCat(g, activeArcadeCategory));
+  grid.innerHTML = list.map((g) => {
     const best = bests[g.id] || 0;
     const medal = getMedalForScore(best);
     const bestLabel = best > 0 ? `${medal ? medal.icon : ''} BEST ${best}` : g.badge;
@@ -1184,6 +1196,20 @@ function renderArcadeRoster() {
     btn.addEventListener('click', () => launchPracticeMinigame(btn.dataset.gameId));
   });
 }
+
+document.querySelectorAll('.arcade-filter-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    sfx.click();
+    activeArcadeCategory = btn.dataset.cat || 'ALL';
+    document.querySelectorAll('.arcade-filter-btn').forEach((b) => {
+      const on = b === btn;
+      b.classList.toggle('active', on);
+      b.style.borderColor = on ? 'var(--cyan)' : '';
+      b.style.color = on ? 'var(--cyan)' : '';
+    });
+    renderArcadeRoster();
+  });
+});
 
 $('btn-mg-replay').addEventListener('click', () => minigameUI.replayPractice());
 $('btn-mg-next-random')?.addEventListener('click', () => minigameUI.nextRandomPractice());
@@ -1692,7 +1718,7 @@ gamepad.onEvent((evt) => {
       ? count > 1
         ? `🎮 ${count} XBOX CONTROLLERS CONNECTED`
         : '🎮 XBOX CONTROLLER CONNECTED'
-      : '8 Worlds · 40 3D Mini-Games · 2v2 Ready';
+      : '8 Worlds · 48 3D Mini-Games · 2v2 Ready';
     if (evt.connected) {
       uiCallbacks.showBanner(count > 1 ? `🎮 ${count} CONTROLLERS CONNECTED!` : '🎮 CONTROLLER CONNECTED!', '#00ff9d');
     }

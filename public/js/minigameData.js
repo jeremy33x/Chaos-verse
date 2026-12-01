@@ -444,6 +444,94 @@ export const MINIGAME_ROSTER = [
     color: '#a855f7',
     controlMode: 'STICK',
     actionLabel: '⚡ FLIP'
+  },
+  {
+    id: 'SKATE_HALFPIPE',
+    title: 'NEON TRICK HALFPIPE',
+    shortName: 'Trick Halfpipe',
+    icon: '🛹',
+    subtitle: 'Carve the curved 3D halfpipe walls & LAUNCH off the lips to spin through Gold Trick Rings!',
+    badge: '3D · SPORTS',
+    color: '#00e5ff',
+    controlMode: 'STICK',
+    actionLabel: '🦘 TRICK'
+  },
+  {
+    id: 'PIZZA_DELIVERY',
+    title: 'TURBO CHEF ORDER DASH',
+    shortName: 'Chef Dash',
+    icon: '🍕',
+    subtitle: 'Sprint to the called ingredient station, grab the order & DASH back to the center bell first!',
+    badge: '3D · RUSH',
+    color: '#ff2a54',
+    controlMode: 'STICK',
+    actionLabel: '💨 DASH'
+  },
+  {
+    id: 'MEGA_BOWLING',
+    title: 'GIANT 3D MECH BOWLING',
+    shortName: 'Mech Bowling',
+    icon: '🎳',
+    subtitle: 'Aim down your glowing bowling alley & ROLL plasma spheres to smash flying-pin Strikes!',
+    badge: '3D · SPORTS',
+    color: '#f59e0b',
+    controlMode: 'STICK',
+    actionLabel: '🎳 ROLL'
+  },
+  {
+    id: 'TIDAL_SURF',
+    title: 'TSUNAMI WAVE RIDER',
+    shortName: 'Wave Rider',
+    icon: '🌊',
+    subtitle: 'Surf a rolling 3D ocean swell! Collect Gold Pearls & HOP over drifting red sea-mines!',
+    badge: '3D · SURF',
+    color: '#38bdf8',
+    controlMode: 'STICK',
+    actionLabel: '🦘 HOP'
+  },
+  {
+    id: 'BOXING_RING',
+    title: 'KNOCKOUT BOXING RING',
+    shortName: 'Boxing Ring',
+    icon: '🥊',
+    subtitle: 'Step into the glowing roped championship ring! Land power punches & bounce rivals off the ropes!',
+    badge: '3D · BATTLE',
+    color: '#ff2a54',
+    controlMode: 'STICK',
+    actionLabel: '🥊 PUNCH'
+  },
+  {
+    id: 'MAGNET_HEIST',
+    title: 'GANTRY CLAW VAULT HEIST',
+    shortName: 'Claw Heist',
+    icon: '🧲',
+    subtitle: 'Steer your overhead 3D crane claw over Gold Bars & Gems and DROP to hoist the vault loot!',
+    badge: '3D · SKILL',
+    color: '#ffe600',
+    controlMode: 'STICK',
+    actionLabel: '🧲 DROP'
+  },
+  {
+    id: 'LASER_MAZE',
+    title: 'VAULT LASER-GRID HEIST',
+    shortName: 'Laser Vault',
+    icon: '💎',
+    subtitle: 'Leap over sweeping red security lasers, grab the Diamond Core & sprint back to deposit it!',
+    badge: '3D · HEIST',
+    color: '#00e5ff',
+    controlMode: 'STICK',
+    actionLabel: '🦘 JUMP'
+  },
+  {
+    id: 'TRAIN_ROOFTOP',
+    title: 'HYPER-TRAIN ROOFTOP RUSH',
+    shortName: 'Train Rush',
+    icon: '🚂',
+    subtitle: 'Sprint atop a speeding 3D bullet train! Leap over rushing tunnel warning beams & grab Gold Cases!',
+    badge: '3D · CHASE',
+    color: '#f97316',
+    controlMode: 'STICK',
+    actionLabel: '🦘 JUMP'
   }
 ];
 
