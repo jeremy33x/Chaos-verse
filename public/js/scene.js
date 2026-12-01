@@ -852,6 +852,183 @@ export class ChaosScene {
     }
   }
 
+  // ==================== ORGANIC INTERIOR BOARD DIORAMA PROPS ====================
+  // Scatters Mario/Pummel/LEGO-style 3D props into open pockets INSIDE the board roads (never overlapping tiles!)
+  _buildInteriorDioramaProps(biome, wScale = 1.0) {
+    if (!this.board?.tiles?.length) return;
+    const tiles = this.board.tiles;
+    const maxR = 22 * wScale;
+    const step = 5.4 * Math.min(1.5, wScale);
+    const placed = [];
+
+    // Deterministic organic candidate grid
+    let seed = (this.board.boardSeed || 1337) >>> 0;
+    const nextRand = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+
+    const candidates = [];
+    for (let gx = -maxR; gx <= maxR; gx += step) {
+      for (let gz = -maxR; gz <= maxR; gz += step) {
+        const px = gx + (nextRand() - 0.5) * 2.2;
+        const pz = gz + (nextRand() - 0.5) * 2.2;
+        if (Math.hypot(px, pz) < 4.5) continue; // Keep central landmark clear
+        const tooCloseTile = tiles.some((t) => Math.hypot(t.x - px, t.z - pz) < 5.0);
+        if (!tooCloseTile) candidates.push({ x: px, z: pz });
+      }
+    }
+
+    // Shuffle and pick up to 14 well-spaced interior scenic props!
+    candidates.sort(() => nextRand() - 0.5);
+    const chosen = [];
+    for (const c of candidates) {
+      if (chosen.length >= 14) break;
+      if (chosen.some((p) => Math.hypot(p.x - c.x, p.z - c.z) < 7.2)) continue;
+      chosen.push(c);
+    }
+
+    chosen.forEach((pt, idx) => {
+      const g = new THREE.Group();
+      g.position.set(pt.x, -3.6, pt.z);
+      g.rotation.y = nextRand() * Math.PI * 2;
+
+      if (biome === 'tropical') {
+        const sand = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.7, 2.5, 1.4, 8),
+          new THREE.MeshStandardMaterial({ color: 0xf4d58d, roughness: 0.85 })
+        );
+        sand.position.y = 0.7;
+        g.add(sand);
+        if (idx % 2 === 0) {
+          const trunk = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.16, 0.28, 3.8, 6),
+            new THREE.MeshStandardMaterial({ color: 0x8d5524, roughness: 0.9 })
+          );
+          trunk.position.y = 3.1;
+          trunk.rotation.z = 0.12;
+          g.add(trunk);
+          const leafMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.6 });
+          for (let f = 0; f < 4; f++) {
+            const fa = (f / 4) * Math.PI * 2;
+            const frond = new THREE.Mesh(new THREE.ConeGeometry(0.55, 2.1, 5), leafMat);
+            frond.position.set(Math.cos(fa) * 0.9, 4.9, Math.sin(fa) * 0.9);
+            frond.rotation.z = Math.cos(fa) * -1.05;
+            frond.rotation.x = Math.sin(fa) * 1.05;
+            g.add(frond);
+          }
+        } else {
+          // Glowing Tiki Torch!
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 3.2, 6), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+          pole.position.y = 2.6;
+          const flame = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
+          flame.position.y = 4.4;
+          g.add(pole, flame);
+        }
+      } else if (biome === 'frost') {
+        const snowMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 });
+        if (idx % 2 === 0) {
+          // Cute 3D Snowman!
+          const b1 = new THREE.Mesh(new THREE.SphereGeometry(1.05, 10, 8), snowMat); b1.position.y = 1.6;
+          const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.72, 10, 8), snowMat); b2.position.y = 2.9;
+          const nose = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.55, 6), new THREE.MeshStandardMaterial({ color: 0xf97316 }));
+          nose.rotation.x = Math.PI / 2;
+          nose.position.set(0, 2.95, 0.78);
+          g.add(b1, b2, nose);
+        } else {
+          const pine = new THREE.Mesh(new THREE.ConeGeometry(1.3, 4.2, 7), new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.75 }));
+          pine.position.y = 2.8;
+          const cap = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.5, 7), snowMat);
+          cap.position.y = 4.3;
+          g.add(pine, cap);
+        }
+      } else if (biome === 'volcano') {
+        const spire = new THREE.Mesh(
+          new THREE.ConeGeometry(1.5, 4.8, 5),
+          new THREE.MeshStandardMaterial({ color: 0x291512, roughness: 0.9 })
+        );
+        spire.position.y = 2.4;
+        const crystal = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.65, 0),
+          new THREE.MeshStandardMaterial({ color: 0xff5500, emissive: 0xff3b00, emissiveIntensity: 1.5 })
+        );
+        crystal.position.y = 4.9;
+        g.add(spire, crystal);
+      } else if (biome === 'sky') {
+        const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92 });
+        for (let c = 0; c < 3; c++) {
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(1.2, 10, 8), cloudMat);
+          puff.position.set((c - 1) * 0.9, 1.6, 0);
+          g.add(puff);
+        }
+        const pillar = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.32, 0.38, 3.4, 10),
+          new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 })
+        );
+        pillar.position.y = 3.4;
+        const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+        orb.position.y = 5.4;
+        g.add(pillar, orb);
+      } else if (biome === 'haunted') {
+        if (idx % 2 === 0) {
+          const pump = new THREE.Mesh(
+            new THREE.SphereGeometry(1.05, 10, 8),
+            new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xea580c, emissiveIntensity: 0.8 })
+          );
+          pump.scale.set(1.15, 0.85, 1.15);
+          pump.position.y = 1.6;
+          g.add(pump);
+        } else {
+          const stone = new THREE.Mesh(
+            new THREE.BoxGeometry(1.4, 2.6, 0.45),
+            new THREE.MeshStandardMaterial({ color: 0x3f3754, roughness: 0.9 })
+          );
+          stone.position.y = 2.1;
+          stone.rotation.z = 0.08;
+          const wisp = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), new THREE.MeshBasicMaterial({ color: 0x4ade80 }));
+          wisp.position.set(0, 3.8, 0);
+          g.add(stone, wisp);
+        }
+      } else if (biome === 'candy') {
+        const cols = [0xff4da6, 0x2dd4bf, 0xfbbf24, 0xc084fc];
+        const col = cols[idx % cols.length];
+        if (idx % 2 === 0) {
+          const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 3.6, 8), new THREE.MeshStandardMaterial({ color: 0xffffff }));
+          stick.position.y = 2.5;
+          const head = new THREE.Mesh(
+            new THREE.CylinderGeometry(1.2, 1.2, 0.36, 16),
+            new THREE.MeshStandardMaterial({ color: col, roughness: 0.25 })
+          );
+          head.rotation.x = Math.PI / 2;
+          head.position.y = 4.6;
+          g.add(stick, head);
+        } else {
+          const gum = new THREE.Mesh(
+            new THREE.SphereGeometry(1.5, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+            new THREE.MeshStandardMaterial({ color: col, roughness: 0.35 })
+          );
+          gum.position.y = 1.0;
+          gum.scale.y = 1.3;
+          g.add(gum);
+        }
+      } else {
+        const col = idx % 2 === 0 ? 0x00e5ff : 0xff00c8;
+        const spire = new THREE.Mesh(
+          new THREE.BoxGeometry(1.2, 4.6, 1.2),
+          new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.3, metalness: 0.8 })
+        );
+        spire.position.y = 2.4;
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.08, 8, 20), new THREE.MeshBasicMaterial({ color: col }));
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = 4.5;
+        g.add(spire, ring);
+      }
+
+      this.sceneryGroup.add(g);
+      placed.push(pt);
+    });
+  }
+
   // ==================== DYNAMIC MULTI-BOARD BUILDER ====================
   loadBoard(boardId, boardSize = 'standard', seed = null) {
     this.board = getBoard(boardId, boardSize, seed);
@@ -921,6 +1098,7 @@ export class ChaosScene {
         child.position.z *= wScale;
       });
     }
+    this._buildInteriorDioramaProps(this.board.biome, wScale);
 
     // Configure Live Biome Weather Particles
     if (this.weatherMat) {

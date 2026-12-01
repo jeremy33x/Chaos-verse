@@ -317,6 +317,14 @@ export const GAMES_GROUP_A = {
     ctrl.scene.enterMinigameStage({ x: 0, y: 19.0, z: 18.2 }, { x: 0, y: 0, z: 0.4 }, ctrl.allPilots);
     ctrl._buildStadiumBackdrop(14.0, pal);
 
+    // Shimmering glowing Abyss Depth Plane below the floating slabs!
+    const abyss = new THREE.Mesh(
+      new THREE.CylinderGeometry(16, 16, 0.5, 32),
+      new THREE.MeshStandardMaterial({ color: pal.rim, emissive: pal.rim, emissiveIntensity: 0.55, transparent: true, opacity: 0.32 })
+    );
+    abyss.position.y = -6.8;
+    ctrl.scene.minigameGroup.add(abyss);
+
     const cells = [];
     const baseMatA = new THREE.MeshStandardMaterial({ color: pal.tile, roughness: 0.38, metalness: 0.16 });
     const baseMatB = new THREE.MeshStandardMaterial({ color: pal.deckAlt, roughness: 0.42, metalness: 0.16 });
@@ -843,9 +851,20 @@ export const GAMES_GROUP_A = {
       vz: 0,
       dashCd: 0,
       stun: 0,
+      magnetTimer: 0,
       coins: 0,
       shadow: ctrl._createDropShadow(0.95)
     }));
+
+    // Floating 3D Coin Magnet Power-Up (spawns at 5s!)
+    const magnetMesh = new THREE.Mesh(
+      new THREE.TorusGeometry(0.65, 0.22, 10, 20, Math.PI * 1.45),
+      new THREE.MeshStandardMaterial({ color: 0xff00c8, emissive: 0xff00c8, emissiveIntensity: 1.5, metalness: 0.5 })
+    );
+    magnetMesh.visible = false;
+    ctrl.scene.minigameGroup.add(magnetMesh);
+    let magnetActive = false;
+    let magnetSpawned = false;
 
     const items = [];
     const spawnLoot = (kind, fx = null, fz = null) => {
@@ -897,6 +916,19 @@ export const GAMES_GROUP_A = {
       if (!ctrl.active) return;
       elapsed += dt;
 
+      // Spawn Coin Magnet Power-Up at 5.5s!
+      if (!magnetSpawned && elapsed >= 5.5) {
+        magnetSpawned = true;
+        magnetActive = true;
+        magnetMesh.position.set((Math.random() - 0.5) * 8, 1.2, (Math.random() - 0.5) * 6);
+        magnetMesh.visible = true;
+        ctrl.scene.spawn3DShockwave({ x: magnetMesh.position.x, y: 0.15, z: magnetMesh.position.z }, '#ff00c8');
+      }
+      if (magnetActive) {
+        magnetMesh.rotation.y += 4.5 * dt;
+        magnetMesh.position.y = 1.2 + Math.sin(elapsed * 6) * 0.25;
+      }
+
       // Mid-match Jackpot Chest Drop!
       if (!jackpotDropped && elapsed >= DURATION * 0.5) {
         jackpotDropped = true;
@@ -924,6 +956,29 @@ export const GAMES_GROUP_A = {
 
       racers.forEach((r) => {
         if (r.dashCd > 0) r.dashCd -= dt;
+        if (r.magnetTimer > 0) {
+          r.magnetTimer -= dt;
+          items.forEach((it) => {
+            if (it.kind === 'bomb') return;
+            const dxm = r.x - it.x;
+            const dzm = r.z - it.z;
+            const dm = Math.hypot(dxm, dzm);
+            if (dm < 6.2 && dm > 0.1) {
+              it.x += (dxm / dm) * 11.5 * dt;
+              it.z += (dzm / dm) * 11.5 * dt;
+              it.mesh.position.x = it.x;
+              it.mesh.position.z = it.z;
+            }
+          });
+        }
+        if (magnetActive && Math.hypot(r.x - magnetMesh.position.x, r.z - magnetMesh.position.z) < 1.6) {
+          magnetActive = false;
+          magnetMesh.visible = false;
+          r.magnetTimer = 4.8;
+          sfx.star();
+          ctrl.scene.spawn3DBurst({ x: r.x, y: 1.2, z: r.z }, 0xff00c8, 22);
+          ctrl._spawnPopup(r.x, 2.5, r.z, '🧲 MAGNET!', '#ff00c8');
+        }
         if (r.stun > 0) {
           r.stun -= dt;
           r.vx *= Math.pow(0.05, dt);
@@ -1500,6 +1555,20 @@ export const GAMES_GROUP_A = {
       ctrl.scene.minigameGroup.add(col);
     });
 
+    // 4 Glowing Corner Spring Jump-Pads to launch clear across the arena!
+    const springs = [
+      { x: -7.5, z: -5.4 },
+      { x: 7.5, z: -5.4 },
+      { x: -7.5, z: 5.4 },
+      { x: 7.5, z: 5.4 }
+    ];
+    const springMat = new THREE.MeshStandardMaterial({ color: 0x00ff9d, emissive: 0x00ff9d, emissiveIntensity: 1.4 });
+    springs.forEach((sp) => {
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.3, 0.22, 16), springMat);
+      pad.position.set(sp.x, 0.12, sp.z);
+      ctrl.scene.minigameGroup.add(pad);
+    });
+
     // Floating 3D Pulsing Chaos Bomb + Danger Ring
     const bombGroup = new THREE.Group();
     const bombBody = new THREE.Mesh(
@@ -1627,6 +1696,18 @@ export const GAMES_GROUP_A = {
           if (pd < p.r + 0.9 && pd > 0.01) {
             r.x = p.x + (px / pd) * (p.r + 0.9);
             r.z = p.z + (pz / pd) * (p.r + 0.9);
+          }
+        });
+
+        // Corner Spring Jump-Pad launch!
+        springs.forEach((sp) => {
+          if (Math.hypot(r.x - sp.x, r.z - sp.z) < 1.35) {
+            const toCenterD = Math.max(0.1, Math.hypot(r.x, r.z));
+            r.vx = (-r.x / toCenterD) * 24.0;
+            r.vz = (-r.z / toCenterD) * 24.0;
+            sfx.hop();
+            ctrl.scene.spawn3DShockwave({ x: sp.x, y: 0.2, z: sp.z }, '#00ff9d');
+            ctrl._spawnPopup(sp.x, 2.2, sp.z, '🦘 SPRING!', '#00ff9d');
           }
         });
 

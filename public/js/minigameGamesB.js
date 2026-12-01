@@ -429,13 +429,19 @@ export const GAMES_GROUP_B = {
     road.receiveShadow = true;
     ctrl.scene.minigameGroup.add(road);
 
-    // Glowing Side Guardrails
+    // Glowing Side Guardrails + 11 Overhead 3D Neon Speed Arches!
     const railMat = new THREE.MeshStandardMaterial({ color: pal.rim, emissive: pal.rim, emissiveIntensity: 1.1 });
     [-TRACK_W / 2 - 0.25, TRACK_W / 2 + 0.25].forEach((rx) => {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.9, TRACK_LEN + 30), railMat);
       rail.position.set(rx, 0.45, -TRACK_LEN / 2 + 8);
       ctrl.scene.minigameGroup.add(rail);
     });
+    const speedArchMat = new THREE.MeshStandardMaterial({ color: pal.accent || 0x00e5ff, emissive: pal.accent || 0x00e5ff, emissiveIntensity: 1.3 });
+    for (let az = -15; az > -TRACK_LEN; az -= 19) {
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(TRACK_W / 2 + 0.5, 0.2, 8, 28, Math.PI), speedArchMat);
+      arch.position.set(0, 0.4, az);
+      ctrl.scene.minigameGroup.add(arch);
+    }
 
     // Checkered 3D Finish Arch at z = -TRACK_LEN
     const archTex = ctrl._makeFloorTexture('checker', 0xffffff, 0x111827, 0xffe600);
@@ -1372,6 +1378,14 @@ export const GAMES_GROUP_B = {
       );
       pMesh.position.set(px, py - 0.33, pz);
       ctrl.scene.minigameGroup.add(pMesh);
+      // Glowing guide beacon ring on each stepping stone so climb route is crystal clear!
+      const pRing = new THREE.Mesh(
+        new THREE.TorusGeometry(pr * 0.94, 0.08, 8, 22),
+        new THREE.MeshBasicMaterial({ color: i === STEPS ? 0xffe600 : 0x00ff9d })
+      );
+      pRing.rotation.x = Math.PI / 2;
+      pRing.position.set(px, py + 0.02, pz);
+      ctrl.scene.minigameGroup.add(pRing);
       platforms.push({ x: px, y: py, z: pz, r: pr, mesh: pMesh });
     }
 

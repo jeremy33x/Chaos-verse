@@ -728,7 +728,8 @@ export class ArcadeMinigameController {
             this.dom.signalBanner.classList.remove('hidden');
             this.dom.signalBanner.style.color = step === 0 ? '#00ff9d' : '#ffe600';
             this.dom.signalBanner.style.borderColor = step === 0 ? '#00ff9d' : '#ffe600';
-            this.dom.signalBanner.textContent = step === 0 ? '⚡ GO!' : `⏱️ ${step}...`;
+            const actHint = this.gameMeta?.actionLabel ? ` · [A] ${this.gameMeta.actionLabel}` : '';
+            this.dom.signalBanner.textContent = step === 0 ? '⚡ GO!' : step === 3 ? `⏱️ 3${actHint}` : `⏱️ ${step}...`;
           }
           if (step === 0) sfx.quickDrawGo();
           else sfx.diceTick();
@@ -800,7 +801,18 @@ export class ArcadeMinigameController {
     this.padAnswerHandler = null;
     this.dom.signalBanner?.classList.add('hidden');
     this.dom.triviaDeck?.classList.add('hidden');
+    this.dom.timer?.classList?.remove('urgent');
     sfx.bonus();
+
+    // 3D Victory Celebration Burst above the #1 Winner!
+    const sortedPilots = [...this.allPilots].sort((a, b) => (scoreMap.get(b.id) ?? 0) - (scoreMap.get(a.id) ?? 0));
+    const topWinner = sortedPilots[0];
+    if (topWinner && this.scene?.playerVisuals?.[topWinner.id]) {
+      const wp = this.scene.playerVisuals[topWinner.id].group.position;
+      this.scene.spawn3DBurst({ x: wp.x, y: Math.max(1.2, wp.y + 1.5), z: wp.z }, 0xffe600, 38);
+      this.scene.spawn3DShockwave({ x: wp.x, y: Math.max(0.2, wp.y), z: wp.z }, topWinner.hex);
+      this._spawnPopup(wp.x, Math.max(2.6, wp.y + 2.6), wp.z, `🏆 ${topWinner.name} WINS!`, '#ffe600');
+    }
 
     const p0 = this.localHumans[0] || this.allPilots[0];
     const p0Score = Math.max(0, Math.min(100, Math.round(scoreMap.get(p0.id) ?? 50)));
