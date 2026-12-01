@@ -335,7 +335,8 @@ const uiCallbacks = {
   },
 
   renderState(state) {
-    $('hud-board-title').textContent = state.boardName.toUpperCase();
+    const seedTag = state.boardSeed ? ` · #${String(state.boardSeed).slice(-6)}` : '';
+    $('hud-board-title').textContent = `${state.boardName.toUpperCase()}${seedTag}`;
     $('hud-round').textContent = `ROUND ${state.round} / ${state.maxRounds}`;
     $('hud-phase').textContent = PHASE_LABELS[state.phase] || state.phase;
     $('hud-star-loc').textContent = `★ STAR (${state.starCostBase}⚡): ${state.starZoneName.toUpperCase()}`;
@@ -388,6 +389,15 @@ const uiCallbacks = {
         const badges = `${p.hasShield ? '<span title="Neon Shield">🛡️</span>' : ''}${
           p.starDiscount ? '<span title="VIP Star Pass (10⚡)">🏷️</span>' : ''
         }`;
+        const distStar = state.starDistances?.[idx];
+        const distTag =
+          typeof distStar === 'number' && distStar < 99
+            ? `<span title="${distStar} space(s) from the Chaos Star" style="font-size:10px; font-weight:900; padding:1px 6px; border-radius:999px; background:${
+                distStar <= 6 ? 'rgba(255,230,0,0.22)' : 'rgba(255,255,255,0.08)'
+              }; color:${distStar <= 6 ? '#ffe600' : 'var(--muted)'}; border:1px solid ${
+                distStar <= 6 ? 'rgba(255,230,0,0.6)' : 'rgba(255,255,255,0.14)'
+              };">★${distStar}</span>`
+            : '';
         const itemIcons = (p.items || [])
           .map((id) => `<span title="${ITEMS[id]?.name || id}">${ITEMS[id]?.icon || '📦'}</span>`)
           .join('');
@@ -400,7 +410,7 @@ const uiCallbacks = {
                 <span>${p.name}</span>
                 ${teamTag}
               </div>
-              <div class="pilot-badges">${badges}</div>
+              <div class="pilot-badges">${distTag}${badges}</div>
             </div>
             <div class="pilot-stats">
               <span class="stat-stars">★ ${p.stars}</span>

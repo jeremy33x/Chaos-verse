@@ -659,6 +659,14 @@ export const GAMES_GROUP_A = {
     );
     beamMesh.rotation.z = Math.PI / 2;
     beamPivot.add(beamMesh);
+    [-8.75, 8.75].forEach((tx) => {
+      const tip = new THREE.Mesh(
+        new THREE.SphereGeometry(0.38, 10, 8),
+        new THREE.MeshBasicMaterial({ color: 0xffe600 })
+      );
+      tip.position.x = tx;
+      beamPivot.add(tip);
+    });
     ctrl.scene.minigameGroup.add(beamPivot);
 
     const racers = ctrl.allPilots.map((p, i) => ({
@@ -689,13 +697,20 @@ export const GAMES_GROUP_A = {
       );
       ring.rotation.x = -Math.PI / 2;
       ring.position.set(tx, 0.06, tz);
+      const fillDisc = new THREE.Mesh(
+        new THREE.CircleGeometry(1.45, 24),
+        new THREE.MeshBasicMaterial({ color: 0xff5500, transparent: true, opacity: 0.28, side: THREE.DoubleSide })
+      );
+      fillDisc.rotation.x = -Math.PI / 2;
+      fillDisc.position.set(tx, 0.05, tz);
+      fillDisc.scale.setScalar(0.15);
       const rock = new THREE.Mesh(
         new THREE.DodecahedronGeometry(0.92, 0),
         new THREE.MeshStandardMaterial({ color: 0xff5500, emissive: 0xff2200, emissiveIntensity: 1.4, roughness: 0.4 })
       );
       rock.position.set(tx, 16, tz);
-      ctrl.scene.minigameGroup.add(ring, rock);
-      meteors.push({ x: tx, z: tz, y: 16, ring, rock, r: 1.65 });
+      ctrl.scene.minigameGroup.add(ring, fillDisc, rock);
+      meteors.push({ x: tx, z: tz, y: 16, ring, fillDisc, rock, r: 1.65 });
     };
 
     const spawnPickup = () => {
@@ -755,6 +770,8 @@ export const GAMES_GROUP_A = {
         m.rock.rotation.z += 4 * dt;
         const pulse = 1 + Math.sin(elapsed * 22) * 0.08;
         m.ring.scale.set(pulse, pulse, 1);
+        const dropFrac = Math.max(0.15, Math.min(1, 1 - (m.y - 0.6) / 15.4));
+        if (m.fillDisc) m.fillDisc.scale.setScalar(dropFrac);
         if (m.y <= 0.6) {
           ctrl.scene.spawn3DBurst({ x: m.x, y: 0.6, z: m.z }, 0xff5500, 18);
           ctrl.scene.spawn3DShockwave({ x: m.x, y: 0.1, z: m.z }, '#ff2a54');
@@ -764,9 +781,10 @@ export const GAMES_GROUP_A = {
               r.invuln = 1.15;
               sfx.laserHit();
               ctrl.scene.triggerShake(0.32, 0.18);
+              ctrl._spawnPopup(r.x, 2.4, r.z, '☄️ -1 ♥', '#ff2a54');
             }
           });
-          ctrl.scene.minigameGroup.remove(m.ring, m.rock);
+          ctrl.scene.minigameGroup.remove(m.ring, m.fillDisc, m.rock);
           meteors.splice(i, 1);
         }
       }
@@ -847,6 +865,7 @@ export const GAMES_GROUP_A = {
           sfx.laserHit();
           ctrl.scene.triggerShake(0.32, 0.18);
           ctrl.scene.spawn3DBurst({ x: r.x, y: 0.8, z: r.z }, 0xff2a54, 16);
+          ctrl._spawnPopup(r.x, 2.4, r.z, '⚡ -1 ♥', '#ff2a54');
         }
 
         for (let pi = pickups.length - 1; pi >= 0; pi--) {
@@ -1397,10 +1416,12 @@ export const GAMES_GROUP_A = {
       ctrl.scene.minigameGroup.add(lane);
 
       const bx = -1.5 + (i % 2) * 3.0;
+      const boostTex = ctrl._makeChevronTexture('#ffe600');
       const pad = new THREE.Mesh(
-        new THREE.BoxGeometry(1.8, 0.1, 1.3),
-        new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffaa00, emissiveIntensity: 1.1 })
+        new THREE.BoxGeometry(1.9, 0.1, 1.35),
+        new THREE.MeshBasicMaterial({ map: boostTex || null, color: boostTex ? 0xffffff : 0xffe600 })
       );
+      pad.rotation.y = -Math.PI / 2;
       pad.position.set(bx, 0.07, z);
       ctrl.scene.minigameGroup.add(pad);
       boostPads.push({ x: bx, z, usedBy: new Set(), mesh: pad });
@@ -1530,13 +1551,21 @@ export const GAMES_GROUP_A = {
 
         if (sprinting) {
           if (light === 'RED' && redElapsed > 0.16) {
+            const hitX = r.x;
             r.x = Math.max(START_X, r.x - 3.8);
             r.stun = 0.7;
             r.vx = 0;
             sfx.laserHit();
             ctrl.scene.triggerShake(0.32, 0.2);
-            ctrl.scene.spawn3DBurst({ x: r.x, y: 1.0, z: r.z }, 0xff2a54, 18);
-            ctrl._spawnPopup(r.x, 2.4, r.z, '🔴 BUSTED!', '#ff2a54');
+            ctrl._spawnBeam(
+              { x: guardian.position.x - 1.0, y: guardian.position.y, z: guardian.position.z },
+              { x: hitX, y: 1.0, z: r.z },
+              0xff2a54,
+              0.32,
+              0.22
+            );
+            ctrl.scene.spawn3DBurst({ x: hitX, y: 1.0, z: r.z }, 0xff2a54, 22);
+            ctrl._spawnPopup(hitX, 2.5, r.z, '🔴 BUSTED!', '#ff2a54');
           } else {
             r.vx = r.boostTimer > 0 ? 8.6 : 5.3;
             r.x = Math.min(FINISH_X, r.x + r.vx * dt);
