@@ -36,11 +36,30 @@ export class TacticalMinimap {
       y: H / 2 + (t.z - cz) * scale
     });
 
-    // Draw connecting track lines
+    // 1. Softly draw sculpted biome landmasses so every world's silhouette pops on the radar!
+    if (Array.isArray(board.landmasses)) {
+      board.landmasses.forEach((lm) => {
+        const pt = toScreen(lm);
+        const rad = Math.max(6, (lm.r || 6) * scale * 0.88);
+        ctx.save();
+        ctx.fillStyle = board.accent || '#00e5ff';
+        ctx.globalAlpha = 0.14;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, rad, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = board.accent || '#00e5ff';
+        ctx.globalAlpha = 0.28;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+      });
+    }
+
+    // 2. Draw connecting track lines
     board.tracks.forEach((tr) => {
       ctx.save();
       ctx.strokeStyle = `#${tr.color.toString(16).padStart(6, '0')}`;
-      ctx.globalAlpha = 0.52;
+      ctx.globalAlpha = 0.56;
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       tr.ids.forEach((id, idx) => {
@@ -52,6 +71,70 @@ export class TacticalMinimap {
       ctx.stroke();
       ctx.restore();
     });
+
+    // 3. Draw dotted magenta Portal Link arcs so players can read randomized Warp Shortcuts!
+    const drawnPortals = new Set();
+    board.tiles.forEach((t) => {
+      if (t.type === 'PORTAL' && t.portalTarget != null && board.tiles[t.portalTarget]) {
+        const key = `${Math.min(t.id, t.portalTarget)}-${Math.max(t.id, t.portalTarget)}`;
+        if (drawnPortals.has(key)) return;
+        drawnPortals.add(key);
+        const p1 = toScreen(t);
+        const p2 = toScreen(board.tiles[t.portalTarget]);
+        ctx.save();
+        ctx.strokeStyle = '#ff00c8';
+        ctx.globalAlpha = 0.52;
+        ctx.lineWidth = 1.3;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+    });
+
+    // 4. Draw golden GPS shortest-path route from Active Player -> Chaos Star!
+    const activePlayer = state?.players?.[state.turnIndex];
+    if (activePlayer && state?.starTileId != null && activePlayer.tileId !== state.starTileId) {
+      const prevMap = new Map();
+      const q = [activePlayer.tileId];
+      prevMap.set(activePlayer.tileId, null);
+      while (q.length > 0) {
+        const u = q.shift();
+        if (u === state.starTileId) break;
+        const tile = board.tiles[u];
+        if (!tile) continue;
+        for (const v of tile.next || []) {
+          if (!prevMap.has(v)) {
+            prevMap.set(v, u);
+            q.push(v);
+          }
+        }
+      }
+      if (prevMap.has(state.starTileId)) {
+        const path = [];
+        let cur = state.starTileId;
+        while (cur != null) {
+          path.push(cur);
+          cur = prevMap.get(cur);
+        }
+        path.reverse();
+        ctx.save();
+        ctx.strokeStyle = '#ffe600';
+        ctx.globalAlpha = 0.85;
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath();
+        path.forEach((id, i) => {
+          const pt = toScreen(board.tiles[id]);
+          if (i === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        });
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
 
     // Draw board tiles
     board.tiles.forEach((t) => {

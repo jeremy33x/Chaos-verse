@@ -964,11 +964,14 @@ export const GAMES_GROUP_B = {
     const symTextures = SYMBOLS.map((s) => ctrl._makeSymbolTexture(s.icon, s.bg, s.fg));
     const symMats = symTextures.map((tex) => new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35, metalness: 0.12 }));
 
-    // Giant 3D Overhead JumboTron Screen!
+    // Giant 3D Overhead JumboTron Screen with Glowing Frame!
     const jumboMat = new THREE.MeshStandardMaterial({ map: symTextures[0], emissive: 0xffffff, emissiveMap: symTextures[0], emissiveIntensity: 0.45 });
     const jumbo = new THREE.Mesh(new THREE.BoxGeometry(5.6, 4.4, 0.5), jumboMat);
     jumbo.position.set(0, 5.2, -8.8);
-    ctrl.scene.minigameGroup.add(jumbo);
+    const jumboFrameMat = new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffe600, emissiveIntensity: 1.3 });
+    const jumboFrame = new THREE.Mesh(new THREE.BoxGeometry(6.1, 4.9, 0.35), jumboFrameMat);
+    jumboFrame.position.set(0, 5.2, -8.98);
+    ctrl.scene.minigameGroup.add(jumbo, jumboFrame);
 
     const cells = [];
     for (let r = 0; r < ROWS; r++) {
@@ -1052,11 +1055,23 @@ export const GAMES_GROUP_B = {
       if (!roundInited) { roundInited = true; startRound(); }
 
       phaseTimer -= dt;
+      // 0.65s Pre-Drop Rumble Warning on Unsafe Tiles!
+      if (phase === 'SCRAMBLE' && phaseTimer <= 0.65 && phaseTimer > 0) {
+        cells.forEach((cell) => {
+          if (cell.symId !== targetSym) {
+            cell.mesh.position.x = cell.x + (Math.random() - 0.5) * 0.22;
+            cell.mesh.position.z = cell.z + (Math.random() - 0.5) * 0.22;
+          }
+        });
+      }
       if (phase === 'SCRAMBLE' && phaseTimer <= 0) {
         phase = 'DROP';
         phaseTimer = 1.75;
         sfx.bossAlarm();
+        ctrl.scene.triggerShake(0.35, 0.22);
         cells.forEach((cell) => {
+          cell.mesh.position.x = cell.x;
+          cell.mesh.position.z = cell.z;
           if (cell.symId !== targetSym) {
             cell.dropped = true;
             cell.vy = -2.0;
@@ -1416,10 +1431,17 @@ export const GAMES_GROUP_B = {
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 10.5, z: 16.5 }, { x: 0, y: 2.5, z: 0 }, ctrl.allPilots);
 
-    // Rising Bubbling 3D Magma Sea!
+    // Rising Bubbling 3D Magma Sea + Glowing Ember Surface Rings!
     const lavaMat = new THREE.MeshStandardMaterial({ color: 0xff3b00, emissive: 0xff2200, emissiveIntensity: 1.55, roughness: 0.3 });
     const lavaFloor = new THREE.Mesh(new THREE.CylinderGeometry(24, 24, 1.0, 32), lavaMat);
     lavaFloor.position.y = -4.2;
+    const lavaGlowRing = new THREE.Mesh(
+      new THREE.TorusGeometry(6.8, 0.25, 8, 36),
+      new THREE.MeshBasicMaterial({ color: 0xffaa00, transparent: true, opacity: 0.72 })
+    );
+    lavaGlowRing.rotation.x = Math.PI / 2;
+    lavaGlowRing.position.y = 0.55;
+    lavaFloor.add(lavaGlowRing);
     ctrl.scene.minigameGroup.add(lavaFloor);
 
     // Build Spiraling 3D Stepping-Stone Spire!
@@ -1504,6 +1526,8 @@ export const GAMES_GROUP_B = {
       elapsed += dt;
       lavaY = -4.2 + elapsed * 0.72;
       lavaFloor.position.y = lavaY;
+      lavaGlowRing.scale.setScalar(1 + Math.sin(elapsed * 4.5) * 0.14);
+      lavaMat.emissiveIntensity = 1.45 + Math.sin(elapsed * 6) * 0.25;
       crown.rotation.y += 4 * dt;
 
       let leadY = 0;
