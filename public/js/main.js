@@ -658,7 +658,7 @@ const uiCallbacks = {
 
     card.classList.remove('roulette-locked');
     topPill.textContent = crowdVoted ? '🗳️ CROWD VOTE WINNER!' : '🎰 MINI-GAME ROULETTE';
-    subEl.textContent = crowdVoted ? 'Spectators locked in the stadium!' : 'Spinning the 24-Game 3D Stadium Wheel...';
+    subEl.textContent = crowdVoted ? 'Spectators locked in the stadium!' : 'Spinning the 32-Game 3D Stadium Wheel...';
     ctrlEl.innerHTML = '';
     modal.classList.remove('hidden');
 
@@ -1691,7 +1691,7 @@ gamepad.onEvent((evt) => {
       ? count > 1
         ? `🎮 ${count} XBOX CONTROLLERS CONNECTED`
         : '🎮 XBOX CONTROLLER CONNECTED'
-      : '8 Worlds · 24 3D Mini-Games · 2v2 Ready';
+      : '8 Worlds · 32 3D Mini-Games · 2v2 Ready';
     if (evt.connected) {
       uiCallbacks.showBanner(count > 1 ? `🎮 ${count} CONTROLLERS CONNECTED!` : '🎮 CONTROLLER CONNECTED!', '#00ff9d');
     }

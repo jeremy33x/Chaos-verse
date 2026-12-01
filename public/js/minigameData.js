@@ -268,6 +268,94 @@ export const MINIGAME_ROSTER = [
     color: '#ffe600',
     controlMode: 'STICK',
     actionLabel: '💥 SHOVE'
+  },
+  {
+    id: 'CONVEYOR_CHAOS',
+    title: 'FACTORY CONVEYOR CHAOS',
+    shortName: 'Conveyor Chaos',
+    icon: '🏭',
+    subtitle: 'Stay on the speeding 3D factory belt! Leap over rolling neon laser barrels before falling off the back!',
+    badge: '3D · BELT',
+    color: '#f59e0b',
+    controlMode: 'STICK',
+    actionLabel: '🦘 JUMP'
+  },
+  {
+    id: 'GHOST_FLASHLIGHT',
+    title: 'HAUNTED FLASHLIGHT HUNT',
+    shortName: 'Ghost Hunt',
+    icon: '👻',
+    subtitle: 'Sweep your glowing 3D flashlight cone across the haunted hall & FLASH gold ghosts before rivals do!',
+    badge: '3D · HUNT',
+    color: '#a855f7',
+    controlMode: 'STICK',
+    actionLabel: '🔦 FLASH'
+  },
+  {
+    id: 'CYBER_HOCKEY',
+    title: '4-CORNER NEON HOCKEY',
+    shortName: 'Cyber Hockey',
+    icon: '🏒',
+    subtitle: 'Defend your glowing goal wall & slap twin high-speed neon pucks past your 3 rivals!',
+    badge: '3D · SPORTS',
+    color: '#00e5ff',
+    controlMode: 'STICK',
+    actionLabel: '🏒 SLAP'
+  },
+  {
+    id: 'TUG_MASH',
+    title: 'MEGA ROCKET LAUNCH',
+    shortName: 'Rocket Mash',
+    icon: '🚀',
+    subtitle: 'MASH your button as fast as humanly possible to charge your 3D rocket silo & blast off first!',
+    badge: '3D · MASH',
+    color: '#ff2a54',
+    controlMode: 'JUMP',
+    actionLabel: '🚀 MASH!'
+  },
+  {
+    id: 'PLINKO_DROP',
+    title: 'GIANT NEON PLINKO',
+    shortName: 'Neon Plinko',
+    icon: '🎰',
+    subtitle: 'Aim along the top rail & drop plasma spheres down a 3D pegboard into the ★+30 Gold Jackpot!',
+    badge: '3D · DROP',
+    color: '#ffe600',
+    controlMode: 'STICK',
+    actionLabel: '🎯 DROP'
+  },
+  {
+    id: 'RHYTHM_BEATS',
+    title: 'BEAT-DROP SHOWDOWN',
+    shortName: 'Beat Drop',
+    icon: '🎵',
+    subtitle: 'Hit the matching 4-color lane on Phone Pad, Xbox (X/Y/A/B) or Keys 1–4 right as beats cross the ring!',
+    badge: '3D · RHYTHM',
+    color: '#ec4899',
+    controlMode: 'TRIVIA',
+    actionLabel: '🎵 BEAT'
+  },
+  {
+    id: 'TREASURE_FISHING',
+    title: 'PIER TREASURE FISHING',
+    shortName: 'Treasure Fish',
+    icon: '🎣',
+    subtitle: 'Steer your glowing bobber over swimming Gold Chests & reel them in — watch out for red Sea Mines!',
+    badge: '3D · FISHING',
+    color: '#38bdf8',
+    controlMode: 'STICK',
+    actionLabel: '🎣 REEL'
+  },
+  {
+    id: 'HAMMER_SWING',
+    title: 'PENDULUM HAMMER ARENA',
+    shortName: 'Hammer Arena',
+    icon: '🔨',
+    subtitle: 'Dodge 3 colossal swinging 3D pendulum hammers & stay on the circular stadium deck to survive!',
+    badge: '3D · SURVIVAL',
+    color: '#f97316',
+    controlMode: 'STICK',
+    actionLabel: '💨 DASH'
   }
 ];
 

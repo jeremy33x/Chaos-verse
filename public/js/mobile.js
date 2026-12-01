@@ -386,18 +386,25 @@ function renderMinigameController(mg, me = null) {
     return;
   }
 
-  // 1. FULL-SCREEN 2×2 NETFLIX / JACKBOX TRIVIA & FLAG SIGNAL DECK
-  if ((gameId === 'TRIVIA_BLITZ' || gameId === 'SHY_FLAG_COPY') && mg?.trivia) {
-    renderedMgMode = 'TRIVIA';
+  // 1. FULL-SCREEN 2×2 NETFLIX / JACKBOX TRIVIA, FLAG SIGNAL & BEAT-DROP DECK
+  if ((gameId === 'TRIVIA_BLITZ' || gameId === 'SHY_FLAG_COPY' || gameId === 'RHYTHM_BEATS') && mg?.trivia) {
+    if (gameId === 'RHYTHM_BEATS' && renderedMgMode === 'RHYTHM') return;
+    renderedMgMode = gameId === 'RHYTHM_BEATS' ? 'RHYTHM' : 'TRIVIA';
     const tr = mg.trivia;
-    const myPick = tr.pickedBySlot?.[mySlot];
+    const myPick = gameId === 'RHYTHM_BEATS' ? null : tr.pickedBySlot?.[mySlot];
     const optKeys = ['A', 'B', 'C', 'D'];
     const optColors = ['#00e5ff', '#ffe600', '#00ff9d', '#ff2a54'];
+    const headerLbl =
+      gameId === 'RHYTHM_BEATS'
+        ? '🎵 BEAT DROP · TAP COLOR ON RING!'
+        : gameId === 'SHY_FLAG_COPY'
+        ? `🚩 SIGNAL ${tr.qNum} / ${tr.total}`
+        : `QUESTION ${tr.qNum} / ${tr.total}`;
 
     box.innerHTML = `
       <div class="nf-trivia-wrap">
         <div class="nf-trivia-q">
-          <span style="color:#e0aaff; font-size:11px; letter-spacing:1.2px; display:block; margin-bottom:3px;">QUESTION ${tr.qNum} / ${tr.total}</span>
+          <span style="color:#e0aaff; font-size:11px; letter-spacing:1.2px; display:block; margin-bottom:3px;">${headerLbl}</span>
           ${tr.q}
         </div>
         <div class="nf-trivia-grid">
@@ -406,7 +413,7 @@ function renderMinigameController(mg, me = null) {
               let cls = '';
               if (tr.revealing) cls = idx === tr.ans ? 'correct' : 'wrong';
               else if (myPick === idx) cls = 'picked';
-              const locked = tr.revealing || myPick != null;
+              const locked = gameId !== 'RHYTHM_BEATS' && (tr.revealing || myPick != null);
               return `
                 <button class="nf-trivia-pad ${cls}" style="--opt-col:${optColors[idx]}" data-triv-opt="${idx}" ${locked ? 'disabled' : ''}>
                   <span style="color:${optColors[idx]}; font-size:20px; font-weight:900; min-width:24px;">${optKeys[idx]}</span>
@@ -478,15 +485,17 @@ function renderMinigameController(mg, me = null) {
     return;
   }
 
-  // 3. LASER JUMP ROPE — FULL-BLEED NETFLIX JUMP TRIGGER PAD
-  if (mg?.controlMode === 'JUMP' || gameId === 'LASER_ROPE') {
-    if (renderedMgMode !== 'JUMP') {
-      renderedMgMode = 'JUMP';
+  // 3. LASER JUMP ROPE & MEGA ROCKET MASH — FULL-BLEED NETFLIX MEGA TRIGGER PAD
+  if (mg?.controlMode === 'JUMP' || gameId === 'LASER_ROPE' || gameId === 'TUG_MASH') {
+    const isMash = gameId === 'TUG_MASH';
+    const modeTag = isMash ? 'MASH' : 'JUMP';
+    if (renderedMgMode !== modeTag) {
+      renderedMgMode = modeTag;
       box.innerHTML = `
         <div class="nf-single-wrap">
-          <button class="nf-mega-pad signal-yellow" id="m-jump-pad">
-            <span>🦘 TAP TO JUMP</span>
-            <small style="font-size:12px; opacity:0.78; letter-spacing:1px;">LEAP OVER THE SPINNING 3D LASER!</small>
+          <button class="nf-mega-pad ${isMash ? 'signal-red' : 'signal-yellow'}" id="m-jump-pad">
+            <span>${isMash ? '🚀 TAP FAST TO LAUNCH!' : '🦘 TAP TO JUMP'}</span>
+            <small style="font-size:12px; opacity:0.78; letter-spacing:1px;">${isMash ? 'MASH AS FAST AS YOU CAN TO BLAST OFF!' : 'LEAP OVER THE SPINNING 3D LASER!'}</small>
           </button>
         </div>`;
 
@@ -494,7 +503,7 @@ function renderMinigameController(mg, me = null) {
       jp.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         jp.classList.add('held');
-        buzz(24);
+        buzz(isMash ? 14 : 24);
         socket.emit('mobile:mg_input', { fire: true });
       });
       const rel = () => jp.classList.remove('held');
