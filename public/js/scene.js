@@ -2288,6 +2288,16 @@ export class ChaosScene {
     const eyeGroup = new THREE.Group();
     const leftArm = new THREE.Group();
     const rightArm = new THREE.Group();
+    const leftLeg = new THREE.Group();
+    const rightLeg = new THREE.Group();
+    const handPropSlot = new THREE.Group();
+    handPropSlot.position.set(0.05, -0.38, 0.12);
+    rightArm.add(handPropSlot);
+    const leftPropSlot = new THREE.Group();
+    leftPropSlot.position.set(-0.05, -0.38, 0.12);
+    leftArm.add(leftPropSlot);
+    const ridePropSlot = new THREE.Group();
+    group.add(ridePropSlot);
 
     if (player.shape === 'classic_cube') {
       // Glossy Retro Cyber-Cube Toy Hero with Expressive Blinking Eyes & Articulated Float-Hands!
@@ -2355,13 +2365,28 @@ export class ChaosScene {
         const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), accentMat);
         const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.22, 6, 10), armorMat);
         forearm.position.set(side * 0.04, -0.22, 0.06);
-        const fist = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), glossWhiteMat);
+        const fist = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), glossWhiteMat);
         fist.position.set(side * 0.05, -0.38, 0.1);
         armGroup.add(pauldron, forearm, fist);
       };
       buildArm(-1, leftArm);
       buildArm(1, rightArm);
       chassis.add(leftArm, rightArm);
+
+      // Articulated Left & Right Running Legs + Glossy Mario/LEGO Boots!
+      const buildLeg = (side, legGroup) => {
+        legGroup.position.set(side * 0.2, -0.28, 0);
+        const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.095, 0.2, 6, 10), armorMat);
+        thigh.position.set(0, -0.16, 0);
+        const boot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.18, 0.34), glossWhiteMat);
+        boot.position.set(0, -0.34, 0.06);
+        const sole = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.36), accentMat);
+        sole.position.set(0, -0.43, 0.06);
+        legGroup.add(thigh, boot, sole);
+      };
+      buildLeg(-1, leftLeg);
+      buildLeg(1, rightLeg);
+      chassis.add(leftLeg, rightLeg);
 
       // Distinct Silhouette Wings & Head Crest per Chassis!
       if (player.shape === 'valkyrie') {
@@ -2524,6 +2549,11 @@ export class ChaosScene {
       eyeGroup,
       leftArm,
       rightArm,
+      leftLeg,
+      rightLeg,
+      handPropSlot,
+      leftPropSlot,
+      ridePropSlot,
       jetFlame,
       auraGroup,
       halo,
@@ -2533,6 +2563,11 @@ export class ChaosScene {
       leaderCrown,
       nameSprite,
       poseMode: 'idle',
+      runSpeed: 0,
+      runPhase: 0,
+      airborne: false,
+      actionAnim: null,
+      actionSide: 1,
       color: player.color,
       baseY: 0
     };
@@ -2921,6 +2956,26 @@ export class ChaosScene {
     }
   }
 
+  clearHeroGear() {
+    this.playerVisuals.forEach((pv) => {
+      [pv.handPropSlot, pv.leftPropSlot, pv.ridePropSlot].forEach((slot) => {
+        if (!slot) return;
+        while (slot.children.length > 0) slot.remove(slot.children[0]);
+      });
+      if (pv.chassis) {
+        pv.chassis.position.set(0, 0.9, 0);
+        pv.chassis.rotation.set(0, 0, 0);
+      }
+      pv.runSpeed = 0;
+      pv.airborne = false;
+      pv.actionAnim = null;
+    });
+    if (this.camera && this.camera.fov !== 46) {
+      this.camera.fov = 46;
+      this.camera.updateProjectionMatrix();
+    }
+  }
+
   enterMinigameStage(camPos, camLook, players = null) {
     if (!this.minigameActive) {
       this._savedFogDensity = this.scene.fog.density;
@@ -2936,6 +2991,7 @@ export class ChaosScene {
     this.setStepBadge(null, 0);
     this._clearBranchArrows();
     this.clearMinigameGroup();
+    this.clearHeroGear();
     this.boardGroup.visible = false;
     this.landmarkGroup.visible = false;
     this.starGroup.visible = false;
@@ -3089,6 +3145,7 @@ export class ChaosScene {
     }
     if (this.hemiLight && this._savedHemiIntensity != null) this.hemiLight.intensity = this._savedHemiIntensity;
     this.clearMinigameGroup();
+    this.clearHeroGear();
     this.boardGroup.visible = true;
     this.landmarkGroup.visible = true;
     this.starGroup.visible = true;
@@ -3897,22 +3954,79 @@ export class ChaosScene {
         pv.jetFlame.scale.x = 0.88 + Math.cos(elapsed * 18 + idx) * 0.14;
       }
 
-      // Expressive Articulated Arm Poses (idle swing / celebrate raised / hit flail)!
+      // Full Articulated Mario/LEGO Running Stride, Jump Kick & Physical Attack Animations!
       if (pv.leftArm && pv.rightArm) {
-        if (pv.poseMode === 'celebrate') {
-          pv.leftArm.rotation.z = -2.5 + Math.sin(elapsed * 14) * 0.25;
-          pv.rightArm.rotation.z = 2.5 - Math.sin(elapsed * 14) * 0.25;
-          pv.leftArm.rotation.x = 0;
-          pv.rightArm.rotation.x = 0;
+        const spd = pv.runSpeed || 0;
+        if (spd > 0.45 && !pv.airborne) {
+          pv.runPhase = (pv.runPhase || 0) + dt * Math.min(20, 8 + spd * 1.15);
+        }
+
+        // Advance any active physical attack animation (punch / mallet swing / shove / whirlwind spin)
+        let act = pv.actionAnim;
+        if (act) {
+          act.t += dt;
+          if (act.t >= act.dur) {
+            pv.actionAnim = null;
+            act = null;
+          }
+        }
+
+        if (act) {
+          const p = Math.min(1, act.t / act.dur);
+          if (act.type === 'swing') {
+            // Two-stage cartoon mallet wind-up -> VIOLENT DOWNWARD SLAM!
+            const ang = p < 0.32 ? -2.7 * (p / 0.32) : -2.7 + ((p - 0.32) / 0.68) * 3.55;
+            pv.rightArm.rotation.set(ang, 0, 0.15);
+            pv.leftArm.rotation.set(-0.6, 0, -0.45);
+          } else if (act.type === 'punch') {
+            // Alternating Power Jab with torso twist!
+            const thrust = Math.sin(p * Math.PI);
+            const isRight = (act.side ?? 1) > 0;
+            pv.rightArm.rotation.set(isRight ? -1.75 * thrust : -0.35, 0, isRight ? -0.15 : 0.35);
+            pv.leftArm.rotation.set(!isRight ? -1.75 * thrust : -0.35, 0, !isRight ? 0.15 : -0.35);
+          } else if (act.type === 'shove') {
+            const thrust = Math.sin(p * Math.PI);
+            pv.leftArm.rotation.set(-1.55 * thrust, 0, -0.25);
+            pv.rightArm.rotation.set(-1.55 * thrust, 0, 0.25);
+          } else if (act.type === 'spin') {
+            pv.leftArm.rotation.set(-0.2, 0, -1.45);
+            pv.rightArm.rotation.set(-0.2, 0, 1.45);
+          }
+        } else if (pv.poseMode === 'celebrate') {
+          pv.leftArm.rotation.set(0, 0, -2.55 + Math.sin(elapsed * 14) * 0.28);
+          pv.rightArm.rotation.set(0, 0, 2.55 - Math.sin(elapsed * 14) * 0.28);
         } else if (pv.poseMode === 'hit') {
-          pv.leftArm.rotation.z = -1.6 + Math.sin(elapsed * 26) * 0.5;
-          pv.rightArm.rotation.z = 1.6 + Math.cos(elapsed * 26) * 0.5;
+          pv.leftArm.rotation.set(-0.5, 0, -1.65 + Math.sin(elapsed * 26) * 0.55);
+          pv.rightArm.rotation.set(-0.5, 0, 1.65 + Math.cos(elapsed * 26) * 0.55);
+        } else if (pv.airborne) {
+          pv.leftArm.rotation.set(-0.7, 0, -1.15);
+          pv.rightArm.rotation.set(-0.7, 0, 1.15);
+        } else if (spd > 0.6) {
+          const stride = Math.sin(pv.runPhase) * 1.05;
+          pv.leftArm.rotation.set(stride, 0, -0.18);
+          pv.rightArm.rotation.set(-stride, 0, 0.18);
         } else {
-          const swing = Math.sin(elapsed * 3.6 + idx * 1.4) * 0.28;
-          pv.leftArm.rotation.x = swing;
-          pv.rightArm.rotation.x = -swing;
-          pv.leftArm.rotation.z = Math.sin(elapsed * 2.2 + idx) * 0.08;
-          pv.rightArm.rotation.z = -Math.sin(elapsed * 2.2 + idx) * 0.08;
+          const swing = Math.sin(elapsed * 3.6 + idx * 1.4) * 0.24;
+          pv.leftArm.rotation.set(swing, 0, Math.sin(elapsed * 2.2 + idx) * 0.08);
+          pv.rightArm.rotation.set(-swing, 0, -Math.sin(elapsed * 2.2 + idx) * 0.08);
+        }
+
+        // Articulated Running Legs + Airborne Jump Kick!
+        if (pv.leftLeg && pv.rightLeg) {
+          if (pv.airborne) {
+            pv.leftLeg.rotation.x = -0.65 + Math.sin(elapsed * 18) * 0.25;
+            pv.rightLeg.rotation.x = 0.65 - Math.sin(elapsed * 18) * 0.25;
+          } else if (spd > 0.6) {
+            const stride = Math.sin(pv.runPhase) * 1.12;
+            pv.leftLeg.rotation.x = -stride;
+            pv.rightLeg.rotation.x = stride;
+          } else if (pv.poseMode === 'celebrate') {
+            pv.leftLeg.rotation.x = Math.sin(elapsed * 14) * 0.35;
+            pv.rightLeg.rotation.x = -Math.sin(elapsed * 14) * 0.35;
+          } else {
+            pv.leftLeg.rotation.x = THREE.MathUtils.lerp(pv.leftLeg.rotation.x, 0, Math.min(1, dt * 12));
+            pv.rightLeg.rotation.x = THREE.MathUtils.lerp(pv.rightLeg.rotation.x, 0, Math.min(1, dt * 12));
+          }
         }
       }
 

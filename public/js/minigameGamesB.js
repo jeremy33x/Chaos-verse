@@ -452,7 +452,7 @@ export const GAMES_GROUP_B = {
     const TRACK_W = 12.6;
     const pal = ctrl._mats();
 
-    ctrl.scene.enterMinigameStage({ x: 0, y: 8.5, z: 15.5 }, { x: 0, y: 1.0, z: -12 }, ctrl.allPilots);
+    ctrl.scene.enterMinigameStage({ x: 0, y: 6.2, z: 12.2 }, { x: 0, y: 1.2, z: -14 }, ctrl.allPilots);
 
     // Long Neon 3D Highway Deck!
     const roadTex = ctrl._makeFloorTexture('track', pal.deck, pal.deckAlt, pal.rim);
@@ -649,13 +649,20 @@ export const GAMES_GROUP_B = {
         ctrl._syncDropShadow(r.shadow, r.x, r.z, r.jumpH);
       });
 
-      // Dynamic Chase Camera smoothly tracks the front-runner!
+      // True Mario Kart Low 3rd-Person Chase Camera + Dynamic FOV Turbo Speed Surge!
       if (ctrl.scene.minigameCamera) {
-        const focusZ = ctrl.localHumans.length === 1
-          ? (racers.find((r) => r.pilot.id === ctrl.localHumans[0].id)?.z ?? leadZ)
-          : leadZ;
-        ctrl.scene.minigameCamera.pos.set(0, 8.6, focusZ + 14.5);
-        ctrl.scene.minigameCamera.look.set(0, 1.0, focusZ - 14.0);
+        const focusRacer = ctrl.localHumans.length === 1
+          ? racers.find((r) => r.pilot.id === ctrl.localHumans[0].id)
+          : racers.reduce((best, r) => (r.z < best.z ? r : best), racers[0]);
+        const focusZ = focusRacer?.z ?? leadZ;
+        const focusX = (focusRacer?.x ?? 0) * 0.38;
+        ctrl.scene.minigameCamera.pos.set(focusX, 6.2, focusZ + 11.6);
+        ctrl.scene.minigameCamera.look.set(focusX * 0.6, 1.25, focusZ - 14.5);
+        if (ctrl.scene.camera) {
+          const targetFov = focusRacer?.boostTimer > 0 ? 58 : 47;
+          ctrl.scene.camera.fov = THREE.MathUtils.lerp(ctrl.scene.camera.fov, targetFov, Math.min(1, dt * 8));
+          ctrl.scene.camera.updateProjectionMatrix();
+        }
       }
 
       ctrl._updateLiveHUD(

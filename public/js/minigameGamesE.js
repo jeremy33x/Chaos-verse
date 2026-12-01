@@ -691,7 +691,11 @@ export const GAMES_GROUP_E = {
       pillars.forEach((pl) => {
         const targetY = phase === 'SINK' && !pl.safe ? -4.2 : 0;
         pl.yOffset = THREE.MathUtils.lerp(pl.yOffset, targetY, dt * 8);
-        pl.mesh.position.y = -1.1 + pl.yOffset;
+        // Mario Party warning rumble: unsafe pillars violently shake right before dropping!
+        const shaking = phase === 'CALL' && phaseTimer < 0.85 && !pl.safe;
+        const jx = shaking ? (Math.random() - 0.5) * 0.26 : 0;
+        const jz = shaking ? (Math.random() - 0.5) * 0.26 : 0;
+        pl.mesh.position.set(pl.x + jx, -1.1 + pl.yOffset, pl.z + jz);
       });
 
       const safePillar = pillars[safeIdx];
@@ -707,58 +711,79 @@ export const GAMES_GROUP_E = {
           return;
         }
         if (r.shoveCd > 0) r.shoveCd -= dt;
+        if (r.stun > 0) r.stun -= dt;
 
         let dx = 0;
         let dz = 0;
-        let wantShove = false;
+        let wantPound = false;
 
         if (r.seatIdx !== -1) {
           const v = ctrl._readHumanVector3D(r.pilot.id, r.seatIdx, r);
           dx = v.dx;
           dz = v.dz;
-          wantShove = ctrl._consumeDash(r.pilot.id);
+          wantPound = ctrl._consumeDash(r.pilot.id);
         } else {
           const ox = safePillar.x - r.x, oz = safePillar.z - r.z;
           const d = Math.hypot(ox, oz);
           if (d > 0.75) { dx = ox / d; dz = oz / d; }
-          if (d < 2.2 && r.shoveCd <= 0 && Math.random() < 0.04) wantShove = true;
+          if (d < 2.1 && r.shoveCd <= 0 && !r.airborne && Math.random() < 0.045) wantPound = true;
         }
 
-        if (wantShove && r.shoveCd <= 0) {
-          r.shoveCd = 1.3;
+        // True Mario Party JUMP + SOMERSAULT GROUND-POUND STUN!
+        if (wantPound && r.shoveCd <= 0 && !r.airborne && !(r.stun > 0)) {
+          r.shoveCd = 1.45;
+          r.airborne = true;
+          r.vy = 11.5;
           sfx.boost();
-          ctrl.scene.spawn3DShockwave({ x: r.x, y: 0.16, z: r.z }, r.pilot.hex);
-          racers.forEach((o) => {
-            if (o === r || !o.alive) return;
-            const od = Math.hypot(o.x - r.x, o.z - r.z);
-            if (od > 0.01 && od < 2.4) {
-              o.vx += ((o.x - r.x) / od) * 16;
-              o.vz += ((o.z - r.z) / od) * 16;
-              sfx.pongHit();
-            }
-          });
         }
 
-        r.vx += dx * 32 * dt;
-        r.vz += dz * 32 * dt;
+        if (r.airborne) {
+          r.vy -= 30 * dt;
+          r.y += r.vy * dt;
+          if (r.y <= 0.2) {
+            r.y = 0.2;
+            r.vy = 0;
+            r.airborne = false;
+            // Ground-Pound Slam Shockwave flattens & launches nearby rivals!
+            ctrl.scene.spawn3DShockwave({ x: r.x, y: 0.16, z: r.z }, r.pilot.hex);
+            ctrl._spawnDebris(r.x, 0.35, r.z, 0xffe600, 6);
+            ctrl.scene.triggerShake(0.32, 0.16);
+            sfx.pongHit();
+            racers.forEach((o) => {
+              if (o === r || !o.alive) return;
+              const od = Math.hypot(o.x - r.x, o.z - r.z);
+              if (od > 0.01 && od < 3.1) {
+                o.vx += ((o.x - r.x) / od) * 19;
+                o.vz += ((o.z - r.z) / od) * 19;
+                o.stun = 0.7;
+                ctrl._spawnPopup(o.x, 2.5, o.z, '💥 POUNDED!', r.pilot.hex);
+              }
+            });
+          }
+        }
+
+        const moveMult = r.stun > 0 ? 0.2 : 1.0;
+        r.vx += dx * 32 * moveMult * dt;
+        r.vz += dz * 32 * moveMult * dt;
         r.vx *= Math.pow(0.1, dt);
         r.vz *= Math.pow(0.1, dt);
         r.x += r.vx * dt;
         r.z += r.vz * dt;
 
-        // Check if standing on ANY non-sunk pillar
-        const onSolid = pillars.some((pl) => pl.yOffset > -1.35 && Math.hypot(r.x - pl.x, r.z - pl.z) < 2.82);
+        // Check if standing on ANY non-sunk pillar (airborne players can leap across gaps!)
+        const onSolid = r.airborne || pillars.some((pl) => pl.yOffset > -1.35 && Math.hypot(r.x - pl.x, r.z - pl.z) < 2.82);
         if (!onSolid) {
           r.alive = false;
           r.vy = 2.0;
           r.score = Math.round(16 + (elapsed / DURATION) * 74);
           sfx.mineExplode();
-          ctrl.scene.spawn3DBurst({ x: r.x, y: 0.3, z: r.z }, 0xff5500, 22);
+          ctrl._spawnDebris(r.x, 0.4, r.z, 0xff5500, 8);
+          ctrl.scene.spawn3DBurst({ x: r.x, y: 0.3, z: r.z }, 0xff5500, 24);
           ctrl._spawnPopup(r.x, 2.3, r.z, '🔥 LAVA!', '#ff2a54');
         } else {
           aliveCount++;
-          ctrl._syncMech3D(r, dt, 0.2);
-          ctrl._syncDropShadow(r.shadow, r.x, r.z, 0);
+          ctrl._syncMech3D(r, dt, r.y);
+          ctrl._syncDropShadow(r.shadow, r.x, r.z, Math.max(0, r.y - 0.2));
         }
       });
 
@@ -1147,29 +1172,48 @@ export const GAMES_GROUP_E = {
 
         if (wantSmash && s.smashCd <= 0) {
           s.smashCd = 0.45;
+          ctrl._triggerHeroAction(s.pilot.id, 'swing');
           ctrl.scene.spawn3DShockwave({ x: s.x, y: 0.16, z: s.z }, s.pilot.hex);
           let smashed = false;
           for (let ci = crates.length - 1; ci >= 0; ci--) {
             const c = crates[ci];
-            if (Math.hypot(s.x - c.x, s.z - c.z) < 2.35) {
+            if (Math.hypot(s.x - c.x, s.z - c.z) < 2.45) {
               smashed = true;
-              s.pts = Math.max(0, s.pts + c.val);
               if (c.kind === 'gold') {
+                s.pts += c.val;
                 sfx.star();
+                ctrl._spawnDebris(c.x, 0.9, c.z, 0xfacc15, 10);
                 ctrl.scene.spawn3DBurst({ x: c.x, y: 0.9, z: c.z }, 0xffe600, 24);
                 ctrl._spawnPopup(c.x, 2.4, c.z, '⭐ +25!', '#ffe600');
+                ctrl.scene.minigameGroup.remove(c.mesh);
+                crates.splice(ci, 1);
               } else if (c.kind === 'tnt') {
+                // Smashing TNT blasts nearby rivals AND sends shockwave debris flying!
                 sfx.mineExplode();
-                ctrl.scene.triggerShake(0.45, 0.24);
-                ctrl.scene.spawn3DBurst({ x: c.x, y: 0.9, z: c.z }, 0xff2a54, 28);
-                ctrl._spawnPopup(c.x, 2.4, c.z, '🧨 TNT -15!', '#ff2a54');
+                ctrl.scene.triggerShake(0.48, 0.24);
+                ctrl._spawnDebris(c.x, 0.9, c.z, 0xdc2626, 12);
+                ctrl.scene.spawn3DBurst({ x: c.x, y: 0.9, z: c.z }, 0xff2a54, 30);
+                smashers.forEach((other) => {
+                  const od = Math.hypot(other.x - c.x, other.z - c.z);
+                  if (od < 4.2) {
+                    const ang = Math.atan2(other.z - c.z, other.x - c.x);
+                    other.vx += Math.cos(ang) * 20;
+                    other.vz += Math.sin(ang) * 20;
+                    other.pts = Math.max(0, other.pts - (other === s ? 10 : 12));
+                    ctrl._spawnPopup(other.x, 2.5, other.z, '🧨 BLAST!', '#ff2a54');
+                  }
+                });
+                ctrl.scene.minigameGroup.remove(c.mesh);
+                crates.splice(ci, 1);
               } else {
+                s.pts += c.val;
                 sfx.coin();
+                ctrl._spawnDebris(c.x, 0.85, c.z, 0xb45309, 9);
                 ctrl.scene.spawn3DBurst({ x: c.x, y: 0.9, z: c.z }, 0xf59e0b, 14);
                 ctrl._spawnPopup(c.x, 2.4, c.z, '📦 +10!', '#ffe600');
+                ctrl.scene.minigameGroup.remove(c.mesh);
+                crates.splice(ci, 1);
               }
-              ctrl.scene.minigameGroup.remove(c.mesh);
-              crates.splice(ci, 1);
             }
           }
           if (!smashed) sfx.diceTick();

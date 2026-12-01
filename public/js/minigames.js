@@ -62,12 +62,14 @@ export class ArcadeMinigameController {
     this._popups = [];
     this._beams = [];
     this._dustPuffs = [];
+    this._debris = [];
     this._crowdOrbs = [];
     this._floodlights = [];
     this._stadiumSparks = [];
     this._playerRings = new Map();
     this._playerTags = new Map();
     this._urgentMode = false;
+    this._feverShown = false;
     this._lastUrgentSec = 99;
     this._hitStopTimer = 0;
 
@@ -461,6 +463,157 @@ export class ArcadeMinigameController {
         this._dustPuffs.splice(i, 1);
       }
     }
+
+    // Real bouncing 3D physical debris chunks (wooden crate planks, gold shards, rock splinters!)
+    for (let i = this._debris.length - 1; i >= 0; i--) {
+      const db = this._debris[i];
+      db.life -= dt;
+      db.vy -= 26 * dt;
+      db.mesh.position.x += db.vx * dt;
+      db.mesh.position.y += db.vy * dt;
+      db.mesh.position.z += db.vz * dt;
+      db.mesh.rotation.x += db.rx * dt;
+      db.mesh.rotation.y += db.ry * dt;
+      if (db.mesh.position.y < 0.14) {
+        db.mesh.position.y = 0.14;
+        db.vy = Math.abs(db.vy) * 0.44;
+        db.vx *= 0.78;
+        db.vz *= 0.78;
+      }
+      if (db.life < 0.3) db.mesh.scale.setScalar(Math.max(0.01, db.life / 0.3));
+      if (db.life <= 0) {
+        this.scene.minigameGroup?.remove(db.mesh);
+        this._debris.splice(i, 1);
+      }
+    }
+  }
+
+  _spawnDebris(x, y, z, colorInt = 0xb45309, count = 8) {
+    if (!this.scene?.minigameGroup) return;
+    if (!this._debrisGeo) this._debrisGeo = new THREE.BoxGeometry(0.46, 0.12, 0.24);
+    const mat = new THREE.MeshStandardMaterial({ color: colorInt, roughness: 0.55 });
+    for (let i = 0; i < count; i++) {
+      if (this._debris.length > 48) break;
+      const m = new THREE.Mesh(this._debrisGeo, mat);
+      m.castShadow = true;
+      m.position.set(x, y, z);
+      const a = (i / count) * Math.PI * 2 + Math.random() * 0.5;
+      const spd = 4.2 + Math.random() * 5.2;
+      this.scene.minigameGroup.add(m);
+      this._debris.push({
+        mesh: m,
+        vx: Math.cos(a) * spd,
+        vy: 5.5 + Math.random() * 5.5,
+        vz: Math.sin(a) * spd,
+        rx: (Math.random() - 0.5) * 14,
+        ry: (Math.random() - 0.5) * 14,
+        life: 0.95 + Math.random() * 0.45
+      });
+    }
+  }
+
+  _triggerHeroAction(pilotId, type = 'shove') {
+    const pv = this.scene?.playerVisuals?.[pilotId];
+    if (!pv) return;
+    pv.actionSide = -(pv.actionSide || 1);
+    pv.actionAnim = {
+      type,
+      t: 0,
+      dur: type === 'swing' ? 0.38 : type === 'spin' ? 0.42 : 0.32,
+      side: pv.actionSide
+    };
+  }
+
+  _equipHeroGear(pilotId, kind) {
+    const pv = this.scene?.playerVisuals?.[pilotId];
+    if (!pv || !pv.handPropSlot) return;
+    const pCol = pv.color || 0xff2a54;
+
+    if (kind === 'mallet') {
+      const grp = new THREE.Group();
+      const handle = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.07, 1.05, 8),
+        new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.65 })
+      );
+      handle.rotation.x = Math.PI / 2;
+      handle.position.z = 0.45;
+      const head = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.32, 0.32, 0.72, 12),
+        new THREE.MeshStandardMaterial({ color: pCol, roughness: 0.25, metalness: 0.25 })
+      );
+      head.rotation.z = Math.PI / 2;
+      head.position.z = 0.95;
+      const capL = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.1, 12), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.7, roughness: 0.2 }));
+      capL.rotation.z = Math.PI / 2;
+      capL.position.set(-0.35, 0, 0.95);
+      const capR = capL.clone();
+      capR.position.x = 0.35;
+      grp.add(handle, head, capL, capR);
+      pv.handPropSlot.add(grp);
+    } else if (kind === 'gloves') {
+      const gMat = new THREE.MeshStandardMaterial({ color: pCol, roughness: 0.22, metalness: 0.15 });
+      const cuffMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 });
+      const makeGlove = () => {
+        const gg = new THREE.Group();
+        const mitt = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), gMat);
+        mitt.scale.set(1.0, 0.92, 1.25);
+        mitt.position.z = 0.12;
+        const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.16, 10), cuffMat);
+        cuff.rotation.x = Math.PI / 2;
+        cuff.position.z = -0.1;
+        gg.add(mitt, cuff);
+        return gg;
+      };
+      pv.handPropSlot.add(makeGlove());
+      pv.leftPropSlot?.add(makeGlove());
+    } else if (kind === 'sword') {
+      const grp = new THREE.Group();
+      const hilt = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.1, 0.12), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.75 }));
+      hilt.position.z = 0.18;
+      const blade = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, 0.06, 1.45),
+        new THREE.MeshStandardMaterial({ color: pCol, emissive: pCol, emissiveIntensity: 0.85, roughness: 0.15 })
+      );
+      blade.position.z = 0.92;
+      grp.add(hilt, blade);
+      pv.handPropSlot.add(grp);
+    } else if (kind === 'bumper_ball' && pv.ridePropSlot) {
+      const ball = new THREE.Group();
+      const sphere = new THREE.Mesh(
+        new THREE.SphereGeometry(0.86, 18, 16),
+        new THREE.MeshStandardMaterial({ color: pCol, roughness: 0.18, metalness: 0.22 })
+      );
+      const stripe = new THREE.Mesh(
+        new THREE.TorusGeometry(0.86, 0.09, 8, 24),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 })
+      );
+      const stripe2 = stripe.clone();
+      stripe2.rotation.y = Math.PI / 2;
+      ball.add(sphere, stripe, stripe2);
+      ball.position.y = 0.86;
+      ball.userData.isRollingBall = true;
+      pv.ridePropSlot.add(ball);
+      if (pv.chassis) pv.chassis.position.y = 2.02;
+      return ball;
+    } else if (kind === 'kart' && pv.ridePropSlot) {
+      const kart = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({ color: pCol, roughness: 0.22, metalness: 0.35 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4, metalness: 0.5 });
+      const nose = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.42, 1.85), bodyMat);
+      nose.position.set(0, 0.38, 0.15);
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.12, 0.32), bodyMat);
+      wing.position.set(0, 0.88, -0.78);
+      const jetL = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.38, 8), darkMat);
+      jetL.rotation.x = Math.PI / 2;
+      jetL.position.set(-0.34, 0.42, -0.82);
+      const jetR = jetL.clone();
+      jetR.position.x = 0.34;
+      kart.add(nose, wing, jetL, jetR);
+      pv.ridePropSlot.add(kart);
+      if (pv.chassis) pv.chassis.position.y = 1.15;
+      return kart;
+    }
+    return null;
   }
 
   _spawnDustPuff(x, y, z) {
@@ -927,12 +1080,14 @@ export class ArcadeMinigameController {
     this._popups = [];
     this._beams = [];
     this._dustPuffs = [];
+    this._debris = [];
     this._crowdOrbs = [];
     this._floodlights = [];
     this._stadiumSparks = [];
     this._playerRings = new Map();
     this._playerTags = new Map();
     this._urgentMode = false;
+    this._feverShown = false;
     this._lastUrgentSec = 99;
     this._hitStopTimer = 0;
     this.remoteInputs.forEach((r) => {
@@ -982,6 +1137,17 @@ export class ArcadeMinigameController {
 
     const runner = ALL_GAMES[this.gameMeta.id] || ALL_GAMES.BUMPER_BRAWL;
     runner(this);
+    // Auto-equip signature 3D held gear for iconic melee/vehicle games!
+    const gid = this.gameMeta.id;
+    if (gid === 'WHACK_A_BOT' || gid === 'CRATE_SMASH') {
+      this.allPilots.forEach((p) => this._equipHeroGear(p.id, 'mallet'));
+    } else if (gid === 'BOXING_RING') {
+      this.allPilots.forEach((p) => this._equipHeroGear(p.id, 'gloves'));
+    } else if (gid === 'SUMO_BLADE') {
+      this.allPilots.forEach((p) => this._equipHeroGear(p.id, 'sword'));
+    } else if (gid === 'HOVER_RACE') {
+      this.allPilots.forEach((p) => this._equipHeroGear(p.id, 'kart'));
+    }
     this._enhanceStageShadows();
   }
 
@@ -1060,6 +1226,16 @@ export class ArcadeMinigameController {
     const rem = this.remoteInputs[pilotId];
     if (rem?.dashPressed) {
       rem.dashPressed = false;
+      const gid = this.gameMeta?.id;
+      const actType =
+        gid === 'WHACK_A_BOT' || gid === 'CRATE_SMASH'
+          ? 'swing'
+          : gid === 'BOXING_RING'
+          ? 'punch'
+          : gid === 'SUMO_BLADE'
+          ? 'spin'
+          : 'shove';
+      this._triggerHeroAction(pilotId, actType);
       return true;
     }
     return false;
@@ -1103,6 +1279,14 @@ export class ArcadeMinigameController {
     let cd = 2.4;
     let lastShown = 4;
     if (syncStartFn) syncStartFn();
+    // Pull distant top-down Flash cameras 20% closer & lower for bold, intimate Mario/LEGO Party framing!
+    if (this.scene.minigameCamera?.pos) {
+      const cp = this.scene.minigameCamera.pos;
+      if (cp.y >= 16.5 && cp.z >= 16.5) {
+        cp.y *= 0.8;
+        cp.z *= 0.85;
+      }
+    }
     const targetCamPos = this.scene.minigameCamera?.pos?.clone() || null;
 
     // Wrap scene.triggerShake temporarily so heavy knockouts trigger a punchy 42ms Triple-A Hit-Stop!
@@ -1259,6 +1443,15 @@ export class ArcadeMinigameController {
     }
 
     const spd = Math.hypot(r.vx || 0, r.vz || 0);
+    pv.runSpeed = spd;
+    pv.airborne = Boolean(r.airborne || jumpH > 0.25);
+
+    // Physically roll mounted Bumper Ball under the hero if equipped!
+    if (pv.ridePropSlot?.children?.[0]?.userData?.isRollingBall) {
+      const ball = pv.ridePropSlot.children[0];
+      ball.rotation.x += (r.vz || 0) * dt * 1.15;
+      ball.rotation.z -= (r.vx || 0) * dt * 1.15;
+    }
     if (spd > 0.35) {
       const targetYaw = Math.atan2(r.vx, r.vz);
       const curY = pv.group.rotation.y;
@@ -1284,6 +1477,23 @@ export class ArcadeMinigameController {
   }
 
   _updateLiveHUD(timeLeft, entries) {
+    // Mid-Match Nintendo/LEGO "🔥 FEVER TIME!" Escalation Flash at final 8 seconds!
+    if (!this._feverShown && timeLeft > 5.5 && timeLeft <= 8.2) {
+      this._feverShown = true;
+      if (this.dom.signalBanner && this.gameMeta?.id !== 'RED_LIGHT_DASH' && this.gameMeta?.id !== 'HEXAGON_HEAT' && this.gameMeta?.id !== 'PIZZA_DELIVERY') {
+        this.dom.signalBanner.classList.remove('hidden');
+        this.dom.signalBanner.style.color = '#ffe600';
+        this.dom.signalBanner.style.borderColor = '#ff2a54';
+        this.dom.signalBanner.textContent = '🔥 FINAL FRENZY — SPEED UP!';
+        sfx.bonus();
+        setTimeout(() => {
+          if (this.active && this.dom.signalBanner?.textContent?.includes('FINAL FRENZY')) {
+            this.dom.signalBanner.classList.add('hidden');
+          }
+        }, 1450);
+      }
+    }
+
     // Dramatic Final-5-Seconds Heartbeat Tick + Stadium Hype Mode!
     const isUrgent = timeLeft > 0 && timeLeft <= 5.0;
     this._urgentMode = isUrgent;

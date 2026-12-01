@@ -78,20 +78,15 @@ export const GAMES_GROUP_A = {
 
     const racers = ctrl.allPilots.map((p, i) => {
       const a = (i / Math.max(1, ctrl.allPilots.length)) * Math.PI * 2 + Math.PI / 4;
+      // Mount every pilot atop an iconic Mario Party Giant Striped Rolling 3D Bumper Ball!
+      ctrl._equipHeroGear(p.id, 'bumper_ball');
       const bubble = new THREE.Mesh(
-        new THREE.SphereGeometry(1.26, 20, 16),
-        new THREE.MeshStandardMaterial({
-          color: p.color,
-          emissive: p.color,
-          emissiveIntensity: 0.5,
-          transparent: true,
-          opacity: 0.3,
-          roughness: 0.1,
-          metalness: 0.25
-        })
+        new THREE.RingGeometry(0.95, 1.22, 24),
+        new THREE.MeshStandardMaterial({ color: p.color, emissive: p.color, emissiveIntensity: 0.75, transparent: true, opacity: 0.52, side: THREE.DoubleSide })
       );
+      bubble.rotation.x = -Math.PI / 2;
       ctrl.scene.minigameGroup.add(bubble);
-      const shadow = ctrl._createDropShadow(1.1);
+      const shadow = ctrl._createDropShadow(1.15);
       return {
         pilot: p,
         seatIdx: ctrl._humanSeatOf(p.id),
@@ -118,7 +113,7 @@ export const GAMES_GROUP_A = {
     const syncStart = () => {
       racers.forEach((r) => {
         ctrl._syncMech3D(r, 0.016, 0.22);
-        r.bubble.position.set(r.x, 1.02, r.z);
+        r.bubble.position.set(r.x, 0.08, r.z);
         ctrl._syncDropShadow(r.shadow, r.x, r.z, 0);
       });
       ctrl._updateLiveHUD(DURATION, racers.map((r) => ({ name: r.pilot.name, hex: r.pilot.hex, val: 'READY' })));
@@ -265,7 +260,7 @@ export const GAMES_GROUP_A = {
         });
 
         ctrl._syncMech3D(r, dt, 0.22);
-        r.bubble.position.set(r.x, 1.02, r.z);
+        r.bubble.position.set(r.x, 0.08, r.z);
         ctrl._syncDropShadow(r.shadow, r.x, r.z, 0);
       });
 

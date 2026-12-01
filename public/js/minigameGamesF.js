@@ -695,6 +695,17 @@ export const GAMES_GROUP_F = {
 
     const boxers = ctrl.allPilots.map((p, i) => {
       const a = (i / Math.max(1, ctrl.allPilots.length)) * Math.PI * 2 + Math.PI / 4;
+      // 3 Orbiting 3D Golden Dizzy Stars when stunned!
+      const dizzyGrp = new THREE.Group();
+      const starMat = new THREE.MeshBasicMaterial({ color: 0xffe600 });
+      for (let k = 0; k < 3; k++) {
+        const sa = (k / 3) * Math.PI * 2;
+        const st = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0), starMat);
+        st.position.set(Math.cos(sa) * 0.85, 0, Math.sin(sa) * 0.85);
+        dizzyGrp.add(st);
+      }
+      dizzyGrp.visible = false;
+      ctrl.scene.minigameGroup.add(dizzyGrp);
       return {
         pilot: p,
         seatIdx: ctrl._humanSeatOf(p.id),
@@ -705,6 +716,9 @@ export const GAMES_GROUP_F = {
         vz: 0,
         punchCd: 0,
         hitFlash: 0,
+        hitsTaken: 0,
+        dizzyTimer: 0,
+        dizzyGrp,
         pts: 0,
         shadow: ctrl._createDropShadow(0.95)
       };
@@ -726,27 +740,36 @@ export const GAMES_GROUP_F = {
       boxers.forEach((b) => {
         if (b.punchCd > 0) b.punchCd -= dt;
         if (b.hitFlash > 0) b.hitFlash -= dt;
+        if (b.dizzyTimer > 0) b.dizzyTimer -= dt;
+        b.dizzyGrp.visible = b.dizzyTimer > 0;
+        if (b.dizzyTimer > 0) {
+          b.dizzyGrp.position.set(b.x, 2.45, b.z);
+          b.dizzyGrp.rotation.y += dt * 7.5;
+        }
         let dx = 0;
         let dz = 0;
         let wantPunch = false;
 
-        if (b.seatIdx !== -1) {
-          const v = ctrl._readHumanVector3D(b.pilot.id, b.seatIdx, b);
-          dx = v.dx;
-          dz = v.dz;
-          wantPunch = ctrl._consumeDash(b.pilot.id);
-        } else {
-          let best = null;
-          let bestD = Infinity;
-          boxers.forEach((o) => {
-            if (o === b) return;
-            const d = Math.hypot(o.x - b.x, o.z - b.z);
-            if (d < bestD) { bestD = d; best = o; }
-          });
-          if (best) {
-            dx = (best.x - b.x) / Math.max(0.1, bestD);
-            dz = (best.z - b.z) / Math.max(0.1, bestD);
-            if (bestD < 2.6 && b.punchCd <= 0) wantPunch = true;
+        if (b.dizzyTimer <= 0) {
+          if (b.seatIdx !== -1) {
+            const v = ctrl._readHumanVector3D(b.pilot.id, b.seatIdx, b);
+            dx = v.dx;
+            dz = v.dz;
+            wantPunch = ctrl._consumeDash(b.pilot.id);
+          } else {
+            let best = null;
+            let bestD = Infinity;
+            boxers.forEach((o) => {
+              if (o === b) return;
+              const d = Math.hypot(o.x - b.x, o.z - b.z) * (o.dizzyTimer > 0 ? 0.5 : 1.0);
+              if (d < bestD) { bestD = d; best = o; }
+            });
+            if (best) {
+              const dRaw = Math.hypot(best.x - b.x, best.z - b.z);
+              dx = (best.x - b.x) / Math.max(0.1, dRaw);
+              dz = (best.z - b.z) / Math.max(0.1, dRaw);
+              if (dRaw < 2.75 && b.punchCd <= 0) wantPunch = true;
+            }
           }
         }
 
@@ -759,32 +782,53 @@ export const GAMES_GROUP_F = {
 
         // Springy boxing ropes bounce fighters back into the ring!
         const lim = SIZE / 2 - 0.85;
-        if (Math.abs(b.x) > lim) { b.x = Math.sign(b.x) * lim; b.vx *= -1.15; sfx.pongHit(); }
-        if (Math.abs(b.z) > lim) { b.z = Math.sign(b.z) * lim; b.vz *= -1.15; sfx.pongHit(); }
+        if (Math.abs(b.x) > lim) { b.x = Math.sign(b.x) * lim; b.vx *= -1.18; sfx.pongHit(); }
+        if (Math.abs(b.z) > lim) { b.z = Math.sign(b.z) * lim; b.vz *= -1.18; sfx.pongHit(); }
 
         if (wantPunch && b.punchCd <= 0) {
-          b.punchCd = 0.52;
-          ctrl.scene.spawn3DShockwave({ x: b.x, y: 0.9, z: b.z }, b.pilot.hex);
+          b.punchCd = 0.48;
+          ctrl._triggerHeroAction(b.pilot.id, 'punch');
+          ctrl.scene.spawn3DShockwave({ x: b.x, y: 0.95, z: b.z }, b.pilot.hex);
           let landed = false;
           boxers.forEach((o) => {
             if (o === b) return;
             const od = Math.hypot(o.x - b.x, o.z - b.z);
-            if (od > 0.01 && od < 2.85) {
+            if (od > 0.01 && od < 2.95) {
               landed = true;
-              o.vx += ((o.x - b.x) / od) * 22;
-              o.vz += ((o.z - b.z) / od) * 22;
+              const isKO = o.dizzyTimer > 0;
+              const force = isKO ? 34 : 21;
+              o.vx += ((o.x - b.x) / od) * force;
+              o.vz += ((o.z - b.z) / od) * force;
               o.hitFlash = 0.45;
-              b.pts += 12;
-              sfx.mineExplode();
-              ctrl.scene.triggerShake(0.32, 0.16);
-              ctrl.scene.spawn3DBurst({ x: o.x, y: 1.2, z: o.z }, 0xffe600, 18);
-              ctrl._spawnPopup(o.x, 2.5, o.z, '🥊 POW +12!', b.pilot.hex);
+              if (isKO) {
+                o.dizzyTimer = 0;
+                o.hitsTaken = 0;
+                b.pts += 30;
+                sfx.star();
+                ctrl.scene.triggerShake(0.55, 0.25);
+                ctrl._spawnDebris(o.x, 1.4, o.z, 0xffe600, 10);
+                ctrl.scene.spawn3DBurst({ x: o.x, y: 1.4, z: o.z }, 0xffe600, 32);
+                ctrl._spawnPopup(o.x, 2.8, o.z, '💥 SUPER KO +30!', '#ffe600');
+              } else {
+                o.hitsTaken += 1;
+                b.pts += 10;
+                if (o.hitsTaken >= 3) {
+                  o.dizzyTimer = 1.9;
+                  o.hitsTaken = 0;
+                  ctrl._spawnPopup(o.x, 2.8, o.z, '💫 DIZZY!', '#ffe600');
+                } else {
+                  ctrl._spawnPopup(o.x, 2.5, o.z, '🥊 POW +10!', b.pilot.hex);
+                }
+                sfx.mineExplode();
+                ctrl.scene.triggerShake(0.32, 0.16);
+                ctrl.scene.spawn3DBurst({ x: o.x, y: 1.2, z: o.z }, 0xffe600, 16);
+              }
             }
           });
           if (!landed) sfx.click();
         }
 
-        ctrl._syncMech3D(b, dt, 0.2);
+        ctrl._syncMech3D(b, dt, 0.2, { hit: b.dizzyTimer > 0 || b.hitFlash > 0 });
         ctrl._syncDropShadow(b.shadow, b.x, b.z, 0);
       });
 
