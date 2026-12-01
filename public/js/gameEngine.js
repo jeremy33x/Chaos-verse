@@ -510,6 +510,7 @@ export class GameEngine {
     this.sessionId += 1;
     this.phase = 'IDLE';
     this.scene.setWaitingDice?.(null, false);
+    this.scene.setStepBadge?.(null, 0);
     this.overdriveActive = false;
     this.tileMines.clear();
     this.fluxCaches.clear();
@@ -806,7 +807,8 @@ export class GameEngine {
     this.usedItemThisTurn = false;
 
     this.scene.setActivePlayer(this.turnIndex);
-    this.scene.setWaitingDice?.(this.turnIndex, true);
+    this.scene.setStepBadge?.(null, 0);
+    this.scene.setWaitingDice?.(this.turnIndex, true, Boolean(this.mutators?.alwaysDual));
     this.scene.highlightBranches([]);
     if (this.round > 1 || this.turnIndex > 0) {
       this.ui.showBanner(`🎯 ${player.name}'S TURN!`, player.hex);
@@ -955,6 +957,7 @@ export class GameEngine {
     switch (itemId) {
       case 'DUAL_DICE':
         this.activeRollMod = { type: 'DUAL' };
+        this.scene.setWaitingDice?.(player.id, true, true);
         this.scene.spawnFloatingText(player.tileId, '🎲 2× DICE!', '#00e5ff', player.id);
         this.ui.showBanner(`${player.name}: DUAL DICE ARMED!`, '#00e5ff');
         this.ui.log(`${player.name} armed Dual Dice (2d6 roll)!`, '#00e5ff');
@@ -1331,6 +1334,7 @@ export class GameEngine {
   async _moveSteps(player, steps, sid, chainDepth = 0) {
     this.phase = 'MOVING';
     this.remainingSteps = steps;
+    this.scene.setStepBadge?.(player.id, this.remainingSteps);
     this.ui.renderState(this.getSnapshot());
 
     let stepNum = 0;
@@ -1363,6 +1367,7 @@ export class GameEngine {
         this.ui.log(`🧊 ICE SLIDE: ${player.name} glided +2 bonus steps onto the Crystal Ridge!`, '#7dd3fc');
       }
 
+      this.scene.setStepBadge?.(player.id, this.remainingSteps);
       this.ui.renderState(this.getSnapshot());
 
       sfx.hop(stepNum++);
@@ -1426,6 +1431,7 @@ export class GameEngine {
       }
     }
 
+    this.scene.setStepBadge?.(null, 0);
     this.scene.syncAllPositions(this.players);
     await this._resolveTileEffect(player, sid, chainDepth);
     if (sid !== this.sessionId) return;

@@ -743,6 +743,7 @@ export const GAMES_GROUP_B = {
         ay: 3.8,
         fireCd: 0,
         recoil: 0,
+        streak: 0,
         pts: 0,
         turret,
         barrel,
@@ -909,22 +910,29 @@ export const GAMES_GROUP_B = {
           }
           if (hitIdx !== -1) {
             const t = targets[hitIdx];
-            s.pts = Math.max(0, s.pts + t.val);
             if (t.kind === 'bomb') {
+              s.streak = 0;
+              s.pts = Math.max(0, s.pts + t.val);
               sfx.trap();
               ctrl.scene.triggerShake(0.3, 0.18);
               ctrl.scene.spawn3DBurst({ x: t.x, y: t.y, z: -4.8 }, 0xff2a54, 22);
               ctrl._spawnPopup(t.x, t.y + 0.9, -4.4, '💣 -10!', '#ff2a54');
             } else {
-              if (t.kind === 'ufo') sfx.star();
+              s.streak = (s.streak || 0) + 1;
+              const isCombo = s.streak >= 3;
+              const gained = isCombo ? Math.round(t.val * 1.5) : t.val;
+              s.pts += gained;
+              if (t.kind === 'ufo' || isCombo) sfx.star();
               else sfx.coin();
-              ctrl.scene.spawn3DBurst({ x: t.x, y: t.y, z: -4.8 }, t.kind === 'ufo' ? 0x00e5ff : 0xffe600, 18);
-              ctrl._spawnPopup(t.x, t.y + 0.9, -4.4, t.kind === 'ufo' ? '🛸 +24!' : '🎯 +12!', t.kind === 'ufo' ? '#00e5ff' : '#ffe600');
+              ctrl.scene.spawn3DBurst({ x: t.x, y: t.y, z: -4.8 }, isCombo ? 0xff00c8 : t.kind === 'ufo' ? 0x00e5ff : 0xffe600, isCombo ? 24 : 18);
+              const label = isCombo ? `🔥 ${s.streak}× +${gained}!` : t.kind === 'ufo' ? `🛸 +${gained}!` : `🎯 +${gained}!`;
+              ctrl._spawnPopup(t.x, t.y + 0.9, -4.4, label, isCombo ? '#ff00c8' : t.kind === 'ufo' ? '#00e5ff' : '#ffe600');
             }
             ctrl.scene.minigameGroup.remove(t.mesh);
             targets.splice(hitIdx, 1);
             spawnTarget();
           } else {
+            s.streak = 0;
             sfx.diceTick();
           }
         }

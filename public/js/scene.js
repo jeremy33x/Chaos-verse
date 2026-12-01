@@ -1920,22 +1920,99 @@ export class ChaosScene {
     this.diceMaterials = [1, 2, 3, 4, 5, 6].map(
       (n) => new THREE.MeshBasicMaterial({ map: createDiceFaceTexture(n, '#00e5ff') })
     );
-    // Mario Party / LEGO Party Floating Ready-to-Punch 3D Dice Block above the active player!
-    this.readyDiceMesh = new THREE.Mesh(new THREE.BoxGeometry(1.12, 1.12, 1.12), this.diceMaterials);
-    const wire = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.BoxGeometry(1.18, 1.18, 1.18)),
-      new THREE.LineBasicMaterial({ color: 0xffe600 })
-    );
-    this.readyDiceMesh.add(wire);
-    this.readyDiceMesh.visible = false;
+    // Mario Party / LEGO Party Floating Ready-to-Punch 3D Dice Block(s) above the active player!
+    const makeReadyCube = () => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(1.08, 1.08, 1.08), this.diceMaterials);
+      const wire = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(1.14, 1.14, 1.14)),
+        new THREE.LineBasicMaterial({ color: 0xffe600 })
+      );
+      m.add(wire);
+      return m;
+    };
+    this.readyDiceGroup = new THREE.Group();
+    this.readyDiceA = makeReadyCube();
+    this.readyDiceB = makeReadyCube();
+    this.readyDiceB.visible = false;
+    this.readyDiceGroup.add(this.readyDiceA, this.readyDiceB);
+    this.readyDiceGroup.visible = false;
+    this.readyDiceMesh = this.readyDiceGroup; // Backwards-compatible alias
     this.readyDicePlayerIdx = null;
-    this.scene.add(this.readyDiceMesh);
+    this.readyDiceDual = false;
+    this.scene.add(this.readyDiceGroup);
+
+    // Mario Party Floating 3D Remaining-Steps Number Badge above moving hero!
+    this.stepBadgeSprite = null;
+    this.stepBadgePlayerIdx = null;
+    this.stepBadgeLastVal = null;
   }
 
-  setWaitingDice(playerIdx, show = true) {
-    if (!this.readyDiceMesh) return;
+  setWaitingDice(playerIdx, show = true, isDual = false) {
+    if (!this.readyDiceGroup) return;
     this.readyDicePlayerIdx = show ? playerIdx : null;
-    this.readyDiceMesh.visible = Boolean(show && !this.minigameActive);
+    this.readyDiceDual = Boolean(isDual);
+    this.readyDiceGroup.visible = Boolean(show && !this.minigameActive);
+    if (this.readyDiceA && this.readyDiceB) {
+      if (this.readyDiceDual) {
+        this.readyDiceA.position.set(-0.78, 0, 0);
+        this.readyDiceB.position.set(0.78, 0, 0);
+        this.readyDiceB.visible = true;
+      } else {
+        this.readyDiceA.position.set(0, 0, 0);
+        this.readyDiceB.visible = false;
+      }
+    }
+  }
+
+  setStepBadge(playerIdx, stepsLeft = 0) {
+    if (playerIdx == null || stepsLeft <= 0 || this.minigameActive) {
+      if (this.stepBadgeSprite) {
+        this.scene.remove(this.stepBadgeSprite);
+        this.stepBadgeSprite.material.map?.dispose();
+        this.stepBadgeSprite.material.dispose();
+        this.stepBadgeSprite = null;
+      }
+      this.stepBadgePlayerIdx = null;
+      this.stepBadgeLastVal = null;
+      return;
+    }
+    this.stepBadgePlayerIdx = playerIdx;
+    if (this.stepBadgeLastVal === stepsLeft && this.stepBadgeSprite) return;
+    this.stepBadgeLastVal = stepsLeft;
+
+    if (this.stepBadgeSprite) {
+      this.scene.remove(this.stepBadgeSprite);
+      this.stepBadgeSprite.material.map?.dispose();
+      this.stepBadgeSprite.material.dispose();
+    }
+    if (typeof document === 'undefined') return;
+    const c = document.createElement('canvas');
+    c.width = 192;
+    c.height = 192;
+    const ctx = c.getContext('2d');
+    ctx.beginPath();
+    ctx.arc(96, 96, 76, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(8, 14, 34, 0.9)';
+    ctx.fill();
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = '#ffe600';
+    ctx.stroke();
+    ctx.font = '900 94px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffe600';
+    ctx.fillText(String(stepsLeft), 96, 102);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+    const spr = new THREE.Sprite(mat);
+    spr.scale.set(1.55, 1.55, 1);
+    spr.renderOrder = 30;
+    const pv = this.playerVisuals[playerIdx];
+    if (pv) spr.position.set(pv.group.position.x, pv.group.position.y + 3.1, pv.group.position.z);
+    this.scene.add(spr);
+    this.stepBadgeSprite = spr;
   }
 
   // ==================== PHYSICAL 3D PUNCH-UP TUMBLING DICE ====================
@@ -2697,6 +2774,7 @@ export class ChaosScene {
     }
     this.minigameActive = true;
     this.setWaitingDice(null, false);
+    this.setStepBadge(null, 0);
     this._clearBranchArrows();
     this.clearMinigameGroup();
     this.boardGroup.visible = false;
@@ -3571,17 +3649,35 @@ export class ChaosScene {
       ring.rotation.y = elapsed * (i % 2 === 0 ? 1.6 : -1.6);
     });
 
-    // Bob & gently spin the Mario-Party Ready-to-Punch 3D Dice Block above the active player!
-    if (this.readyDiceMesh && this.readyDiceMesh.visible && !this.minigameActive && this.readyDicePlayerIdx != null) {
+    // Bob & gently spin the Mario-Party Ready-to-Punch 3D Dice Block(s) above the active player!
+    if (this.readyDiceGroup && this.readyDiceGroup.visible && !this.minigameActive && this.readyDicePlayerIdx != null) {
       const rpv = this.playerVisuals[this.readyDicePlayerIdx];
       if (rpv) {
-        this.readyDiceMesh.position.set(
+        this.readyDiceGroup.position.set(
           rpv.group.position.x,
-          rpv.group.position.y + 3.05 + Math.sin(elapsed * 4.2) * 0.28,
+          rpv.group.position.y + 3.08 + Math.sin(elapsed * 4.2) * 0.28,
           rpv.group.position.z
         );
-        this.readyDiceMesh.rotation.y = elapsed * 1.6;
-        this.readyDiceMesh.rotation.x = Math.sin(elapsed * 2.1) * 0.28;
+        if (this.readyDiceA) {
+          this.readyDiceA.rotation.y = elapsed * 1.6;
+          this.readyDiceA.rotation.x = Math.sin(elapsed * 2.1) * 0.28;
+        }
+        if (this.readyDiceB && this.readyDiceB.visible) {
+          this.readyDiceB.rotation.y = -elapsed * 1.75;
+          this.readyDiceB.rotation.x = Math.cos(elapsed * 2.1) * 0.28;
+        }
+      }
+    }
+
+    // Float Remaining-Steps Medallion directly over the moving hero!
+    if (this.stepBadgeSprite && !this.minigameActive && this.stepBadgePlayerIdx != null) {
+      const spv = this.playerVisuals[this.stepBadgePlayerIdx];
+      if (spv) {
+        this.stepBadgeSprite.position.set(
+          spv.group.position.x,
+          spv.group.position.y + 3.25 + Math.sin(elapsed * 7) * 0.14,
+          spv.group.position.z
+        );
       }
     }
 
