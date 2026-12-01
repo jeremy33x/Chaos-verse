@@ -1280,6 +1280,7 @@ export class ChaosScene {
     this.portalUniforms = [];
     this.nexusRings = [];
     this.highlightedTileIds.clear();
+    this._clearBranchArrows();
     this.syncTileMines(new Map());
     this.syncFluxCaches(new Set());
     this.showBossDrone(false);
@@ -2583,14 +2584,59 @@ export class ChaosScene {
     });
   }
 
-  highlightBranches(tileIds = []) {
+  _clearBranchArrows() {
+    if (!this.branchArrows) return;
+    this.branchArrows.forEach((a) => {
+      this.scene.remove(a.group);
+    });
+    this.branchArrows = [];
+  }
+
+  highlightBranches(tileIds = [], fromTileId = null) {
     this.highlightedTileIds = new Set(tileIds);
+    this._clearBranchArrows();
     this.tileMeshes.forEach((tm, id) => {
       if (!tm) return;
       if (!this.highlightedTileIds.has(id)) {
         tm.hlMat.opacity = 0;
         tm.rimMat.emissiveIntensity = tm.baseIntensity;
       }
+    });
+
+    // Spawn Iconic Mario Party Floating 3D Glowing Directional Route Arrows at Crossroads!
+    const origin = fromTileId != null ? this.board?.tiles?.[fromTileId] : null;
+    tileIds.forEach((id, idx) => {
+      const tile = this.board?.tiles?.[id];
+      if (!tile) return;
+      const zoneCol = new THREE.Color(this.board.zones[tile.zone]?.color || '#00e5ff');
+      const arrowGrp = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({
+        color: zoneCol,
+        emissive: zoneCol,
+        emissiveIntensity: 1.5,
+        roughness: 0.2,
+        metalness: 0.35
+      });
+      // Sculpted 3D chevron arrow pointing downward/forward over the branch exit
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.1, 4), mat);
+      cone.rotation.x = Math.PI;
+      cone.position.y = 0;
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.65, 8), mat);
+      stem.position.y = 0.72;
+      const halo = new THREE.Mesh(
+        new THREE.TorusGeometry(0.75, 0.07, 8, 20),
+        new THREE.MeshBasicMaterial({ color: 0xffe600 })
+      );
+      halo.rotation.x = Math.PI / 2;
+      halo.position.y = 0.25;
+      arrowGrp.add(cone, stem, halo);
+      const baseY = tile.y + 2.55;
+      arrowGrp.position.set(tile.x, baseY, tile.z);
+      if (origin) {
+        arrowGrp.rotation.y = Math.atan2(tile.x - origin.x, tile.z - origin.z);
+      }
+      this.scene.add(arrowGrp);
+      this.branchArrows.push({ group: arrowGrp, baseY, phase: idx * 1.4 });
     });
   }
 
@@ -2651,6 +2697,7 @@ export class ChaosScene {
     }
     this.minigameActive = true;
     this.setWaitingDice(null, false);
+    this._clearBranchArrows();
     this.clearMinigameGroup();
     this.boardGroup.visible = false;
     this.landmarkGroup.visible = false;
@@ -3033,6 +3080,117 @@ export class ChaosScene {
     this.spawnShockwave(tileId, '#00ffea');
   }
 
+  focusChaosTile(tileId, durationMs = 2400) {
+    const tile = this.board.tiles[tileId];
+    if (!tile) return;
+    this.cinematicFocus = {
+      pos: new THREE.Vector3(tile.x, tile.y + 1.6, tile.z),
+      startTime: performance.now(),
+      endTime: performance.now() + durationMs,
+      startYaw: this.userYaw
+    };
+    this.spawnShockwave(tileId, '#bd00ff');
+    this.spawnBurst(tileId, 0xbd00ff, 28);
+  }
+
+  playDuelIntroCutscene(pAIdx, pBIdx, tileId) {
+    const tile = this.board.tiles[tileId];
+    const pvA = this.playerVisuals[pAIdx];
+    const pvB = this.playerVisuals[pBIdx];
+    if (!tile) return;
+    this.cinematicFocus = {
+      pos: new THREE.Vector3(tile.x, tile.y + 1.5, tile.z),
+      startTime: performance.now(),
+      endTime: performance.now() + 3200,
+      startYaw: this.userYaw
+    };
+    if (pvA && pvB) {
+      pvA.group.position.set(tile.x - 0.95, tile.y + 0.22, tile.z);
+      pvB.group.position.set(tile.x + 0.95, tile.y + 0.22, tile.z);
+      pvA.group.rotation.y = Math.PI / 2;
+      pvB.group.rotation.y = -Math.PI / 2;
+    }
+    this.spawnShockwave(tileId, '#ff2a54');
+    this.spawnBurst(tileId, 0xff2a54, 26);
+    this.triggerShake(0.35, 0.25);
+  }
+
+  async playDuelOutcomeCutscene(winnerIdx, loserIdx, pace = 1.0) {
+    const pvW = this.playerVisuals[winnerIdx];
+    const dur = Math.max(300, Math.round(700 / pace));
+    const tasks = [];
+    if (pvW) {
+      const baseY = pvW.group.position.y;
+      pvW.poseMode = 'celebrate';
+      this._spawnBurstAt(pvW.group.position.clone().add(new THREE.Vector3(0, 1.8, 0)), 0xffe600, 26);
+      tasks.push(
+        new Promise((resolve) => {
+          this.activeAnimations.push({
+            startTime: performance.now(),
+            duration: dur,
+            update: (t) => {
+              pvW.group.position.y = baseY + Math.sin(t * Math.PI) * 1.9;
+              pvW.group.rotation.y += 0.25;
+            },
+            done: () => {
+              pvW.group.position.y = baseY;
+              pvW.poseMode = 'idle';
+              resolve();
+            }
+          });
+        })
+      );
+    }
+    if (loserIdx != null) {
+      tasks.push(this.playHazardHitCutscene(loserIdx, pace));
+    }
+    await Promise.all(tasks);
+  }
+
+  async playHighFiveCutscene(pAIdx, pBIdx, tileId, pace = 1.0) {
+    const tile = this.board.tiles[tileId];
+    const pvA = this.playerVisuals[pAIdx];
+    const pvB = this.playerVisuals[pBIdx];
+    if (!tile || !pvA || !pvB) return;
+
+    const dur = Math.max(300, Math.round(720 / pace));
+    pvA.group.position.set(tile.x - 0.8, tile.y + 0.22, tile.z);
+    pvB.group.position.set(tile.x + 0.8, tile.y + 0.22, tile.z);
+    pvA.group.rotation.y = Math.PI / 2;
+    pvB.group.rotation.y = -Math.PI / 2;
+    pvA.poseMode = 'celebrate';
+    pvB.poseMode = 'celebrate';
+    const baseY = tile.y + 0.22;
+
+    this.cinematicFocus = {
+      pos: new THREE.Vector3(tile.x, tile.y + 1.6, tile.z),
+      startTime: performance.now(),
+      endTime: performance.now() + dur + 300,
+      startYaw: this.userYaw
+    };
+    this.spawnShockwave(tileId, '#00ff9d');
+    this.spawnBurst(tileId, 0x00ff9d, 28);
+
+    await new Promise((resolve) => {
+      this.activeAnimations.push({
+        startTime: performance.now(),
+        duration: dur,
+        update: (t) => {
+          const hop = Math.sin(t * Math.PI) * 1.85;
+          pvA.group.position.y = baseY + hop;
+          pvB.group.position.y = baseY + hop;
+        },
+        done: () => {
+          pvA.group.position.y = baseY;
+          pvB.group.position.y = baseY;
+          pvA.poseMode = 'idle';
+          pvB.poseMode = 'idle';
+          resolve();
+        }
+      });
+    });
+  }
+
   teleportPlayer(playerIdx, toTileId) {
     const pv = this.playerVisuals[playerIdx];
     const dest = this.board.tiles[toTileId];
@@ -3362,6 +3520,13 @@ export class ChaosScene {
       tm.hlRing.scale.setScalar(0.95 + pulse * 0.24);
       tm.rimMat.emissiveIntensity = 1.7 + pulse * 1.6;
     });
+
+    if (this.branchArrows && this.branchArrows.length > 0) {
+      this.branchArrows.forEach((a) => {
+        a.group.position.y = a.baseY + Math.sin(elapsed * 5.2 + a.phase) * 0.42;
+        a.group.rotation.y += dt * 1.8;
+      });
+    }
 
     if (this.starField) this.starField.rotation.y = elapsed * 0.012;
 

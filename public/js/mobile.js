@@ -194,8 +194,8 @@ function renderLobbyRemote(state) {
           .join('')}
       </div>
 
-      <div class="field-label" style="color:var(--gold);">🗺️ MAP SIZE</div>
-      <div class="grid-3" style="margin-bottom:8px;">
+      <div class="field-label" style="color:var(--gold);">🗺️ MAP SIZE &amp; RANDOMIZER ${lobby.boardSeed ? `<span style="color:var(--cyan); font-weight:800;">(#${lobby.boardSeed})</span>` : ''}</div>
+      <div class="grid-3" style="margin-bottom:6px;">
         ${sizes
           .map(
             (s) => `
@@ -204,6 +204,10 @@ function renderLobbyRemote(state) {
             </button>`
           )
           .join('')}
+      </div>
+      <div class="grid-2" style="margin-bottom:8px;">
+        <button class="ctrl-chip" id="btn-ctrl-rand-world" style="border-color:var(--gold); color:var(--gold);">🎲 Random World</button>
+        <button class="ctrl-chip" id="btn-ctrl-reroll-map" style="border-color:var(--cyan); color:var(--cyan);">🎲 Reroll Map</button>
       </div>
 
       <div class="grid-2" style="margin-bottom:8px;">
@@ -292,6 +296,14 @@ function renderLobbyRemote(state) {
         buzz(15);
         socket.emit('mobile:control', { action: 'LOBBY_SET_SIZE', boardSize: b.dataset.setSize });
       });
+    });
+    $('btn-ctrl-rand-world')?.addEventListener('click', () => {
+      buzz([18, 22, 18]);
+      socket.emit('mobile:control', { action: 'LOBBY_RANDOM_WORLD' });
+    });
+    $('btn-ctrl-reroll-map')?.addEventListener('click', () => {
+      buzz(22);
+      socket.emit('mobile:control', { action: 'LOBBY_REROLL_MAP' });
     });
     box.querySelectorAll('[data-set-rounds]').forEach((b) => {
       b.addEventListener('click', () => {

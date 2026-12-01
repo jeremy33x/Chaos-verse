@@ -1162,7 +1162,7 @@ export class GameEngine {
     }));
     this.currentBranchOptions = branchOptions;
 
-    this.scene.highlightBranches(curTile.next);
+    this.scene.highlightBranches(curTile.next, player.tileId);
     this.ui.renderState(this.getSnapshot());
 
     let chosenTileId;
@@ -1448,7 +1448,13 @@ export class GameEngine {
       this.ui.showBanner(`🤝 TEAM SYNERGY! ${challenger.name} + ${teammate.name} (+3⚡ EACH)`, '#00ff9d');
       this.ui.log(`🤝 TEAM HIGH-FIVE! ${challenger.name} & ${teammate.name} synced for +3⚡ & +15% Ult each!`, '#00ff9d');
       this.ui.renderState(this.getSnapshot());
-      await this._sleep(520, sid);
+      if (this.scene.playHighFiveCutscene) {
+        await this.scene.playHighFiveCutscene(challenger.id, teammate.id, challenger.tileId, this.hostFastForward ? 3.2 : 1.0);
+        if (sid !== this.sessionId) return;
+        this.scene.syncAllPositions(this.players);
+      } else {
+        await this._sleep(520, sid);
+      }
       return;
     }
 
@@ -1462,6 +1468,7 @@ export class GameEngine {
     this.phase = 'DUEL';
     sfx.bossAlarm();
     sfx.announce(`Cyber Duel! ${challenger.name} versus ${defender.name}!`);
+    this.scene.playDuelIntroCutscene?.(challenger.id, defender.id, challenger.tileId);
     this.scene.spawnShockwave(challenger.tileId, '#ff2a54');
     this.ui.showBanner(`⚔️ CYBER DUEL: ${challenger.name} vs ${defender.name}!`, '#ff2a54');
     this.ui.log(`⚔️ TILE DUEL! ${challenger.name} vs ${defender.name} for ${wager}⚡ Flux!`, '#ff2a54');
@@ -1517,7 +1524,13 @@ export class GameEngine {
     this.scene.spawnFloatingText(winner.tileId, `⚔️ WON +${stolen}⚡`, '#ffe600', winner.id);
     this.ui.log(`⚔️ ${winner.name} defeated ${loser.name} and claimed ${stolen}⚡!`, winner.hex);
     this.ui.renderState(this.getSnapshot());
-    await this._sleep(550, sid);
+    if (this.scene.playDuelOutcomeCutscene) {
+      await this.scene.playDuelOutcomeCutscene(winner.id, loser.id, this.hostFastForward ? 3.2 : 1.0);
+      if (sid !== this.sessionId) return;
+      this.scene.syncAllPositions(this.players);
+    } else {
+      await this._sleep(550, sid);
+    }
   }
 
   async _resolveTileEffect(player, sid, chainDepth) {
@@ -1667,6 +1680,7 @@ export class GameEngine {
     const card = CHAOS_CARDS[Math.floor(this.rand() * CHAOS_CARDS.length)];
     sfx.chaos();
     this.scene.triggerShake(0.35, 0.28);
+    this.scene.focusChaosTile?.(player.tileId);
     this.scene.spawnBurst(player.tileId, 0xbd00ff, 30);
 
     let outcomeText = card.desc;

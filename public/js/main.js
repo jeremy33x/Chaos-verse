@@ -1833,6 +1833,7 @@ function broadcastTvStateToPhones(state) {
       ? {
           boardId: selectedBoardId,
           boardSize: selectedBoardSize,
+          boardSeed: previewBoardSeed,
           maxRounds: localMaxRounds,
           teamMode: localTeamMode,
           mutators: { ...localMutators },
@@ -2057,6 +2058,11 @@ if (socket) {
           sfx.click();
           renderBoardPickers();
           refreshLobbyPreview(selectedBoardId, selectedBoardSize, previewBoardSeed);
+          broadcastTvStateToPhones(engine.getSnapshot());
+        } else if (cmd.action === 'LOBBY_RANDOM_WORLD') {
+          $('btn-random-world')?.click();
+        } else if (cmd.action === 'LOBBY_REROLL_MAP') {
+          $('btn-reroll-map')?.click();
           broadcastTvStateToPhones(engine.getSnapshot());
         } else if (cmd.action === 'LOBBY_SET_SIZE' && BOARD_SIZES[cmd.boardSize]) {
           selectedBoardSize = cmd.boardSize;
