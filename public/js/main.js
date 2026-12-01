@@ -341,6 +341,18 @@ const uiCallbacks = {
     $('hud-round').textContent = `ROUND ${state.round} / ${state.maxRounds}`;
     $('hud-phase').textContent = PHASE_LABELS[state.phase] || state.phase;
     $('hud-star-loc').textContent = `★ STAR (${state.starCostBase}⚡): ${state.starZoneName.toUpperCase()}`;
+    const worldBadge = $('hud-world-event');
+    if (worldBadge) {
+      if (state.worldEventBadge) {
+        worldBadge.textContent = state.worldEventBadge;
+        worldBadge.style.borderColor = state.worldEventColor || '#00e5ff';
+        worldBadge.style.color = state.worldEventColor || '#00e5ff';
+        worldBadge.style.background = `${state.worldEventColor || '#00e5ff'}22`;
+        worldBadge.classList.remove('hidden');
+      } else {
+        worldBadge.classList.add('hidden');
+      }
+    }
     $('hud-overdrive').classList.toggle('hidden', !state.overdriveActive);
 
     const ffBadge = $('hud-ff-badge');
@@ -2068,7 +2080,7 @@ function getMobileJoinUrl() {
 
 function broadcastTvStateToPhones(state) {
   if (!socket || !getActiveJoinCode() || !state) return;
-  const shopDiscount = engine.board?.shopDiscount || 0;
+  const shopDiscount = state.shopDiscount ?? engine._getShopDiscount?.() ?? engine.board?.shopDiscount ?? 0;
   const inMinigame = Boolean(minigameUI.active);
   const effectivePhase = inMinigame ? 'MINIGAME' : state.phase;
   const isLobby = effectivePhase === 'IDLE';
@@ -2078,6 +2090,8 @@ function broadcastTvStateToPhones(state) {
     maxRounds: state.maxRounds,
     turnIndex: state.turnIndex,
     boardName: state.boardName,
+    worldEventBadge: state.worldEventBadge || '',
+    worldEventColor: state.worldEventColor || '#00e5ff',
     overdriveActive: Boolean(state.overdriveActive),
     starCost: state.starCostBase,
     usedItemThisTurn: state.usedItemThisTurn,

@@ -94,6 +94,7 @@ export class GameEngine {
     this.fluxCaches = new Set();
     this.usedHiddenTiles = new Set();
     this.starMarketCrashRounds = 0;
+    this.worldState = this._initWorldState();
 
     this._pendingBranchResolver = null;
     this._pendingStarResolver = null;
@@ -183,10 +184,88 @@ export class GameEngine {
     return pool[Math.floor(this.rand() * pool.length)];
   }
 
-  _getStarCost(player) {
+  _initWorldState() {
+    return {
+      tide: 'LOW',
+      blizzard: false,
+      volcanoPressure: 0,
+      tailwind: false,
+      hauntedTime: 'DUSK',
+      candyMarket: 'SUGAR_COMBO',
+      monorailCountdown: 2,
+      warpStormActive: false
+    };
+  }
+
+  getWorldEventMeta() {
+    const b = this.board?.biome;
+    const ws = this.worldState || this._initWorldState();
+    if (b === 'tropical') {
+      return ws.tide === 'HIGH'
+        ? { badge: '🌊 HIGH TIDE · DRIFT +2', color: '#38bdf8' }
+        : { badge: '🏖️ LOW TIDE · STARS -3⚡', color: '#fde047' };
+    }
+    if (b === 'frost') {
+      return ws.blizzard
+        ? { badge: '❄️ BLIZZARD · +1 GLIDE ROLL', color: '#7dd3fc' }
+        : { badge: '☀️ ALPINE SUN · ICE SLIDE +2', color: '#bae6fd' };
+    }
+    if (b === 'volcano') {
+      const p = ws.volcanoPressure || 0;
+      return {
+        badge: `🌋 VOLCANO PRESSURE ${p}/3`,
+        color: p >= 2 ? '#ff2a54' : '#ff7b00'
+      };
+    }
+    if (b === 'sky') {
+      return ws.tailwind
+        ? { badge: '🌬️ GOLDEN TAILWIND · +2 ROLL!', color: '#facc15' }
+        : { badge: '☁️ CALM SKIES · +3⚡ ALTITUDE', color: '#e2e8f0' };
+    }
+    if (b === 'haunted') {
+      return ws.hauntedTime === 'MIDNIGHT'
+        ? { badge: '🌙 MIDNIGHT · -3⚡ SHOP & +5⚡ CHAOS', color: '#ff2a54' }
+        : { badge: '☀️ DUSK · GHOST TAX & +3⚡ CHAOS', color: '#c084fc' };
+    }
+    if (b === 'candy') {
+      if (ws.candyMarket === 'DONUT_SALE') return { badge: '🍩 DONUT SALE · 10⚡ STARS!', color: '#ffe600' };
+      if (ws.candyMarket === 'SUGAR_RUSH') return { badge: '🚀 SUGAR RUSH · +2 ROLL & 2× FLUX!', color: '#2dd4bf' };
+      return { badge: '🍬 SUGAR COMBO · +2⚡ FLUX', color: '#ff66b2' };
+    }
+    if (b === 'cyber') {
+      const c = ws.monorailCountdown ?? 2;
+      return c <= 0
+        ? { badge: '🚝 HYPER-RAIL EXPRESS LIVE!', color: '#00ffea' }
+        : { badge: `🚝 MONORAIL IN ${c} ${c === 1 ? 'ROUND' : 'ROUNDS'}`, color: '#00e5ff' };
+    }
+    return ws.warpStormActive
+      ? { badge: '🌀 WARP STORM · LOOT & CACHES!', color: '#ff2a54' }
+      : { badge: '💠 RETRO v1.0 · ROLL-1 = +3', color: '#00e5ff' };
+  }
+
+  _getBaseStarCost() {
     if (this.starMarketCrashRounds > 0) return 8;
-    if (this.mutators?.cheapStars) return Math.min(10, this.board.starCost);
-    return player.starDiscount ? DISCOUNT_STAR_COST : this.board.starCost;
+    let cost = this.board.starCost;
+    if (this.board.quirks?.tideCycles && this.worldState?.tide === 'LOW') {
+      cost = Math.max(8, cost - 3);
+    }
+    if (this.board.quirks?.sugarMarket && this.worldState?.candyMarket === 'DONUT_SALE') {
+      cost = Math.min(cost, 10);
+    }
+    if (this.mutators?.cheapStars) cost = Math.min(10, cost);
+    return cost;
+  }
+
+  _getShopDiscount() {
+    const base = this.board?.shopDiscount || 0;
+    const midnightBonus =
+      this.board?.quirks?.dayNightCycle && this.worldState?.hauntedTime === 'MIDNIGHT' ? 3 : 0;
+    return base + midnightBonus;
+  }
+
+  _getStarCost(player) {
+    const base = this._getBaseStarCost();
+    return player?.starDiscount ? Math.min(base, DISCOUNT_STAR_COST) : base;
   }
 
   _areTeammates(a, b) {
@@ -284,6 +363,7 @@ export class GameEngine {
     this.fluxCaches = new Set();
     this.usedHiddenTiles = new Set();
     this.starMarketCrashRounds = 0;
+    this.worldState = this._initWorldState();
 
     this._pendingBranchResolver = null;
     this._pendingStarResolver = null;
@@ -338,6 +418,7 @@ export class GameEngine {
 
     this.scene.exitMinigameStage?.();
     this.scene.loadBoard(this.board.id, this.boardSize, this.boardSeed);
+    this.scene.applyWorldEventVisual?.(this.board.biome, this.worldState, false);
     this.scene.setOverdrive(false);
     this.scene.syncTileMines(this.tileMines);
     this.scene.syncFluxCaches(this.fluxCaches);
@@ -388,6 +469,7 @@ export class GameEngine {
       starTileId: this.starTileId,
       overdriveActive: this.overdriveActive,
       starMarketCrashRounds: this.starMarketCrashRounds,
+      worldState: { ...(this.worldState || this._initWorldState()) },
       minigameCounter: this.minigameCounter,
       minigameOrderIds: this.minigameOrder.map((m) => m.id),
       tileMines: Array.from(this.tileMines.entries()),
@@ -455,6 +537,7 @@ export class GameEngine {
     this.fluxCaches = new Set(Array.isArray(save.fluxCaches) ? save.fluxCaches : []);
     this.usedHiddenTiles = new Set();
     this.starMarketCrashRounds = save.starMarketCrashRounds || 0;
+    this.worldState = { ...this._initWorldState(), ...(save.worldState || {}) };
     this.starTileId = save.starTileId ?? this._pickNextStarTile(null);
 
     this._pendingBranchResolver = null;
@@ -483,6 +566,7 @@ export class GameEngine {
 
     this.scene.exitMinigameStage?.();
     this.scene.loadBoard(this.board.id, this.boardSize, this.boardSeed);
+    this.scene.applyWorldEventVisual?.(this.board.biome, this.worldState, false);
     this.scene.setOverdrive(this.overdriveActive);
     this.scene.syncTileMines(this.tileMines);
     this.scene.syncFluxCaches(this.fluxCaches);
@@ -518,6 +602,7 @@ export class GameEngine {
     this.tileMines.clear();
     this.fluxCaches.clear();
     this.starMarketCrashRounds = 0;
+    this.worldState = this._initWorldState();
     this._pendingBranchResolver = null;
     this._pendingStarResolver = null;
     this._pendingShopResolver = null;
@@ -574,12 +659,8 @@ export class GameEngine {
   getSnapshot() {
     const starZoneKey = this.board.tiles[this.starTileId]?.zone;
     const starZoneName = this.board.zones[starZoneKey]?.name || 'Circuit';
-    const baseStarCost =
-      this.starMarketCrashRounds > 0
-        ? 8
-        : this.mutators?.cheapStars
-        ? Math.min(10, this.board.starCost)
-        : this.board.starCost;
+    const baseStarCost = this._getBaseStarCost();
+    const worldMeta = this.getWorldEventMeta();
     return {
       mode: this.mode,
       isHost: this.isHost,
@@ -593,6 +674,10 @@ export class GameEngine {
       tileCount: this.board.tiles.length,
       boardName: this.board.name,
       starCostBase: baseStarCost,
+      shopDiscount: this._getShopDiscount(),
+      worldEventBadge: worldMeta.badge,
+      worldEventColor: worldMeta.color,
+      worldState: { ...(this.worldState || this._initWorldState()) },
       starMarketCrash: this.starMarketCrashRounds > 0,
       round: this.round,
       maxRounds: this.maxRounds,
@@ -1112,13 +1197,34 @@ export class GameEngine {
     const rollText = diceValues.length === 2 ? `${diceValues[0]} + ${diceValues[1]} = ${totalRoll}` : `${totalRoll}`;
     this.ui.log(`${player.name} rolled ${rollText}!`, player.hex);
 
-    // FROST SUMMIT Quirk: Snowball Boost (+2 extra spaces on low 1–2 rolls!)
+    // FROST SUMMIT Quirk: Snowball Boost (+2 extra spaces on low 1–2 rolls!) & Blizzard Glide (+1 on all rolls!)
     let moveSteps = totalRoll;
     if (this.board.quirks?.snowballFloor && totalRoll <= 2) {
       moveSteps += 2;
       sfx.boost();
       this.scene.spawnFloatingText(player.tileId, '❄️ SNOWBALL +2!', '#7dd3fc', player.id);
       this.ui.log(`❄️ SNOWBALL BOOST: ${player.name}'s low roll got +2 glide spaces (${moveSteps} total)!`, '#7dd3fc');
+    }
+    if (this.board.quirks?.blizzardCycle && this.worldState?.blizzard) {
+      moveSteps += 1;
+      this.scene.spawnFloatingText(player.tileId, '❄️ BLIZZARD +1!', '#bae6fd', player.id);
+      this.ui.log(`❄️ BLIZZARD GLIDE: Frozen tailwind added +1 step (${moveSteps} total)!`, '#7dd3fc');
+    }
+
+    // SKY TEMPLE Quirk: Golden Tailwind Cycle (+2 FREE bonus steps on every dice roll!)
+    if (this.board.quirks?.tailwindCycle && this.worldState?.tailwind) {
+      moveSteps += 2;
+      sfx.boost();
+      this.scene.spawnFloatingText(player.tileId, '🌬️ TAILWIND +2!', '#facc15', player.id);
+      this.ui.log(`🌬️ GOLDEN TAILWIND: ${player.name} caught +2 FREE sky steps (${moveSteps} total)!`, '#facc15');
+    }
+
+    // CANDY CIRCUIT Quirk: Sugar Rush Market (+2 FREE steps on every dice roll!)
+    if (this.board.quirks?.sugarMarket && this.worldState?.candyMarket === 'SUGAR_RUSH') {
+      moveSteps += 2;
+      sfx.boost();
+      this.scene.spawnFloatingText(player.tileId, '🚀 SUGAR RUSH +2!', '#2dd4bf', player.id);
+      this.ui.log(`🚀 SUGAR RUSH: ${player.name} surged +2 FREE steps (${moveSteps} total)!`, '#2dd4bf');
     }
 
     // CLASSIC v1.0 Quirk: Rolling a 1 auto-boosts +3 spaces!
@@ -1261,7 +1367,7 @@ export class GameEngine {
   }
 
   async _promptCyberShop(player, sid) {
-    const discount = this.board.shopDiscount || 0;
+    const discount = this._getShopDiscount();
     const minCost = Math.max(1, 6 - discount);
     if (player.items.length >= MAX_ITEMS || player.flux < minCost) return;
 
@@ -1403,11 +1509,12 @@ export class GameEngine {
         this.scene.spawnBurst(nextId, 0x00e5ff, 16);
         this.ui.log(`${player.name} crossed Hub (+${total}⚡)!`, '#00e5ff');
 
-        // HAUNTED MANOR Quirk: Ghost Tax siphons 2⚡ from 1st-place leader!
+        // HAUNTED MANOR Quirk: Ghost Tax siphons 2⚡ (3⚡ at Midnight!) from 1st-place leader!
         if (this.board.quirks?.ghostTaxOnHub) {
+          const taxAmt = this.worldState?.hauntedTime === 'MIDNIGHT' ? 3 : 2;
           const leader = [...this.players].sort((a, b) => b.stars - a.stars || b.flux - a.flux)[0];
           if (leader && leader.id !== player.id && leader.flux > 0) {
-            const tax = this._addFlux(leader, -2, leader.tileId);
+            const tax = this._addFlux(leader, -taxAmt, leader.tileId);
             if (tax > 0) this._addFlux(player, tax, nextId);
             this.ui.log(`👻 GHOST TAX: Spectral Phantom siphoned ${tax}⚡ from leader ${leader.name} to ${player.name}!`, '#4ade80');
           }
@@ -1552,7 +1659,7 @@ export class GameEngine {
     if (sid !== this.sessionId) return;
     const tile = this.board.tiles[player.tileId];
     const meta = TILE_TYPES[tile.type];
-    const mult = this.overdriveActive ? 2 : 1;
+    const mult = (this.overdriveActive ? 2 : 1) * (this.board.quirks?.sugarMarket && this.worldState?.candyMarket === 'SUGAR_RUSH' ? 2 : 1);
     const voltBonus = player.shape === 'striker' ? 1 : 0;
     const altBonus = this.board.quirks?.altitudeBonus && tile.y >= 3.5 ? this.board.quirks.altitudeBonus : 0;
     const sugarBonus = this.board.quirks?.sugarCombo && player.flux >= 10 ? 2 : 0;
@@ -1622,12 +1729,22 @@ export class GameEngine {
           this.ui.log(`${player.name} hit a Hazard (-${loss}⚡)!`, '#ff2a54');
           await this.scene.playHazardHitCutscene?.(player.id, this.hostFastForward ? 3.2 : 1.0);
 
-          // VOLCANO KEEP Quirk: Trap eruption showers +2⚡ Ember Sparks onto all rivals!
+          // VOLCANO KEEP Quirk: Trap eruption showers +2⚡ Ember Sparks onto all rivals & builds Volcano Pressure!
           if (this.board.quirks?.emberSplashOnTrap) {
             this.players.forEach((other) => {
               if (other.id !== player.id) this._addFlux(other, 2, other.tileId);
             });
             this.ui.log(`🌋 EMBER ERUPTION: Every rival caught +2⚡ volcanic sparks!`, '#ff9900');
+          }
+          if (this.board.quirks?.volcanoPressure) {
+            this.worldState.volcanoPressure = (this.worldState.volcanoPressure || 0) + 1;
+            this.scene.applyWorldEventVisual?.('volcano', this.worldState, false);
+            if (this.worldState.volcanoPressure >= 3) {
+              await this._triggerVolcanoEruption(sid);
+              if (sid !== this.sessionId) return;
+            } else {
+              this.ui.log(`🌋 VOLCANO PRESSURE rose to ${this.worldState.volcanoPressure}/3!`, '#ff5500');
+            }
           }
 
           // CHAOS FRENZY Mutator: Hazards also crack open a wild Chaos Card!
@@ -1699,8 +1816,12 @@ export class GameEngine {
           this.ui.log(`🧊 RETRO CORE: ${player.name} gained +2⚡ from Chaos Space!`, player.hex);
         }
         if (this.board.quirks?.doubleChaosBonus) {
-          this._addFlux(player, 3, tile.id);
-          this.ui.log(`👻 PHANTOM BONUS: ${player.name} gained +3⚡ entering a Chaos Space!`, '#c084fc');
+          const ghostBonus = this.worldState?.hauntedTime === 'MIDNIGHT' ? 5 : 3;
+          this._addFlux(player, ghostBonus, tile.id);
+          this.ui.log(
+            `👻 ${this.worldState?.hauntedTime === 'MIDNIGHT' ? 'MIDNIGHT' : 'PHANTOM'} BONUS: ${player.name} gained +${ghostBonus}⚡ entering a Chaos Space!`,
+            '#c084fc'
+          );
         }
         await this._triggerChaosCard(player, sid, chainDepth);
         return;
@@ -1867,30 +1988,9 @@ export class GameEngine {
     if (this.starMarketCrashRounds > 0) this.starMarketCrashRounds -= 1;
     this.ui.onOutcome?.({ kind: 'NEW_ROUND', round: this.round });
 
-    // TROPICAL LAGOON Quirk: Rising Tide Surge every 2 rounds drifts all pilots +2 spaces & spawns Seashell Caches!
-    if (this.board.quirks?.tideCycles && this.round % 2 === 0) {
-      sfx.portal();
-      this.ui.showBanner('🌊 HIGH TIDE SURGE! +2 TIDAL DRIFT!', '#38bdf8');
-      this.ui.log(`🌊 HIGH TIDE: Lagoon current drifted every pilot forward +2 spaces & washed 3 Treasure Caches ashore!`, '#38bdf8');
-      // Wash 3 Golden Caches ashore
-      const pool = this.board.tiles.filter((t) => t.type !== 'NEXUS' && !this.fluxCaches.has(t.id));
-      for (let k = 0; k < 3 && pool.length > 0; k++) {
-        const picked = pool.splice(Math.floor(this.rand() * pool.length), 1)[0];
-        this.fluxCaches.add(picked.id);
-      }
-      this.scene.syncFluxCaches(this.fluxCaches);
-
-      // Drift each pilot forward 2 steps along their current loop
-      for (const p of this.players) {
-        for (let step = 0; step < 2; step++) {
-          const cur = this.board.tiles[p.tileId];
-          p.tileId = cur.next[0];
-        }
-      }
-      this.scene.syncAllPositions(this.players);
-      this.ui.renderState(this.getSnapshot());
-      if (!(await this._sleep(1600, sid, 'transition'))) return;
-    }
+    // Live Per-World Dynamic Board Mechanic (All 8 Worlds have unique round-boundary world events!)
+    await this._processWorldRoundEvent(sid);
+    if (sid !== this.sessionId) return;
 
     // Trigger OMNIBYTE Boss World Event on Round 4 & Round 8 (or Round 3 on 5-round Blitz)!
     const isBossRound =
@@ -1946,6 +2046,259 @@ export class GameEngine {
     }
 
     this._beginTurn(sid);
+  }
+
+  async _triggerVolcanoEruption(sid) {
+    this.worldState.volcanoPressure = 0;
+    sfx.mineExplode();
+    this.scene.applyWorldEventVisual?.('volcano', this.worldState, true);
+    this.ui.showBanner('🌋 VOLCANO ERUPTION! MAGMA MINES & OBSIDIAN CACHES!', '#ff5500');
+    this.ui.log(
+      '🌋 VOLCANO ERUPTION! Magma Citadel blew its top — 2 Magma Mines armed & 2 Obsidian Caches (+5⚡) rained down!',
+      '#ff5500'
+    );
+
+    const minePool = this.board.tiles.filter(
+      (t) => t.type !== 'NEXUS' && t.id !== this.starTileId && !this.tileMines.has(t.id)
+    );
+    for (let k = 0; k < 2 && minePool.length > 0; k++) {
+      const picked = minePool.splice(Math.floor(this.rand() * minePool.length), 1)[0];
+      this.tileMines.set(picked.id, -1);
+      this.scene.spawnBurst(picked.id, 0xff2a54, 22);
+    }
+    this.scene.syncTileMines(this.tileMines);
+
+    const cachePool = this.board.tiles.filter(
+      (t) => t.type !== 'NEXUS' && !this.fluxCaches.has(t.id) && !this.tileMines.has(t.id)
+    );
+    for (let k = 0; k < 2 && cachePool.length > 0; k++) {
+      const picked = cachePool.splice(Math.floor(this.rand() * cachePool.length), 1)[0];
+      this.fluxCaches.add(picked.id);
+      this.scene.spawnBurst(picked.id, 0xffe600, 22);
+    }
+    this.scene.syncFluxCaches(this.fluxCaches);
+
+    this.ui.renderState(this.getSnapshot());
+    await this._sleep(1550, sid, 'transition');
+  }
+
+  async _processWorldRoundEvent(sid) {
+    const q = this.board.quirks || {};
+    const b = this.board.biome;
+
+    // 1. TROPICAL LAGOON: High Tide (drifts +2 & 3 Caches) <-> Low Tide (-3⚡ Stars!)
+    if (q.tideCycles) {
+      const isHigh = this.round % 2 === 0;
+      this.worldState.tide = isHigh ? 'HIGH' : 'LOW';
+      this.scene.applyWorldEventVisual?.('tropical', this.worldState, true);
+      if (isHigh) {
+        sfx.portal();
+        this.ui.showBanner('🌊 HIGH TIDE SURGE! +2 TIDAL DRIFT!', '#38bdf8');
+        this.ui.log(
+          '🌊 HIGH TIDE: Ocean rose in 3D, drifting every pilot +2 spaces & washing 3 Seashell Caches (+5⚡) ashore!',
+          '#38bdf8'
+        );
+        const pool = this.board.tiles.filter((t) => t.type !== 'NEXUS' && !this.fluxCaches.has(t.id));
+        for (let k = 0; k < 3 && pool.length > 0; k++) {
+          const picked = pool.splice(Math.floor(this.rand() * pool.length), 1)[0];
+          this.fluxCaches.add(picked.id);
+        }
+        this.scene.syncFluxCaches(this.fluxCaches);
+        for (const p of this.players) {
+          for (let step = 0; step < 2; step++) {
+            const cur = this.board.tiles[p.tileId];
+            p.tileId = cur.next[0];
+          }
+        }
+        this.scene.syncAllPositions(this.players);
+      } else {
+        sfx.coin();
+        this.ui.showBanner('🏖️ LOW TIDE! EXPOSED SHOALS — STARS -3⚡!', '#fde047');
+        this.ui.log('🏖️ LOW TIDE: Lagoon waters receded — Chaos Stars cost 3⚡ less all round!', '#fde047');
+      }
+      this.ui.renderState(this.getSnapshot());
+      await this._sleep(1550, sid, 'transition');
+      return;
+    }
+
+    // 2. FROST SUMMIT: Alpine Sun <-> Blizzard Avalanche (+1 glide on all rolls & 3 Frozen Caches!)
+    if (q.blizzardCycle) {
+      const isBlizzard = this.round % 2 === 0;
+      this.worldState.blizzard = isBlizzard;
+      this.scene.applyWorldEventVisual?.('frost', this.worldState, true);
+      if (isBlizzard) {
+        sfx.boost();
+        this.ui.showBanner('❄️ BLIZZARD AVALANCHE! +1 GLIDE & 3 CACHES!', '#7dd3fc');
+        this.ui.log(
+          '❄️ BLIZZARD AVALANCHE: Heavy snow grants +1 glide step on EVERY roll & dropped 3 Frozen Caches (+5⚡)!',
+          '#7dd3fc'
+        );
+        const pool = this.board.tiles.filter((t) => t.type !== 'NEXUS' && !this.fluxCaches.has(t.id));
+        for (let k = 0; k < 3 && pool.length > 0; k++) {
+          const picked = pool.splice(Math.floor(this.rand() * pool.length), 1)[0];
+          this.fluxCaches.add(picked.id);
+        }
+        this.scene.syncFluxCaches(this.fluxCaches);
+      } else {
+        sfx.coin();
+        this.ui.showBanner('☀️ ALPINE SUN RETURNS — CLEAR ICE CHUTES!', '#bae6fd');
+        this.ui.log('☀️ ALPINE SUN: Skies cleared over Glacier Peak!', '#bae6fd');
+      }
+      this.ui.renderState(this.getSnapshot());
+      await this._sleep(1450, sid, 'transition');
+      return;
+    }
+
+    // 3. VOLCANO KEEP: Live Volcano Pressure Gauge (0/3 -> ERUPTION!)
+    if (q.volcanoPressure) {
+      this.worldState.volcanoPressure = (this.worldState.volcanoPressure || 0) + 1;
+      if (this.worldState.volcanoPressure >= 3) {
+        await this._triggerVolcanoEruption(sid);
+      } else {
+        this.scene.applyWorldEventVisual?.('volcano', this.worldState, false);
+        this.ui.showBanner(`🌋 VOLCANO RUMBLES — PRESSURE ${this.worldState.volcanoPressure}/3!`, '#ff7b00');
+        this.ui.log(
+          `🌋 VOLCANO PRESSURE: Magma Citadel pressure climbed to ${this.worldState.volcanoPressure}/3 (erupts at 3/3)!`,
+          '#ff7b00'
+        );
+        this.ui.renderState(this.getSnapshot());
+        await this._sleep(1250, sid, 'transition');
+      }
+      return;
+    }
+
+    // 4. SKY TEMPLE: Calm Skies <-> Golden Tailwind (+2 FREE steps on every dice roll!)
+    if (q.tailwindCycle) {
+      const isWind = this.round % 2 === 0;
+      this.worldState.tailwind = isWind;
+      this.scene.applyWorldEventVisual?.('sky', this.worldState, true);
+      if (isWind) {
+        sfx.boost();
+        this.ui.showBanner('🌬️ GOLDEN TAILWIND! +2 FREE STEPS ON EVERY ROLL!', '#facc15');
+        this.ui.log('🌬️ GOLDEN TAILWIND: Celestial winds boost EVERY pilot +2 FREE steps on their roll this round!', '#facc15');
+      } else {
+        sfx.coin();
+        this.ui.showBanner('☁️ CALM SKIES — +3⚡ HIGH-ALTITUDE BONUS!', '#e2e8f0');
+        this.ui.log('☁️ CALM SKIES: Tailwind subsided — upper cloud platforms still pay +3⚡ Altitude Bonus!', '#e2e8f0');
+      }
+      this.ui.renderState(this.getSnapshot());
+      await this._sleep(1450, sid, 'transition');
+      return;
+    }
+
+    // 5. HAUNTED MANOR: Horror Land Day/Night Cycle (Twilight Dusk <-> Blood-Moon Midnight!)
+    if (q.dayNightCycle) {
+      const isNight = this.round % 2 === 0;
+      this.worldState.hauntedTime = isNight ? 'MIDNIGHT' : 'DUSK';
+      this.scene.applyWorldEventVisual?.('haunted', this.worldState, true);
+      if (isNight) {
+        sfx.chaos();
+        this.ui.showBanner('🌙 BLOOD-MOON MIDNIGHT! -3⚡ SHOP & +5⚡ CHAOS!', '#ff2a54');
+        this.ui.log(
+          '🌙 MIDNIGHT HAUNTING: Blood-Moon rose over Phantom Manor — Shops are -3⚡ off, Chaos pays +5⚡ & Ghost Tax steals 3⚡!',
+          '#ff2a54'
+        );
+      } else {
+        sfx.coin();
+        this.ui.showBanner('☀️ TWILIGHT DUSK RETURNS TO PHANTOM MANOR', '#c084fc');
+        this.ui.log('☀️ TWILIGHT DUSK: Midnight faded — standard Ghost Tax (2⚡) & +3⚡ Chaos active!', '#c084fc');
+      }
+      this.ui.renderState(this.getSnapshot());
+      await this._sleep(1550, sid, 'transition');
+      return;
+    }
+
+    // 6. CANDY CIRCUIT: Rotating Sugar Market Special every round!
+    if (q.sugarMarket) {
+      const modes = ['SUGAR_COMBO', 'DONUT_SALE', 'SUGAR_RUSH'];
+      const nextMode = modes[(this.round - 1) % modes.length];
+      this.worldState.candyMarket = nextMode;
+      this.scene.applyWorldEventVisual?.('candy', this.worldState, true);
+      if (nextMode === 'DONUT_SALE') {
+        sfx.star();
+        this.ui.showBanner('🍩 DONUT SALE! STARS COST ONLY 10⚡ ALL ROUND!', '#ffe600');
+        this.ui.log('🍩 CANDY MARKET SPECIAL [DONUT SALE]: Chaos Stars drop to only 10⚡ all round!', '#ffe600');
+      } else if (nextMode === 'SUGAR_RUSH') {
+        sfx.boost();
+        this.ui.showBanner('🚀 SUGAR RUSH! +2 ROLL & 2× FLUX ALL ROUND!', '#2dd4bf');
+        this.ui.log('🚀 CANDY MARKET SPECIAL [SUGAR RUSH]: Every roll gets +2 FREE steps & Coin/Vault tiles pay 2× Flux!', '#2dd4bf');
+      } else {
+        sfx.coin();
+        this.ui.showBanner('🍬 SUGAR COMBO ACTIVE — +2⚡ ON FLUX TILES!', '#ff66b2');
+        this.ui.log('🍬 CANDY MARKET SPECIAL [SUGAR COMBO]: Holding 10⚡+ grants +2⚡ on Flux/Vault spaces!', '#ff66b2');
+      }
+      this.ui.renderState(this.getSnapshot());
+      await this._sleep(1500, sid, 'transition');
+      return;
+    }
+
+    // 7. CYBER METRO: Hyper-Monorail Express Countdown (2 -> 1 -> EXPRESS!)
+    if (q.monorailCountdown) {
+      const prev = this.worldState.monorailCountdown ?? 2;
+      const next = prev <= 0 ? 2 : prev - 1;
+      this.worldState.monorailCountdown = next;
+      if (next === 0) {
+        sfx.boost();
+        this.scene.applyWorldEventVisual?.('cyber', this.worldState, true);
+        this.ui.showBanner('🚝 HYPER-RAIL EXPRESS! +4 SPACES & +6⚡ BONUS!', '#00ffea');
+        this.ui.log(
+          '🚝 HYPER-RAIL EXPRESS: Cyber Metro express train launched ALL pilots +4 spaces forward & paid +6⚡ Commuter Bonus!',
+          '#00ffea'
+        );
+        for (const p of this.players) {
+          for (let step = 0; step < 4; step++) {
+            const cur = this.board.tiles[p.tileId];
+            p.tileId = cur.next[0];
+          }
+          this._addFlux(p, 6, p.tileId);
+        }
+        this.scene.syncAllPositions(this.players);
+        this.ui.renderState(this.getSnapshot());
+        await this._sleep(1650, sid, 'transition');
+      } else {
+        this.scene.applyWorldEventVisual?.('cyber', this.worldState, false);
+        this.ui.log(`🚝 HYPER-MONORAIL COUNTDOWN: Express launch in ${next} ${next === 1 ? 'round' : 'rounds'}!`, '#00e5ff');
+        this.ui.renderState(this.getSnapshot());
+      }
+      return;
+    }
+
+    // 8. CLASSIC v1.0: Multiverse Warp Storm every 2 rounds (Underdog Item Drop + 3 Hyper-Caches!)
+    if (q.warpStormCycle) {
+      const isStorm = this.round % 2 === 0;
+      this.worldState.warpStormActive = isStorm;
+      this.scene.applyWorldEventVisual?.('classic_v1', this.worldState, isStorm);
+      if (isStorm) {
+        sfx.portal();
+        const ranked = [...this.players].sort((a, b) => b.stars - a.stars || b.flux - a.flux);
+        const underdog = ranked[ranked.length - 1];
+        let lootMsg = '';
+        if (underdog) {
+          if (underdog.items.length < MAX_ITEMS) {
+            const drop = ITEM_LIST[Math.floor(this.rand() * ITEM_LIST.length)];
+            underdog.items.push(drop.id);
+            lootMsg = `${underdog.name} caught a FREE ${drop.icon} ${drop.name}!`;
+            this.scene.spawnFloatingText(underdog.tileId, `🌀 +${drop.icon}!`, '#ff2a54', underdog.id);
+          } else {
+            this._addFlux(underdog, 6, underdog.tileId);
+            lootMsg = `${underdog.name} caught +6⚡ Warp Flux!`;
+          }
+        }
+        const pool = this.board.tiles.filter((t) => t.type !== 'NEXUS' && !this.fluxCaches.has(t.id));
+        for (let k = 0; k < 3 && pool.length > 0; k++) {
+          const picked = pool.splice(Math.floor(this.rand() * pool.length), 1)[0];
+          this.fluxCaches.add(picked.id);
+        }
+        this.scene.syncFluxCaches(this.fluxCaches);
+        this.ui.showBanner('🌀 MULTIVERSE WARP STORM! FREE LOOT & 3 CACHES!', '#ff2a54');
+        this.ui.log(`🌀 WARP STORM: 3 Hyper-Caches (+5⚡) materialized & ${lootMsg}`, '#ff2a54');
+        this.ui.renderState(this.getSnapshot());
+        await this._sleep(1550, sid, 'transition');
+      } else {
+        this.scene.applyWorldEventVisual?.(b, this.worldState, false);
+        this.ui.renderState(this.getSnapshot());
+      }
+    }
   }
 
   async _triggerBossEvent(sid) {

@@ -516,6 +516,8 @@ export class ChaosScene {
     );
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = -4.2;
+    this.floorMesh = floor;
+    this.targetFloorY = -4.2;
     this.scene.add(floor);
 
     // Orbital Holoring (only shown on Cyber Metro!)
@@ -1439,10 +1441,25 @@ export class ChaosScene {
         classic_v1: [0x060612, 0x1b243b, 0x0f0f1a]
       };
       const [zen, hor, gnd] = skyMap[this.board.biome] || skyMap.cyber;
+      this.baseSkyColors = [zen, hor, gnd];
       this.skyUniforms.uZenithColor.value.setHex(zen);
       this.skyUniforms.uHorizonColor.value.setHex(hor);
       this.skyUniforms.uGroundColor.value.setHex(gnd);
     }
+    this.baseFog = {
+      color: theme.fog,
+      density: theme.daylight ? Math.min(theme.fogDensity ?? 0.004, 0.0042) : (theme.fogDensity ?? 0.0085)
+    };
+    this.baseLighting = {
+      hemiInt: theme.hemiInt ?? 1.0,
+      dirInt: theme.dirInt ?? 1.2,
+      hemiSky: theme.hemiSky ?? 0xffffff,
+      westLight: theme.westLight,
+      eastLight: theme.eastLight
+    };
+    this.targetFloorY = -4.2;
+    if (this.floorMesh) this.floorMesh.position.y = -4.2;
+    this.baseFloorWave = [...(theme.floorWave || [0.35, 0.92, 0.96])];
     this.hemiLight.color.setHex(theme.hemiSky ?? 0xffffff);
     this.hemiLight.groundColor.setHex(theme.hemiGround ?? 0x16122c);
     this.hemiLight.intensity = theme.hemiInt ?? 1.0;
@@ -1505,6 +1522,7 @@ export class ChaosScene {
         this.weatherMat.size = 0.34;
         this.weatherConfig = { vy: -4.2, vx: 0, bob: false };
       }
+      this.baseWeatherConfig = { ...this.weatherConfig, color: this.weatherMat.color.getHex(), size: this.weatherMat.size };
     }
 
     // Build Biome-Specific Central Landmark
@@ -1667,35 +1685,8 @@ export class ChaosScene {
       }
     }
 
-    // Build Biome-Styled Tracks (Wood / Ice / Obsidian / Marble / Slate / Cyber)
-    const isCityGrid = this.board.layoutStyle === 'city_grid';
-    this.board.tracks.forEach((tr) => {
-      const pts = tr.ids.map((id) => {
-        const t = this.board.tiles[id];
-        return new THREE.Vector3(t.x, t.y - 0.25, t.z);
-      });
-      const curve = new THREE.CatmullRomCurve3(pts, tr.closed, 'catmullrom', isCityGrid ? 0.08 : 0.45);
-      const trackMesh = new THREE.Mesh(
-        new THREE.TubeGeometry(curve, tr.closed ? 120 : 64, 0.56, 10, tr.closed),
-        new THREE.MeshStandardMaterial({
-          color: theme.trackBody ?? 0x131a32,
-          roughness: theme.daylight ? 0.55 : 0.3,
-          metalness: theme.daylight ? 0.2 : 0.85
-        })
-      );
-      this.boardGroup.add(trackMesh);
-
-      const railPts = tr.ids.map((id) => {
-        const t = this.board.tiles[id];
-        return new THREE.Vector3(t.x, t.y + 0.08, t.z);
-      });
-      const railCurve = new THREE.CatmullRomCurve3(railPts, tr.closed, 'catmullrom', isCityGrid ? 0.08 : 0.45);
-      const railMesh = new THREE.Mesh(
-        new THREE.TubeGeometry(railCurve, tr.closed ? 120 : 64, 0.1, 8, tr.closed),
-        new THREE.MeshBasicMaterial({ color: tr.color })
-      );
-      this.boardGroup.add(railMesh);
-    });
+    // Build 8 Distinct Sculpted Per-Biome 3D Track Architectures (Boardwalk / Ice Chute / Basalt Lava / Marble Viaduct / Gothic Cobble / Candy Coaster / Mag-Lev Girder / Retro Highway!)
+    this._buildBiomeTracks(theme);
 
     // Biome-Specific Sculpted Tile Pad Shapes (Hexagons / Flagstones / Cookies / Marble Medallions / Cyber Squares!)
     const padShapeByBiome = {
@@ -1858,6 +1849,480 @@ export class ChaosScene {
         baseIntensity: isNexus ? 1.9 : 1.3
       };
     });
+  }
+
+  // ==================== 8-WORLD SCULPTED 3D TRACK ARCHITECTURES ====================
+  _buildBiomeTracks(theme) {
+    const biome = this.board.biome;
+    const isCityGrid = this.board.layoutStyle === 'city_grid';
+    const worldUp = new THREE.Vector3(0, 1, 0);
+    const tmpRight = new THREE.Vector3();
+    const tmpUp = new THREE.Vector3();
+    const tmpMat = new THREE.Matrix4();
+    const tmpRot = new THREE.Matrix4();
+    const tmpScale = new THREE.Matrix4();
+    const tmpColor = new THREE.Color();
+
+    const getFrame = (curve, u) => {
+      const clampedU = Math.max(0.0001, Math.min(0.9999, u));
+      const pos = curve.getPointAt(clampedU);
+      const tan = curve.getTangentAt(clampedU).normalize();
+      tmpRight.crossVectors(tan, worldUp);
+      if (tmpRight.lengthSq() < 0.0001) tmpRight.set(1, 0, 0);
+      else tmpRight.normalize();
+      tmpUp.crossVectors(tmpRight, tan).normalize();
+      return { pos, tan, right: tmpRight.clone(), up: tmpUp.clone() };
+    };
+
+    const buildOffsetRail = (curve, sideOffset, yOffset, samples, closed, radius, mat) => {
+      const rPts = [];
+      for (let i = 0; i <= samples; i++) {
+        const u = closed ? i / samples : i / samples;
+        if (closed && i === samples) break;
+        const f = getFrame(curve, u);
+        rPts.push(
+          f.pos
+            .clone()
+            .addScaledVector(f.right, sideOffset)
+            .addScaledVector(f.up, yOffset)
+        );
+      }
+      if (rPts.length < 2) return;
+      const rCurve = new THREE.CatmullRomCurve3(rPts, closed, 'catmullrom', isCityGrid ? 0.06 : 0.35);
+      const mesh = new THREE.Mesh(new THREE.TubeGeometry(rCurve, Math.max(36, samples * 2), radius, 7, closed), mat);
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
+      this.boardGroup.add(mesh);
+    };
+
+    const isNearTile = (pt, minDist = 1.28) => {
+      const d2 = minDist * minDist;
+      for (let i = 0; i < this.board.tiles.length; i++) {
+        const t = this.board.tiles[i];
+        const dx = pt.x - t.x;
+        const dz = pt.z - t.z;
+        if (dx * dx + dz * dz < d2 && Math.abs(pt.y - t.y) < 1.8) return true;
+      }
+      return false;
+    };
+
+    // Collect instanced deck pieces & decorative posts across all track curves in one pass!
+    const deckMatrices = [];
+    const deckColors = [];
+    const postMatrices = [];
+    const lanternMatrices = [];
+    const lanternColors = [];
+
+    this.board.tracks.forEach((tr, trIdx) => {
+      const pts = tr.ids.map((id) => {
+        const t = this.board.tiles[id];
+        return new THREE.Vector3(t.x, t.y - 0.2, t.z);
+      });
+      if (pts.length < 2) return;
+      const curve = new THREE.CatmullRomCurve3(pts, tr.closed, 'catmullrom', isCityGrid ? 0.06 : 0.42);
+      const len = Math.max(2, curve.getLength());
+      const railSamples = Math.max(18, Math.min(72, Math.round(len * 1.1)));
+
+      if (biome === 'tropical') {
+        // 🌴 SUNBURST ATOLL: Twin Cedar Stringers + Wooden Boardwalk Cross-Planks + Hemp Rope Rails!
+        const beamMat = new THREE.MeshStandardMaterial({ color: 0x5c3415, roughness: 0.85, metalness: 0.05 });
+        const ropeMat = new THREE.MeshStandardMaterial({ color: 0xdeb887, roughness: 0.9, metalness: 0.02 });
+        buildOffsetRail(curve, -0.62, -0.06, railSamples, tr.closed, 0.14, beamMat);
+        buildOffsetRail(curve, 0.62, -0.06, railSamples, tr.closed, 0.14, beamMat);
+        buildOffsetRail(curve, -0.84, 0.44, railSamples, tr.closed, 0.055, ropeMat);
+        buildOffsetRail(curve, 0.84, 0.44, railSamples, tr.closed, 0.055, ropeMat);
+
+        const plankCount = Math.max(8, Math.round(len / 0.62));
+        const woodTones = [0xb0723b, 0x9b5f2b, 0xc38348, 0x8c5324];
+        for (let i = 0; i < plankCount; i++) {
+          const u = (i + 0.5) / plankCount;
+          const f = getFrame(curve, u);
+          const wobble = Math.sin(i * 1.7 + trIdx) * 0.035;
+          tmpMat.makeBasis(f.right, f.up, f.tan);
+          tmpRot.makeRotationZ(wobble);
+          tmpMat.multiply(tmpRot);
+          tmpMat.setPosition(f.pos.x, f.pos.y + 0.05, f.pos.z);
+          deckMatrices.push(tmpMat.clone());
+          deckColors.push(woodTones[(i + trIdx) % woodTones.length]);
+
+          if (i % 4 === 0 && !isNearTile(f.pos, 1.45)) {
+            for (const side of [-0.84, 0.84]) {
+              const pp = f.pos.clone().addScaledVector(f.right, side);
+              const pm = new THREE.Matrix4().makeTranslation(pp.x, pp.y + 0.28, pp.z);
+              postMatrices.push(pm);
+            }
+          }
+        }
+      } else if (biome === 'frost') {
+        // ❄️ GLACIER PEAK: Glossy Translucent Crystal Ice-Chute + Twin Snow-Berm Bumpers + Ice Chevrons!
+        const chuteMat = new THREE.MeshStandardMaterial({
+          color: 0xa5d8ff,
+          roughness: 0.12,
+          metalness: 0.18,
+          emissive: 0x1d4ed8,
+          emissiveIntensity: 0.16
+        });
+        const chuteMesh = new THREE.Mesh(
+          new THREE.TubeGeometry(curve, tr.closed ? 110 : 60, 0.64, 6, tr.closed),
+          chuteMat
+        );
+        chuteMesh.scale.y = 1;
+        this.boardGroup.add(chuteMesh);
+
+        const snowRailMat = new THREE.MeshStandardMaterial({
+          color: 0xe0f2fe,
+          roughness: 0.25,
+          metalness: 0.1,
+          emissive: 0x38bdf8,
+          emissiveIntensity: 0.35
+        });
+        buildOffsetRail(curve, -0.78, 0.24, railSamples, tr.closed, 0.16, snowRailMat);
+        buildOffsetRail(curve, 0.78, 0.24, railSamples, tr.closed, 0.16, snowRailMat);
+
+        const slabCount = Math.max(8, Math.round(len / 1.15));
+        for (let i = 0; i < slabCount; i++) {
+          const f = getFrame(curve, (i + 0.5) / slabCount);
+          tmpMat.makeBasis(f.right, f.up, f.tan);
+          tmpMat.setPosition(f.pos.x, f.pos.y + 0.32, f.pos.z);
+          deckMatrices.push(tmpMat.clone());
+          deckColors.push(i % 2 === 0 ? 0xe0f2fe : 0x7dd3fc);
+        }
+      } else if (biome === 'volcano') {
+        // 🌋 MAGMA CITADEL: Glowing Molten Magma Core + Heavy Jagged Basalt Stepping Slabs + Iron Spikes!
+        const magmaCoreMat = new THREE.MeshStandardMaterial({
+          color: 0xff6600,
+          emissive: 0xff3b00,
+          emissiveIntensity: 1.55,
+          roughness: 0.3
+        });
+        const coreTube = new THREE.Mesh(
+          new THREE.TubeGeometry(curve, tr.closed ? 100 : 56, 0.34, 8, tr.closed),
+          magmaCoreMat
+        );
+        coreTube.position.y = -0.14;
+        this.boardGroup.add(coreTube);
+
+        const ironMat = new THREE.MeshStandardMaterial({ color: 0x1c1412, roughness: 0.65, metalness: 0.72 });
+        buildOffsetRail(curve, -0.84, 0.04, railSamples, tr.closed, 0.11, ironMat);
+        buildOffsetRail(curve, 0.84, 0.04, railSamples, tr.closed, 0.11, ironMat);
+
+        const slabCount = Math.max(8, Math.round(len / 0.96));
+        const basaltCols = [0x2c1b18, 0x3b231e, 0x221513];
+        for (let i = 0; i < slabCount; i++) {
+          const f = getFrame(curve, (i + 0.5) / slabCount);
+          tmpMat.makeBasis(f.right, f.up, f.tan);
+          tmpRot.makeRotationY(Math.sin(i * 2.1 + trIdx) * 0.06);
+          tmpMat.multiply(tmpRot);
+          tmpMat.setPosition(f.pos.x, f.pos.y + 0.02, f.pos.z);
+          deckMatrices.push(tmpMat.clone());
+          deckColors.push(basaltCols[(i + trIdx) % basaltCols.length]);
+
+          if (i % 3 === 0 && !isNearTile(f.pos, 1.45)) {
+            for (const side of [-0.9, 0.9]) {
+              const pp = f.pos.clone().addScaledVector(f.right, side);
+              postMatrices.push(new THREE.Matrix4().makeTranslation(pp.x, pp.y + 0.32, pp.z));
+            }
+          }
+        }
+      } else if (biome === 'sky') {
+        // ☁️ CLOUDTOP SANCTUARY: Ivory Marble Viaduct + Twin Gilded Gold Balustrades + Celestial Rings!
+        const marbleMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.28, metalness: 0.12 });
+        const goldMat = new THREE.MeshStandardMaterial({
+          color: 0xfacc15,
+          emissive: 0xd97706,
+          emissiveIntensity: 0.25,
+          roughness: 0.22,
+          metalness: 0.78
+        });
+        buildOffsetRail(curve, -0.78, 0.36, railSamples, tr.closed, 0.085, goldMat);
+        buildOffsetRail(curve, 0.78, 0.36, railSamples, tr.closed, 0.085, goldMat);
+        buildOffsetRail(curve, 0, -0.1, railSamples, tr.closed, 0.42, marbleMat);
+
+        const slabCount = Math.max(8, Math.round(len / 0.88));
+        for (let i = 0; i < slabCount; i++) {
+          const f = getFrame(curve, (i + 0.5) / slabCount);
+          tmpMat.makeBasis(f.right, f.up, f.tan);
+          tmpMat.setPosition(f.pos.x, f.pos.y + 0.04, f.pos.z);
+          deckMatrices.push(tmpMat.clone());
+          deckColors.push(i % 2 === 0 ? 0xffffff : 0xfef3c7);
+
+          if (i % 3 === 0 && !isNearTile(f.pos, 1.45)) {
+            for (const side of [-0.78, 0.78]) {
+              const pp = f.pos.clone().addScaledVector(f.right, side);
+              postMatrices.push(new THREE.Matrix4().makeTranslation(pp.x, pp.y + 0.18, pp.z));
+            }
+          }
+        }
+      } else if (biome === 'haunted') {
+        // 🎃 PHANTOM CARNIVAL: Gothic Cobblestone Corridor + Wrought-Iron Fences + Flickering Spirit Lanterns!
+        const ironMat = new THREE.MeshStandardMaterial({ color: 0x1e1930, roughness: 0.5, metalness: 0.75 });
+        buildOffsetRail(curve, -0.86, 0.4, railSamples, tr.closed, 0.06, ironMat);
+        buildOffsetRail(curve, 0.86, 0.4, railSamples, tr.closed, 0.06, ironMat);
+        buildOffsetRail(curve, 0, -0.14, railSamples, tr.closed, 0.38, ironMat);
+
+        const slabCount = Math.max(8, Math.round(len / 0.86));
+        const cobbleCols = [0x3b2f4d, 0x2e2340, 0x47385c];
+        for (let i = 0; i < slabCount; i++) {
+          const f = getFrame(curve, (i + 0.5) / slabCount);
+          tmpMat.makeBasis(f.right, f.up, f.tan);
+          tmpRot.makeRotationZ(Math.sin(i * 1.9 + trIdx) * 0.04);
+          tmpMat.multiply(tmpRot);
+          tmpMat.setPosition(f.pos.x, f.pos.y + 0.04, f.pos.z);
+          deckMatrices.push(tmpMat.clone());
+          deckColors.push(cobbleCols[(i + trIdx) % cobbleCols.length]);
+
+          if (i % 4 === 1 && !isNearTile(f.pos, 1.48)) {
+            const side = i % 8 === 1 ? -0.9 : 0.9;
+            const pp = f.pos.clone().addScaledVector(f.right, side);
+            postMatrices.push(new THREE.Matrix4().makeTranslation(pp.x, pp.y + 0.45, pp.z));
+            lanternMatrices.push(new THREE.Matrix4().makeTranslation(pp.x, pp.y + 0.98, pp.z));
+            lanternColors.push((i + trIdx) % 2 === 0 ? 0x4ade80 : 0xf97316);
+          }
+        }
+      } else if (biome === 'candy') {
+        // 🍭 SUGAR RUSH KINGDOM: Dual Pastel Coaster Rails (Pink & Mint) + Colorful Wafer-Cookie Cross-Ties!
+        const pinkRailMat = new THREE.MeshStandardMaterial({ color: 0xff4da6, roughness: 0.2, metalness: 0.15 });
+        const mintRailMat = new THREE.MeshStandardMaterial({ color: 0x2dd4bf, roughness: 0.2, metalness: 0.15 });
+        buildOffsetRail(curve, -0.66, 0.12, railSamples, tr.closed, 0.14, pinkRailMat);
+        buildOffsetRail(curve, 0.66, 0.12, railSamples, tr.closed, 0.14, mintRailMat);
+
+        const tieCount = Math.max(10, Math.round(len / 0.64));
+        const waferCols = [0xfff1f2, 0xfef08a, 0xa7f3d0, 0xfbcfe8, 0xe9d5ff];
+        for (let i = 0; i < tieCount; i++) {
+          const f = getFrame(curve, (i + 0.5) / tieCount);
+          tmpMat.makeBasis(f.right, f.up, f.tan);
+          tmpMat.setPosition(f.pos.x, f.pos.y + 0.04, f.pos.z);
+          deckMatrices.push(tmpMat.clone());
+          deckColors.push(waferCols[(i + trIdx) % waferCols.length]);
+        }
+      } else if (biome === 'cyber') {
+        // 🌃 CYBER METRO MATRIX: Elevated Industrial Steel Monorail Box-Girder + Dual Glowing Mag-Lev Strips!
+        const stripMat = new THREE.MeshBasicMaterial({ color: tr.color });
+        const centerConduitMat = new THREE.MeshBasicMaterial({ color: 0xffe600 });
+        buildOffsetRail(curve, -0.78, 0.16, railSamples, tr.closed, 0.085, stripMat);
+        buildOffsetRail(curve, 0.78, 0.16, railSamples, tr.closed, 0.085, stripMat);
+        buildOffsetRail(curve, 0, 0.15, railSamples, tr.closed, 0.05, centerConduitMat);
+
+        const plateCount = Math.max(8, Math.round(len / 0.96));
+        for (let i = 0; i < plateCount; i++) {
+          const f = getFrame(curve, (i + 0.5) / plateCount);
+          tmpMat.makeBasis(f.right, f.up, f.tan);
+          tmpMat.setPosition(f.pos.x, f.pos.y - 0.02, f.pos.z);
+          deckMatrices.push(tmpMat.clone());
+          deckColors.push(i % 2 === 0 ? 0x0f172a : 0x1e293b);
+        }
+      } else {
+        // 💠 CLASSIC v1.0 MAYHEM: Retro Synthwave Neon Light-Highway with Dual Cyan/Crimson Borders!
+        const leftNeon = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
+        const rightNeon = new THREE.MeshBasicMaterial({ color: 0xff2a54 });
+        const deckMat = new THREE.MeshStandardMaterial({ color: 0x141a30, roughness: 0.3, metalness: 0.8 });
+        buildOffsetRail(curve, 0, -0.1, railSamples, tr.closed, 0.52, deckMat);
+        buildOffsetRail(curve, -0.76, 0.16, railSamples, tr.closed, 0.09, leftNeon);
+        buildOffsetRail(curve, 0.76, 0.16, railSamples, tr.closed, 0.09, rightNeon);
+
+        const barCount = Math.max(8, Math.round(len / 1.1));
+        for (let i = 0; i < barCount; i++) {
+          const f = getFrame(curve, (i + 0.5) / barCount);
+          tmpMat.makeBasis(f.right, f.up, f.tan);
+          tmpMat.setPosition(f.pos.x, f.pos.y + 0.16, f.pos.z);
+          deckMatrices.push(tmpMat.clone());
+          deckColors.push(i % 2 === 0 ? 0x00e5ff : 0xff2a54);
+        }
+      }
+    });
+
+    // Emit Instanced Deck Slabs / Planks / Cookies / Plates (single GPU draw call!)
+    if (deckMatrices.length > 0) {
+      let deckGeo;
+      let deckMat;
+      if (biome === 'tropical') {
+        deckGeo = new THREE.BoxGeometry(1.78, 0.14, 0.44);
+        deckMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, metalness: 0.04 });
+      } else if (biome === 'frost') {
+        deckGeo = new THREE.BoxGeometry(1.18, 0.08, 0.36);
+        deckMat = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          emissive: 0x38bdf8,
+          emissiveIntensity: 0.45,
+          roughness: 0.15
+        });
+      } else if (biome === 'volcano') {
+        deckGeo = new THREE.BoxGeometry(1.86, 0.24, 0.76);
+        deckMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88, metalness: 0.18 });
+      } else if (biome === 'sky') {
+        deckGeo = new THREE.BoxGeometry(1.64, 0.18, 0.72);
+        deckMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.28, metalness: 0.15 });
+      } else if (biome === 'haunted') {
+        deckGeo = new THREE.BoxGeometry(1.78, 0.2, 0.72);
+        deckMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0.15 });
+      } else if (biome === 'candy') {
+        deckGeo = new THREE.BoxGeometry(1.66, 0.16, 0.46);
+        deckMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.26, metalness: 0.08 });
+      } else if (biome === 'cyber') {
+        deckGeo = new THREE.BoxGeometry(1.76, 0.26, 0.84);
+        deckMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0.86 });
+      } else {
+        deckGeo = new THREE.BoxGeometry(1.36, 0.07, 0.18);
+        deckMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      }
+
+      const inst = new THREE.InstancedMesh(deckGeo, deckMat, deckMatrices.length);
+      inst.receiveShadow = true;
+      inst.castShadow = biome !== 'classic_v1' && biome !== 'frost';
+      for (let i = 0; i < deckMatrices.length; i++) {
+        inst.setMatrixAt(i, deckMatrices[i]);
+        inst.setColorAt(i, tmpColor.setHex(deckColors[i]));
+      }
+      inst.instanceMatrix.needsUpdate = true;
+      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      this.boardGroup.add(inst);
+    }
+
+    // Emit Instanced Side Posts / Balusters / Volcano Spikes / Gothic Posts
+    if (postMatrices.length > 0) {
+      let postGeo;
+      let postMat;
+      if (biome === 'tropical') {
+        postGeo = new THREE.CylinderGeometry(0.085, 0.105, 0.78, 6);
+        postMat = new THREE.MeshStandardMaterial({ color: 0x6b3e1b, roughness: 0.88 });
+      } else if (biome === 'volcano') {
+        postGeo = new THREE.ConeGeometry(0.14, 0.62, 5);
+        postMat = new THREE.MeshStandardMaterial({ color: 0x261715, emissive: 0xff3b00, emissiveIntensity: 0.35, roughness: 0.6 });
+      } else if (biome === 'sky') {
+        postGeo = new THREE.CylinderGeometry(0.08, 0.11, 0.54, 8);
+        postMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.3, metalness: 0.2 });
+      } else {
+        postGeo = new THREE.CylinderGeometry(0.065, 0.085, 0.92, 6);
+        postMat = new THREE.MeshStandardMaterial({ color: 0x1e1930, roughness: 0.5, metalness: 0.8 });
+      }
+      const pInst = new THREE.InstancedMesh(postGeo, postMat, postMatrices.length);
+      for (let i = 0; i < postMatrices.length; i++) pInst.setMatrixAt(i, postMatrices[i]);
+      pInst.instanceMatrix.needsUpdate = true;
+      this.boardGroup.add(pInst);
+    }
+
+    // Emit Haunted Manor Glowing Spirit Lantern Orbs!
+    if (lanternMatrices.length > 0) {
+      const lGeo = new THREE.OctahedronGeometry(0.18, 0);
+      const lMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const lInst = new THREE.InstancedMesh(lGeo, lMat, lanternMatrices.length);
+      for (let i = 0; i < lanternMatrices.length; i++) {
+        lInst.setMatrixAt(i, lanternMatrices[i]);
+        lInst.setColorAt(i, tmpColor.setHex(lanternColors[i]));
+      }
+      lInst.instanceMatrix.needsUpdate = true;
+      if (lInst.instanceColor) lInst.instanceColor.needsUpdate = true;
+      this.boardGroup.add(lInst);
+    }
+  }
+
+  // ==================== LIVE 3D WORLD STATE VISUAL TRANSFORMATIONS ====================
+  applyWorldEventVisual(biome, worldState = {}, triggerBurst = false) {
+    if (!this.board) return;
+    const baseSky = this.baseSkyColors || [0x030510, 0x131b3d, 0x060814];
+    const baseFog = this.baseFog || { color: 0x131b3d, density: 0.008 };
+    const baseLit = this.baseLighting || { hemiInt: 1.0, dirInt: 1.2, hemiSky: 0xffffff, westLight: 0x00e5ff, eastLight: 0xff00c8 };
+
+    if (biome === 'tropical') {
+      // High Tide literally raises the ocean water level around the boardwalks & islands!
+      const isHigh = worldState.tide === 'HIGH';
+      this.targetFloorY = isHigh ? -2.35 : -4.35;
+      if (this.floorUniforms && this.baseFloorWave) {
+        if (isHigh) this.floorUniforms.uWaveColor.value.set(0.55, 0.97, 1.0);
+        else this.floorUniforms.uWaveColor.value.set(...this.baseFloorWave);
+      }
+      if (triggerBurst) {
+        this.spawnShockwave(0, isHigh ? '#38bdf8' : '#fde047');
+      }
+    } else if (biome === 'haunted') {
+      // Mario Party Horror Land Day/Night Shift: Dusk <-> Blood-Moon Midnight!
+      const isNight = worldState.hauntedTime === 'MIDNIGHT';
+      if (this.skyUniforms) {
+        if (isNight) {
+          this.skyUniforms.uZenithColor.value.setHex(0x06010e);
+          this.skyUniforms.uHorizonColor.value.setHex(0x580a36);
+          this.skyUniforms.uGroundColor.value.setHex(0x16041c);
+        } else {
+          this.skyUniforms.uZenithColor.value.setHex(baseSky[0]);
+          this.skyUniforms.uHorizonColor.value.setHex(baseSky[1]);
+          this.skyUniforms.uGroundColor.value.setHex(baseSky[2]);
+        }
+      }
+      this.scene.fog.color.setHex(isNight ? 0x260824 : baseFog.color);
+      this.scene.fog.density = isNight ? baseFog.density * 1.35 : baseFog.density;
+      this.hemiLight.intensity = isNight ? baseLit.hemiInt * 0.72 : baseLit.hemiInt;
+      if (this.dirLight) this.dirLight.intensity = isNight ? baseLit.dirInt * 0.62 : baseLit.dirInt;
+      this.westLight.color.setHex(isNight ? 0xff2a54 : baseLit.westLight);
+      this.eastLight.color.setHex(isNight ? 0xa855f7 : baseLit.eastLight);
+      if (triggerBurst) {
+        this.spawnShockwave(0, isNight ? '#ff2a54' : '#c084fc');
+        this.triggerShake(0.32, 0.35);
+      }
+    } else if (biome === 'volcano') {
+      // Volcano Pressure rises -> molten lava floor swells & glows brighter; Eruption shakes the entire arena!
+      const p = worldState.volcanoPressure || 0;
+      this.targetFloorY = -4.2 + p * 0.55;
+      if (this.floorUniforms && this.baseFloorWave) {
+        this.floorUniforms.uWaveColor.value.set(
+          Math.min(1, this.baseFloorWave[0] + p * 0.1),
+          Math.min(1, this.baseFloorWave[1] + p * 0.12),
+          Math.min(1, this.baseFloorWave[2] + p * 0.08)
+        );
+      }
+      if (triggerBurst) {
+        this.triggerShake(0.75, 0.65);
+        this.spawnShockwave(0, '#ff5500');
+        const total = this.board.tiles.length;
+        for (let k = 0; k < 4; k++) {
+          const tid = Math.floor((k / 4) * total);
+          this.spawnBurst(tid, k % 2 === 0 ? 0xff4500 : 0xffcc00, 30);
+        }
+      }
+    } else if (biome === 'frost') {
+      const isBlizzard = Boolean(worldState.blizzard);
+      this.scene.fog.density = isBlizzard ? baseFog.density * 1.95 : baseFog.density;
+      if (this.weatherConfig && this.baseWeatherConfig) {
+        this.weatherConfig.vy = isBlizzard ? -5.8 : this.baseWeatherConfig.vy;
+        this.weatherConfig.vx = isBlizzard ? 3.8 : this.baseWeatherConfig.vx;
+      }
+      if (triggerBurst) {
+        this.spawnShockwave(0, isBlizzard ? '#7dd3fc' : '#ffffff');
+      }
+    } else if (biome === 'sky') {
+      const isWind = Boolean(worldState.tailwind);
+      if (this.weatherConfig && this.baseWeatherConfig) {
+        this.weatherConfig.vx = isWind ? 4.4 : this.baseWeatherConfig.vx;
+        this.weatherConfig.vy = isWind ? 1.2 : this.baseWeatherConfig.vy;
+      }
+      if (this.skyUniforms) {
+        this.skyUniforms.uHorizonColor.value.setHex(isWind ? 0xfde047 : baseSky[1]);
+      }
+      if (triggerBurst) {
+        this.spawnShockwave(0, isWind ? '#facc15' : '#bae6fd');
+      }
+    } else if (biome === 'candy') {
+      if (triggerBurst) {
+        const col =
+          worldState.candyMarket === 'DONUT_SALE'
+            ? '#ffe600'
+            : worldState.candyMarket === 'SUGAR_RUSH'
+            ? '#2dd4bf'
+            : '#ff66b2';
+        this.spawnShockwave(0, col);
+        this.spawnBurst(0, new THREE.Color(col).getHex(), 28);
+      }
+    } else if (biome === 'cyber') {
+      if (triggerBurst) {
+        this.triggerShake(0.45, 0.4);
+        this.spawnShockwave(0, '#00ffea');
+        this.spawnBurst(0, 0xffe600, 32);
+      }
+    } else if (biome === 'classic_v1') {
+      if (triggerBurst) {
+        this.spawnShockwave(0, '#ff2a54');
+        this.spawnBurst(0, 0x00e5ff, 30);
+      }
+    }
   }
 
   _initStarBeacon() {
@@ -4073,6 +4538,10 @@ export class ChaosScene {
       const p = sw.life / sw.maxLife;
       sw.mesh.scale.setScalar(1 + p * 8.5);
       sw.mat.opacity = 1 - p;
+    }
+
+    if (this.floorMesh && typeof this.targetFloorY === 'number') {
+      this.floorMesh.position.y += (this.targetFloorY - this.floorMesh.position.y) * Math.min(1, dt * 2.2);
     }
 
     if (this.starGroup.visible) {

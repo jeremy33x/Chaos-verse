@@ -786,6 +786,7 @@ function updateFromTvState(state) {
     $('mg-gamepad-overlay')?.classList.toggle('hidden', !isMinigame);
     $('ctrl-victory-box').classList.toggle('hidden', !isVictory);
     $('ctrl-emote-section').classList.toggle('hidden', isMinigame);
+    $('ctrl-world-pill')?.classList.toggle('hidden', !isBoard || !state.worldEventBadge);
 
     if (!isMinigame && renderedMgMode) {
       renderedMgMode = null;
@@ -833,6 +834,19 @@ function updateFromTvState(state) {
     $('ctrl-phase-label').textContent = (isMyTurn
       ? `YOUR TURN · Round ${state.round}/${state.maxRounds}`
       : `${state.activePlayerName || 'Rival'}'s Turn · Round ${state.round}/${state.maxRounds}`) + odTag;
+
+    const worldPill = $('ctrl-world-pill');
+    if (worldPill) {
+      if (state.worldEventBadge) {
+        worldPill.textContent = state.worldEventBadge;
+        worldPill.style.borderColor = state.worldEventColor || '#00e5ff';
+        worldPill.style.color = state.worldEventColor || '#00e5ff';
+        worldPill.style.background = `${state.worldEventColor || '#00e5ff'}22`;
+        worldPill.classList.remove('hidden');
+      } else {
+        worldPill.classList.add('hidden');
+      }
+    }
 
     // Distinct haptic alert whenever your turn, decision modal, or Duel STRIKE demands attention!
     const turnKey = `${state.round}-${state.turnIndex}-${state.phase}-${state.duel?.state || ''}`;
