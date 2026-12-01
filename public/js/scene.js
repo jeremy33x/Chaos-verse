@@ -1777,97 +1777,174 @@ export class ChaosScene {
     this.diceMeshes = [];
   }
 
-  // ==================== ARTICULATED HOVER-MECH AVATARS + UNLOCKABLE AURAS ====================
+  // ==================== EXPRESSIVE 3D TOY-HERO AVATARS (LEGO / MARIO PARTY FIDELITY) ====================
   _createAvatarMesh(player) {
     const group = new THREE.Group();
 
     const accentMat = new THREE.MeshStandardMaterial({
       color: player.color,
       emissive: player.color,
-      emissiveIntensity: 1.0,
-      metalness: 0.55,
-      roughness: 0.18
+      emissiveIntensity: 0.72,
+      metalness: 0.35,
+      roughness: 0.16
     });
-    const armorMat = new THREE.MeshStandardMaterial({ color: 0x161f3a, metalness: 0.88, roughness: 0.22 });
-    const visorMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const glossWhiteMat = new THREE.MeshStandardMaterial({
+      color: 0xf8fafc,
+      metalness: 0.18,
+      roughness: 0.14
+    });
+    const armorMat = new THREE.MeshStandardMaterial({
+      color: 0x18223d,
+      metalness: 0.72,
+      roughness: 0.2
+    });
+    const visorBgMat = new THREE.MeshStandardMaterial({
+      color: 0x060b18,
+      metalness: 0.9,
+      roughness: 0.08
+    });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     const glowRingMat = new THREE.MeshBasicMaterial({ color: player.color });
 
-    const hoverRing = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.065, 8, 24), glowRingMat);
+    // Glowing Hover Base + Animated Jetpack Thruster Flame!
+    const hoverRing = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.07, 10, 24), glowRingMat);
     hoverRing.rotation.x = Math.PI / 2;
-    hoverRing.position.y = 0.22;
+    hoverRing.position.y = 0.24;
     group.add(hoverRing);
 
+    const jetFlame = new THREE.Mesh(
+      new THREE.ConeGeometry(0.24, 0.65, 10),
+      new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.78 })
+    );
+    jetFlame.rotation.x = Math.PI;
+    jetFlame.position.y = 0.06;
+    group.add(jetFlame);
+
     const chassis = new THREE.Group();
-    chassis.position.y = 0.85;
+    chassis.position.y = 0.88;
     group.add(chassis);
     const wingGroup = new THREE.Group();
+    const eyeGroup = new THREE.Group();
+    const leftArm = new THREE.Group();
+    const rightArm = new THREE.Group();
 
     if (player.shape === 'classic_cube') {
-      // Throwback v1.0 Glowing Retro Neon Cyber-Cube!
-      const cube = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.76, 0.76), accentMat);
-      cube.position.y = 0.12;
+      // Glossy Retro Cyber-Cube Toy Hero with Expressive Blinking Eyes & Articulated Float-Hands!
+      const cube = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.8), accentMat);
+      cube.position.y = 0.14;
       const wire = new THREE.LineSegments(
-        new THREE.EdgesGeometry(new THREE.BoxGeometry(0.84, 0.84, 0.84)),
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(0.86, 0.86, 0.86)),
         new THREE.LineBasicMaterial({ color: 0xffffff })
       );
       cube.add(wire);
       chassis.add(cube);
 
-      const miniGeo = new THREE.BoxGeometry(0.2, 0.2, 0.2);
-      const mL = new THREE.Mesh(miniGeo, accentMat);
-      mL.position.set(-0.62, 0.15, 0);
-      const mR = new THREE.Mesh(miniGeo, accentMat);
-      mR.position.set(0.62, 0.15, 0);
-      wingGroup.add(mL, mR);
-      chassis.add(wingGroup);
+      // Expressive glowing toy eyes on front face
+      const eL = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), eyeMat);
+      eL.scale.set(1, 1.3, 0.6);
+      eL.position.set(-0.17, 0.22, 0.42);
+      const eR = eL.clone();
+      eR.position.x = 0.17;
+      eyeGroup.add(eL, eR);
+      chassis.add(eyeGroup);
+
+      // Articulated floating toy hands
+      const handGeo = new THREE.BoxGeometry(0.22, 0.24, 0.22);
+      const hL = new THREE.Mesh(handGeo, glossWhiteMat);
+      hL.position.set(0, -0.14, 0.08);
+      leftArm.position.set(-0.62, 0.16, 0);
+      leftArm.add(hL);
+      const hR = new THREE.Mesh(handGeo, glossWhiteMat);
+      hR.position.set(0, -0.14, 0.08);
+      rightArm.position.set(0.62, 0.16, 0);
+      rightArm.add(hR);
+      chassis.add(leftArm, rightArm, wingGroup);
     } else {
-      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.4, 0.62, 8), armorMat);
-      chassis.add(torso);
+      // Sculpted Two-Tone Toy-Hero Torso + Chest Core
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 0.62, 14), armorMat);
+      const belt = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.055, 8, 20), accentMat);
+      belt.rotation.x = Math.PI / 2;
+      belt.position.y = -0.22;
+      const chestPlate = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 0.22), glossWhiteMat);
+      chestPlate.position.set(0, 0.06, 0.22);
+      const chestCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), accentMat);
+      chestCore.position.set(0, 0.06, 0.35);
+      chassis.add(torso, belt, chestPlate, chestCore);
 
-      const chestCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), accentMat);
-      chestCore.position.set(0, 0.02, 0.26);
-      chassis.add(chestCore);
+      // Glossy Rounded Toy-Hero Helmet + Dark Visor + Blinking Glowing Eyes!
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.31, 16, 14), glossWhiteMat);
+      head.scale.set(1.06, 0.96, 1.0);
+      head.position.y = 0.56;
+      const visor = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 12, -Math.PI * 0.38, Math.PI * 0.76, Math.PI * 0.3, Math.PI * 0.38), visorBgMat);
+      visor.rotation.y = Math.PI / 2;
+      visor.position.set(0, 0.56, 0.09);
 
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.32, 0.38), armorMat);
-      head.position.y = 0.46;
-      chassis.add(head);
+      const eGeo = new THREE.SphereGeometry(0.065, 10, 8);
+      const eL = new THREE.Mesh(eGeo, eyeMat);
+      eL.scale.set(0.9, 1.35, 0.55);
+      eL.position.set(-0.11, 0.57, 0.31);
+      const eR = eL.clone();
+      eR.position.x = 0.11;
+      eyeGroup.add(eL, eR);
+      chassis.add(head, visor, eyeGroup);
 
-      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.11, 0.24), visorMat);
-      visor.position.set(0, 0.47, 0.14);
-      chassis.add(visor);
+      // Articulated Left & Right Arms (Shoulder Pauldron + Arm + Glossy Fist!)
+      const buildArm = (side, armGroup) => {
+        armGroup.position.set(side * 0.48, 0.22, 0);
+        const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), accentMat);
+        const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.22, 6, 10), armorMat);
+        forearm.position.set(side * 0.04, -0.22, 0.06);
+        const fist = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), glossWhiteMat);
+        fist.position.set(side * 0.05, -0.38, 0.1);
+        armGroup.add(pauldron, forearm, fist);
+      };
+      buildArm(-1, leftArm);
+      buildArm(1, rightArm);
+      chassis.add(leftArm, rightArm);
 
+      // Distinct Silhouette Wings & Head Crest per Chassis!
       if (player.shape === 'valkyrie') {
-        const wingGeo = new THREE.BoxGeometry(0.65, 0.12, 0.22);
+        const crest = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.34, 4), accentMat);
+        crest.position.set(0, 0.9, 0.04);
+        chassis.add(crest);
+        const wingGeo = new THREE.BoxGeometry(0.72, 0.14, 0.22);
         const leftW = new THREE.Mesh(wingGeo, accentMat);
-        leftW.position.set(-0.56, 0.14, -0.14);
-        leftW.rotation.z = 0.38;
+        leftW.position.set(-0.62, 0.18, -0.18);
+        leftW.rotation.z = 0.42;
         const rightW = new THREE.Mesh(wingGeo, accentMat);
-        rightW.position.set(0.56, 0.14, -0.14);
-        rightW.rotation.z = -0.38;
+        rightW.position.set(0.62, 0.18, -0.18);
+        rightW.rotation.z = -0.42;
         wingGroup.add(leftW, rightW);
       } else if (player.shape === 'sentinel') {
-        const podGeo = new THREE.SphereGeometry(0.18, 12, 12);
-        const pL = new THREE.Mesh(podGeo, accentMat);
-        pL.position.set(-0.62, 0.22, 0);
-        const pR = new THREE.Mesh(podGeo, accentMat);
-        pR.position.set(0.62, 0.22, 0);
+        const domeRing = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.05, 8, 20), accentMat);
+        domeRing.rotation.x = Math.PI / 2;
+        domeRing.position.y = 0.78;
+        chassis.add(domeRing);
+        const shieldGeo = new THREE.BoxGeometry(0.18, 0.48, 0.34);
+        const pL = new THREE.Mesh(shieldGeo, accentMat);
+        pL.position.set(-0.66, 0.16, 0);
+        const pR = new THREE.Mesh(shieldGeo, accentMat);
+        pR.position.set(0.66, 0.16, 0);
         wingGroup.add(pL, pR);
       } else if (player.shape === 'striker') {
-        const finGeo = new THREE.ConeGeometry(0.16, 0.72, 4);
+        const finGeo = new THREE.ConeGeometry(0.16, 0.78, 4);
         const fL = new THREE.Mesh(finGeo, accentMat);
-        fL.position.set(-0.46, 0.26, -0.12);
-        fL.rotation.z = 0.42;
+        fL.position.set(-0.52, 0.28, -0.16);
+        fL.rotation.z = 0.48;
         const fR = new THREE.Mesh(finGeo, accentMat);
-        fR.position.set(0.46, 0.26, -0.12);
-        fR.rotation.z = -0.42;
+        fR.position.set(0.52, 0.28, -0.16);
+        fR.rotation.z = -0.48;
+        const mohawk = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.24, 0.42), accentMat);
+        mohawk.position.set(0, 0.86, -0.02);
+        chassis.add(mohawk);
         wingGroup.add(fL, fR);
       } else {
-        const bladeGeo = new THREE.OctahedronGeometry(0.24, 0);
+        const bladeGeo = new THREE.OctahedronGeometry(0.22, 0);
         for (let k = 0; k < 3; k++) {
           const a = (k / 3) * Math.PI * 2;
           const b = new THREE.Mesh(bladeGeo, accentMat);
-          b.scale.set(0.6, 1.5, 0.6);
-          b.position.set(Math.cos(a) * 0.62, 0.18, Math.sin(a) * 0.62);
+          b.scale.set(0.55, 1.55, 0.55);
+          b.position.set(Math.cos(a) * 0.66, 0.2, Math.sin(a) * 0.66);
           wingGroup.add(b);
         }
       }
@@ -1979,7 +2056,25 @@ export class ChaosScene {
     nameSprite.visible = false;
     group.add(nameSprite);
 
-    return { group, chassis, wingGroup, auraGroup, halo, turnBeacon, arrow, shield, leaderCrown, nameSprite, color: player.color, baseY: 0 };
+    return {
+      group,
+      chassis,
+      wingGroup,
+      eyeGroup,
+      leftArm,
+      rightArm,
+      jetFlame,
+      auraGroup,
+      halo,
+      turnBeacon,
+      arrow,
+      shield,
+      leaderCrown,
+      nameSprite,
+      poseMode: 'idle',
+      color: player.color,
+      baseY: 0
+    };
   }
 
   // Optional Blender .glb Model Auto-Loader (loads public/models/<name>.glb if present!)
@@ -2340,6 +2435,7 @@ export class ChaosScene {
       if (pv) {
         pv.group.position.set(s.x, s.h + 0.15, s.z);
         pv.group.rotation.set(0, 0, 0);
+        pv.poseMode = rankIdx === 0 ? 'celebrate' : 'idle';
         if (pv.leaderCrown) pv.leaderCrown.visible = rankIdx === 0;
         podiumTargets.push({ pv, baseX: s.x, baseY: s.h + 0.15, baseZ: s.z, rankIdx, color: p.color });
       }
@@ -2395,6 +2491,7 @@ export class ChaosScene {
       pv.group.visible = true;
       pv.group.rotation.set(0, 0, 0);
       pv.group.scale.setScalar(1);
+      pv.poseMode = 'idle';
       if (pv.nameSprite) pv.nameSprite.visible = false;
     });
     if (restorePlayers && restorePlayers.length > 0) {
@@ -2462,6 +2559,7 @@ export class ChaosScene {
     const fwColors = [0xffe600, 0x00e5ff, 0xff2a54, 0x00ff9d];
     let burstWave = 0;
     const baseY = pv ? pv.group.position.y : starTile.y + 0.22;
+    if (pv) pv.poseMode = 'celebrate';
 
     await new Promise((resolve) => {
       this.activeAnimations.push({
@@ -2486,6 +2584,7 @@ export class ChaosScene {
           if (pv) {
             pv.group.position.y = baseY;
             pv.chassis.scale.setScalar(1);
+            pv.poseMode = 'idle';
           }
           this.scene.remove(spotBeam);
           spotBeam.geometry.dispose();
@@ -2534,6 +2633,7 @@ export class ChaosScene {
     // Scatter flying golden Flux coins out of the hit player!
     this._spawnBurstAt(pv.group.position.clone().add(new THREE.Vector3(0, 1.4, 0)), 0xffe600, 16);
     this._spawnBurstAt(pv.group.position.clone().add(new THREE.Vector3(0, 1.0, 0)), 0xff2a54, 18);
+    pv.poseMode = 'hit';
 
     return new Promise((resolve) => {
       this.activeAnimations.push({
@@ -2549,10 +2649,86 @@ export class ChaosScene {
           pv.group.position.y = baseY;
           pv.group.rotation.z = 0;
           pv.group.rotation.x = 0;
+          pv.poseMode = 'idle';
           resolve();
         }
       });
     });
+  }
+
+  playUltimateCutscene(playerIdx, hexColor = '#00e5ff', pace = 1.0) {
+    const pv = this.playerVisuals[playerIdx];
+    if (!pv) return Promise.resolve();
+
+    const col = new THREE.Color(hexColor);
+    const dur = Math.max(360, Math.round(1050 / pace));
+    const origin = pv.group.position.clone();
+    const baseY = origin.y;
+
+    const pillarMat = new THREE.MeshBasicMaterial({
+      color: col,
+      transparent: true,
+      opacity: 0.34,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 2.35, 20, 20, 1, true), pillarMat);
+    pillar.position.set(origin.x, origin.y + 10, origin.z);
+    this.scene.add(pillar);
+
+    this.cinematicFocus = {
+      pos: new THREE.Vector3(origin.x, origin.y + 1.8, origin.z),
+      startTime: performance.now(),
+      endTime: performance.now() + dur + 220,
+      startYaw: this.userYaw
+    };
+
+    pv.poseMode = 'celebrate';
+    this.spawn3DShockwave(origin, hexColor);
+    this._spawnBurstAt(origin.clone().add(new THREE.Vector3(0, 1.5, 0)), col.getHex(), 34);
+    this.triggerShake(0.45, 0.34);
+
+    let midWaveFired = false;
+    return new Promise((resolve) => {
+      this.activeAnimations.push({
+        startTime: performance.now(),
+        duration: dur,
+        update: (t) => {
+          const lift = Math.sin(t * Math.PI) * 2.55;
+          pv.group.position.y = baseY + lift;
+          pv.group.rotation.y = t * Math.PI * 2;
+          const sc = 1 + Math.sin(t * Math.PI) * 0.28;
+          pv.chassis.scale.setScalar(sc);
+          pillar.scale.set(1 + t * 0.55, 1, 1 + t * 0.55);
+          pillarMat.opacity = 0.36 * (1 - t);
+          if (!midWaveFired && t > 0.45) {
+            midWaveFired = true;
+            this.spawn3DShockwave(origin, '#ffe600');
+          }
+        },
+        done: () => {
+          pv.group.position.y = baseY;
+          pv.chassis.scale.setScalar(1);
+          pv.poseMode = 'idle';
+          this.scene.remove(pillar);
+          pillar.geometry.dispose();
+          pillarMat.dispose();
+          resolve();
+        }
+      });
+    });
+  }
+
+  focusShopTile(tileId, durationMs = 2600) {
+    const tile = this.board.tiles[tileId];
+    if (!tile) return;
+    this.cinematicFocus = {
+      pos: new THREE.Vector3(tile.x, tile.y + 1.5, tile.z),
+      startTime: performance.now(),
+      endTime: performance.now() + durationMs,
+      startYaw: this.userYaw
+    };
+    this.spawnShockwave(tileId, '#00ffea');
   }
 
   teleportPlayer(playerIdx, toTileId) {
@@ -2767,7 +2943,40 @@ export class ChaosScene {
       pv.halo.rotation.z = elapsed * (idx % 2 === 0 ? 1.8 : -1.8);
       if (pv.auraGroup) pv.auraGroup.rotation.y = elapsed * 1.4;
       pv.wingGroup.rotation.y = Math.sin(elapsed * 2.2 + idx) * 0.14;
-      pv.chassis.position.y = 0.85 + Math.sin(elapsed * 3.2 + idx * 1.3) * 0.09;
+      pv.chassis.position.y = 0.88 + Math.sin(elapsed * 3.2 + idx * 1.3) * 0.09;
+
+      // Expressive Periodic Eye Blink!
+      if (pv.eyeGroup) {
+        const blinkCycle = (elapsed + idx * 1.15) % 3.6;
+        const blinking = blinkCycle > 3.46;
+        pv.eyeGroup.scale.y = blinking ? 0.12 : 1.0;
+      }
+
+      // Animated Jetpack Flame Flicker!
+      if (pv.jetFlame) {
+        pv.jetFlame.scale.y = 0.78 + Math.sin(elapsed * 24 + idx * 2) * 0.28;
+        pv.jetFlame.scale.x = 0.88 + Math.cos(elapsed * 18 + idx) * 0.14;
+      }
+
+      // Expressive Articulated Arm Poses (idle swing / celebrate raised / hit flail)!
+      if (pv.leftArm && pv.rightArm) {
+        if (pv.poseMode === 'celebrate') {
+          pv.leftArm.rotation.z = -2.5 + Math.sin(elapsed * 14) * 0.25;
+          pv.rightArm.rotation.z = 2.5 - Math.sin(elapsed * 14) * 0.25;
+          pv.leftArm.rotation.x = 0;
+          pv.rightArm.rotation.x = 0;
+        } else if (pv.poseMode === 'hit') {
+          pv.leftArm.rotation.z = -1.6 + Math.sin(elapsed * 26) * 0.5;
+          pv.rightArm.rotation.z = 1.6 + Math.cos(elapsed * 26) * 0.5;
+        } else {
+          const swing = Math.sin(elapsed * 3.6 + idx * 1.4) * 0.28;
+          pv.leftArm.rotation.x = swing;
+          pv.rightArm.rotation.x = -swing;
+          pv.leftArm.rotation.z = Math.sin(elapsed * 2.2 + idx) * 0.08;
+          pv.rightArm.rotation.z = -Math.sin(elapsed * 2.2 + idx) * 0.08;
+        }
+      }
+
       if (pv.turnBeacon.visible) {
         pv.arrow.position.y = 2.25 + Math.sin(elapsed * 6.5) * 0.2;
         pv.arrow.rotation.y = elapsed * 2.8;
@@ -2778,7 +2987,7 @@ export class ChaosScene {
       }
       if (pv.leaderCrown && pv.leaderCrown.visible) {
         pv.leaderCrown.rotation.y = elapsed * 2.2;
-        pv.leaderCrown.position.y = 1.9 + Math.sin(elapsed * 4.5 + idx) * 0.1;
+        pv.leaderCrown.position.y = 2.0 + Math.sin(elapsed * 4.5 + idx) * 0.1;
       }
     });
 

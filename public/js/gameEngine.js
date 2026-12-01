@@ -806,6 +806,9 @@ export class GameEngine {
     this.scene.setActivePlayer(this.turnIndex);
     this.scene.setWaitingDice?.(this.turnIndex, true);
     this.scene.highlightBranches([]);
+    if (this.round > 1 || this.turnIndex > 0) {
+      this.ui.showBanner(`🎯 ${player.name}'S TURN!`, player.hex);
+    }
     this._saveCheckpoint();
     this.ui.renderState(this.getSnapshot());
 
@@ -821,12 +824,17 @@ export class GameEngine {
     player.stats.chaosAndItems += 1;
     sfx.ultimateBurst();
     sfx.announce(`${player.name} unleashes ${player.ultName}!`);
-    this.scene.spawnShockwave(player.tileId, player.hex);
-    this.scene.spawnBurst(player.tileId, player.color, 36);
-    this.scene.triggerShake(0.5, 0.38);
     this.ui.showBanner(`${player.ultIcon} ${player.name}: ${player.ultName}!`, player.hex);
     this.ui.log(`ULTIMATE [${player.ultName}]: ${player.name} unleashed their signature ability!`, player.hex);
     this.ui.renderState(this.getSnapshot());
+    if (this.scene.playUltimateCutscene) {
+      await this.scene.playUltimateCutscene(player.id, player.hex, this.hostFastForward ? 3.2 : 1.0);
+      if (sid !== this.sessionId) return;
+    } else {
+      this.scene.spawnShockwave(player.tileId, player.hex);
+      this.scene.spawnBurst(player.tileId, player.color, 36);
+      this.scene.triggerShake(0.5, 0.38);
+    }
 
     if (player.shape === 'valkyrie') {
       // SOLAR NOVA: +4⚡ and rocket forward +5 spaces before rolling!
@@ -1247,6 +1255,7 @@ export class GameEngine {
 
     this.phase = 'WAIT_SHOP';
     sfx.shopOpen();
+    this.scene.focusShopTile?.(player.tileId);
     this.ui.renderState(this.getSnapshot());
 
     let boughtId = null;
@@ -1919,6 +1928,7 @@ export class GameEngine {
     this.minigameCounter += 1;
 
     // If Crowd Spectators are connected, let them VOTE on 3 candidate Mini-Games for 5 seconds!
+    let crowdVoted = false;
     if (this.ui.runCrowdPoll) {
       const candidates = [
         game,
@@ -1931,6 +1941,7 @@ export class GameEngine {
         const picked = MINIGAME_ROSTER.find((g) => g.id === votedId);
         if (picked) {
           game = picked;
+          crowdVoted = true;
           this.ui.log(`🗳️ CROWD VOTE WINNER: Spectators chose ${game.icon} ${game.title}!`, '#ffe600');
         }
       }
@@ -1942,6 +1953,12 @@ export class GameEngine {
 
     const localHumans = this.players.filter((p) => this.canLocalControl(p));
     const allHumans = this.players.filter((p) => !p.isBot);
+
+    // Iconic Mario Party / LEGO Party Spinning Mini-Game Roulette Stage!
+    if (this.ui.showMinigameRoulette) {
+      await this.ui.showMinigameRoulette(game, MINIGAME_ROSTER, this.hostFastForward || allHumans.length === 0, crowdVoted);
+      if (sid !== this.sessionId) return;
+    }
 
     // In Online mode (or 4-bot headless sim), pre-seed deterministic bot scores; in Local play, live AI bots earn real scores on-screen!
     if (this.mode === 'online' || allHumans.length === 0) {

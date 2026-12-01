@@ -624,6 +624,90 @@ const uiCallbacks = {
     });
   },
 
+  showMinigameRoulette(targetGame, allGames = [], fastMode = false, crowdVoted = false) {
+    const modal = $('roulette-modal');
+    const card = $('roulette-card');
+    const slot = $('roulette-slot');
+    const iconEl = $('roulette-icon');
+    const badgeEl = $('roulette-badge');
+    const titleEl = $('roulette-title');
+    const prevEl = $('roulette-prev');
+    const nextEl = $('roulette-next');
+    const subEl = $('roulette-sub');
+    const ctrlEl = $('roulette-controls-pill');
+    const topPill = $('roulette-top-pill');
+    if (!modal || !targetGame || allGames.length === 0) return Promise.resolve();
+
+    card.classList.remove('roulette-locked');
+    topPill.textContent = crowdVoted ? '🗳️ CROWD VOTE WINNER!' : '🎰 MINI-GAME ROULETTE';
+    subEl.textContent = crowdVoted ? 'Spectators locked in the stadium!' : 'Spinning the 16-Game 3D Stadium Wheel...';
+    ctrlEl.innerHTML = '';
+    modal.classList.remove('hidden');
+
+    const renderEntry = (g) => {
+      const idx = allGames.indexOf(g);
+      const prevG = allGames[(idx - 1 + allGames.length) % allGames.length];
+      const nextG = allGames[(idx + 1) % allGames.length];
+      slot.style.setProperty('--slot-col', g.color || '#00e5ff');
+      iconEl.textContent = g.icon || '🎮';
+      badgeEl.textContent = g.badge || '3D · SHOWDOWN';
+      titleEl.textContent = g.title || g.shortName;
+      prevEl.textContent = `${prevG.icon} ${prevG.shortName}`;
+      nextEl.textContent = `${nextG.icon} ${nextG.shortName}`;
+    };
+
+    const buildControlPills = (g) => {
+      if (g.controlMode === 'TRIVIA') {
+        return `<span class="roulette-ctrl-pill action">🧠 A / B / C / D on Phone, Xbox (X/Y/A/B) or Keys 1–4</span>`;
+      }
+      if (g.controlMode === 'SPRINT') {
+        return `<span class="roulette-ctrl-pill action">${g.actionLabel || '🟢 ACTION'}: Phone Pad · Xbox A · Space</span>`;
+      }
+      return `<span class="roulette-ctrl-pill">🕹️ Move: Phone Stick · Xbox Stick · WASD</span><span class="roulette-ctrl-pill action">${g.actionLabel || '⚡ ACTION'}: Phone A · Xbox A · Space</span>`;
+    };
+
+    const targetIdx = Math.max(0, allGames.findIndex((g) => g.id === targetGame.id));
+    const totalTicks = fastMode ? 6 : 16;
+    const startIdx = (targetIdx - totalTicks + allGames.length * 4) % allGames.length;
+
+    return new Promise((resolve) => {
+      if (window._rouletteTimer) clearTimeout(window._rouletteTimer);
+      window._rouletteCancel = () => {
+        if (window._rouletteTimer) clearTimeout(window._rouletteTimer);
+        window._rouletteTimer = null;
+        modal.classList.add('hidden');
+        card.classList.remove('roulette-locked');
+        resolve();
+      };
+      let step = 0;
+      const tick = () => {
+        const cur = allGames[(startIdx + step) % allGames.length];
+        renderEntry(cur);
+        if (step < totalTicks) {
+          sfx.diceTick();
+          const progress = step / totalTicks;
+          const baseDelay = fastMode ? 32 : 52 + Math.pow(progress, 2.2) * 195;
+          step += 1;
+          window._rouletteTimer = setTimeout(tick, Math.round(baseDelay));
+        } else {
+          renderEntry(targetGame);
+          card.classList.add('roulette-locked');
+          sfx.star();
+          subEl.textContent = targetGame.subtitle || '';
+          ctrlEl.innerHTML = buildControlPills(targetGame);
+          window._rouletteTimer = setTimeout(() => {
+            window._rouletteTimer = null;
+            window._rouletteCancel = null;
+            modal.classList.add('hidden');
+            card.classList.remove('roulette-locked');
+            resolve();
+          }, fastMode ? 520 : 1750);
+        }
+      };
+      tick();
+    });
+  },
+
   showMinigameResults(ranking) {
     minigameUI.showResults(ranking);
   },
@@ -923,6 +1007,8 @@ function returnToLobby() {
   $('branch-modal').classList.add('hidden');
   $('star-modal').classList.add('hidden');
   $('chaos-modal').classList.add('hidden');
+  if (window._rouletteCancel) window._rouletteCancel();
+  $('roulette-modal')?.classList.add('hidden');
   $('victory-modal').classList.add('hidden');
   $('legend-panel').classList.add('hidden');
   $('game-hud').classList.add('hidden');

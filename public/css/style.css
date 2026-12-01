@@ -1746,6 +1746,144 @@ body {
   backdrop-filter: blur(12px);
 }
 
+/* ==================== MARIO / LEGO PARTY MINI-GAME ROULETTE STAGE ==================== */
+#roulette-modal {
+  background: radial-gradient(circle at center, rgba(16, 22, 52, 0.78) 0%, rgba(4, 6, 16, 0.92) 72%);
+  backdrop-filter: blur(10px);
+  z-index: 46;
+}
+
+.roulette-card {
+  width: 100%;
+  max-width: 600px;
+  background: linear-gradient(180deg, rgba(14, 20, 44, 0.96), rgba(8, 12, 28, 0.98));
+  border: 2.5px solid var(--cyan);
+  border-radius: 24px;
+  padding: 24px 28px 26px;
+  text-align: center;
+  box-shadow: 0 22px 64px rgba(0, 0, 0, 0.72), 0 0 54px rgba(0, 229, 255, 0.3);
+  transition: border-color 0.18s, box-shadow 0.22s, transform 0.22s;
+}
+
+.roulette-card.roulette-locked {
+  border-color: var(--gold);
+  box-shadow: 0 24px 72px rgba(0, 0, 0, 0.8), 0 0 72px rgba(255, 230, 0, 0.58);
+  animation: rouletteSlam 0.42s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+@keyframes rouletteSlam {
+  0% { transform: scale(0.92); }
+  45% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+.roulette-reel-window {
+  margin: 14px 0 16px;
+  padding: 10px 14px;
+  border-radius: 18px;
+  background: rgba(3, 6, 16, 0.85);
+  border: 1.5px solid rgba(255, 255, 255, 0.12);
+  box-shadow: inset 0 12px 26px rgba(0, 0, 0, 0.7), inset 0 -12px 26px rgba(0, 0, 0, 0.7);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.roulette-ghost-row {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: rgba(255, 255, 255, 0.28);
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-height: 20px;
+}
+
+.roulette-active-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02));
+  border: 2px solid var(--slot-col, var(--cyan));
+  box-shadow: 0 0 28px color-mix(in srgb, var(--slot-col, #00e5ff) 36%, transparent);
+  transition: border-color 0.08s, transform 0.08s;
+}
+
+.roulette-card.roulette-locked .roulette-active-slot {
+  background: linear-gradient(135deg, rgba(255, 230, 0, 0.22), rgba(255, 160, 0, 0.08));
+  border-color: var(--gold);
+  box-shadow: 0 0 42px rgba(255, 230, 0, 0.55);
+}
+
+.roulette-icon {
+  font-size: 52px;
+  line-height: 1;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.6));
+}
+
+.roulette-info {
+  text-align: left;
+  min-width: 0;
+}
+
+.roulette-badge {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  color: var(--slot-col, var(--gold));
+  margin-bottom: 3px;
+}
+
+.roulette-title {
+  font-size: 24px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: #ffffff;
+  text-transform: uppercase;
+  line-height: 1.12;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
+}
+
+.roulette-sub {
+  margin: 0 0 14px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #dbeafe;
+  line-height: 1.45;
+  min-height: 40px;
+}
+
+.roulette-ctrl-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  min-height: 30px;
+}
+
+.roulette-ctrl-pill {
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: rgba(0, 229, 255, 0.14);
+  border: 1.5px solid rgba(0, 229, 255, 0.55);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+}
+
+.roulette-ctrl-pill.action {
+  background: rgba(255, 230, 0, 0.16);
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
 @media (max-width: 860px) {
   #lobby-screen { padding: 10px; justify-content: center; }
   .lobby-card { padding: 16px 14px; max-height: calc(100vh - 20px); }
