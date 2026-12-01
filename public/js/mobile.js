@@ -485,18 +485,27 @@ function renderMinigameController(mg, me = null) {
     return;
   }
 
-  // 3. LASER JUMP ROPE, MEGA ROCKET MASH & BALLOON BURST — FULL-BLEED NETFLIX MEGA TRIGGER PAD
-  if (mg?.controlMode === 'JUMP' || gameId === 'LASER_ROPE' || gameId === 'TUG_MASH' || gameId === 'BALLOON_BURST') {
+  // 3. LASER JUMP ROPE, MEGA ROCKET MASH, BALLOON BURST & BRICK STACK — FULL-BLEED NETFLIX MEGA TRIGGER PAD
+  if (mg?.controlMode === 'JUMP' || gameId === 'LASER_ROPE' || gameId === 'TUG_MASH' || gameId === 'BALLOON_BURST' || gameId === 'BRICK_TOWER') {
     const isMash = gameId === 'TUG_MASH';
     const isBalloon = gameId === 'BALLOON_BURST';
-    const modeTag = isMash ? 'MASH' : isBalloon ? 'BALLOON' : 'JUMP';
+    const isBrick = gameId === 'BRICK_TOWER';
+    const modeTag = isMash ? 'MASH' : isBalloon ? 'BALLOON' : isBrick ? 'BRICK' : 'JUMP';
     if (renderedMgMode !== modeTag) {
       renderedMgMode = modeTag;
-      const padTitle = isMash ? '🚀 TAP FAST TO LAUNCH!' : isBalloon ? '🎈 TAP FAST TO PUMP!' : '🦘 TAP TO JUMP';
+      const padTitle = isMash
+        ? '🚀 TAP FAST TO LAUNCH!'
+        : isBalloon
+        ? '🎈 TAP FAST TO PUMP!'
+        : isBrick
+        ? '🧱 TAP TO DROP BRICK!'
+        : '🦘 TAP TO JUMP';
       const padSub = isMash
         ? 'MASH AS FAST AS YOU CAN TO BLAST OFF!'
         : isBalloon
         ? 'INFLATE YOUR 3D BALLOON TO 100% POP FIRST!'
+        : isBrick
+        ? 'DROP WHEN ALIGNED CENTER TO STACK SKY-HIGH!'
         : 'LEAP OVER THE SPINNING 3D LASER!';
       box.innerHTML = `
         <div class="nf-single-wrap">

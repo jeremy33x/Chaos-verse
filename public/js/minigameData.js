@@ -532,6 +532,94 @@ export const MINIGAME_ROSTER = [
     color: '#f97316',
     controlMode: 'STICK',
     actionLabel: '🦘 JUMP'
+  },
+  {
+    id: 'MINI_GOLF',
+    title: 'NEON MINI-GOLF PUTT',
+    shortName: 'Mini-Golf',
+    icon: '⛳',
+    subtitle: 'Aim around course bumpers & sink putts into the rotating Gold Flag hole for Birdie +25!',
+    badge: '3D · SPORTS',
+    color: '#4ade80',
+    controlMode: 'STICK',
+    actionLabel: '⛳ PUTT'
+  },
+  {
+    id: 'VOLCANO_JUMP',
+    title: 'MAGMA GEYSER HOP',
+    shortName: 'Magma Geysers',
+    icon: '🌋',
+    subtitle: 'Dodge 7 telegraphing 3D lava vents before they erupt in blazing fire columns! Last pilot standing wins!',
+    badge: '3D · SURVIVAL',
+    color: '#ff5500',
+    controlMode: 'STICK',
+    actionLabel: '💨 DASH'
+  },
+  {
+    id: 'UFO_ABDUCTION',
+    title: 'ALIEN TRACTOR-BEAM',
+    shortName: 'UFO Dodge',
+    icon: '🛸',
+    subtitle: 'Evade 3 hovering 3D UFO saucers sweeping green tractor beams across the arena!',
+    badge: '3D · DODGE',
+    color: '#00ff9d',
+    controlMode: 'STICK',
+    actionLabel: '💨 DASH'
+  },
+  {
+    id: 'HOOP_SHOOTOUT',
+    title: 'ARCADE HOOP SHOOTOUT',
+    shortName: 'Hoop Shootout',
+    icon: '🏀',
+    subtitle: 'Track your moving 3D backboard & launch parabolic basketballs for swish streaks!',
+    badge: '3D · SPORTS',
+    color: '#f97316',
+    controlMode: 'STICK',
+    actionLabel: '🏀 SHOOT'
+  },
+  {
+    id: 'BRICK_TOWER',
+    title: 'SKY-STACK TOWER DROP',
+    shortName: 'Brick Stack',
+    icon: '🧱',
+    subtitle: 'Tap DROP right when your swaying 3D neon brick aligns dead-center to stack a skyscraper!',
+    badge: '3D · REFLEX',
+    color: '#ffe600',
+    controlMode: 'JUMP',
+    actionLabel: '🧱 DROP!'
+  },
+  {
+    id: 'SUMO_BLADE',
+    title: 'GLADIATOR SWORD-SPIN',
+    shortName: 'Blade Ring',
+    icon: '⚔️',
+    subtitle: 'Unleash spinning 3D energy blade shockwaves to blast rivals off the colosseum platform!',
+    badge: '3D · BATTLE',
+    color: '#ff2a54',
+    controlMode: 'STICK',
+    actionLabel: '⚔️ SPIN'
+  },
+  {
+    id: 'TRAFFIC_FROGGER',
+    title: 'CYBER-FREEWAY CROSSY',
+    shortName: 'Freeway Dash',
+    icon: '🚗',
+    subtitle: 'Weave across 4 lanes of zooming 3D neon hover-trucks & sprint back and forth for +25 crossings!',
+    badge: '3D · CHASE',
+    color: '#00e5ff',
+    controlMode: 'STICK',
+    actionLabel: '💨 DASH'
+  },
+  {
+    id: 'FIREWORK_POP',
+    title: 'SKY-ROCKET DETONATOR',
+    shortName: 'Firework Pop',
+    icon: '🎆',
+    subtitle: 'Steer your glowing crosshair across the night sky & detonate rising Gold Starburst fireworks!',
+    badge: '3D · AIM',
+    color: '#ec4899',
+    controlMode: 'STICK',
+    actionLabel: '🎆 POP!'
   }
 ];
 

@@ -1,0 +1,1177 @@
+// Chaos Verse — Full-Screen 3D WebGL Party Mini-Games (Group G: Games 49–56)
+// 8 More Zero-Overlap Big-3 Classics (Mario Party · LEGO Party · Pummel Party)
+// 49. MINI_GOLF        — 3D Neon Mini-Golf Putt (Aim & sink putts past bumper blocks into rotating Gold Flag holes!)
+// 50. VOLCANO_JUMP     — Magma Geyser Hop (Dodge telegraphing 3D lava vents, grab Magma Shards & shove rivals!)
+// 51. UFO_ABDUCTION    — Alien Tractor-Beam Dodge (Evade 3 hovering 3D UFO saucers sweeping green tractor beams!)
+// 52. HOOP_SHOOTOUT    — 3D Arcade Hoop Shootout (Launch parabolic 3D basketballs into moving Gold Bonus rims!)
+// 53. BRICK_TOWER      — LEGO Sky-Stack Tower Drop (Tap DROP right when swaying 3D bricks align center to stack highest!)
+// 54. SUMO_BLADE       — Gladiator Sword-Spin Ring (Unleash spinning 3D energy slashes to ring-out rivals!)
+// 55. TRAFFIC_FROGGER  — Cyber-Freeway Crossy Dash (Weave across 4 lanes of zooming 3D hover-trucks for Gold crossings!)
+// 56. FIREWORK_POP     — 3D Sky-Rocket Detonator (Steer your crosshair & detonate rising Gold Starburst fireworks!)
+
+import * as THREE from 'three';
+import { sfx } from './audio.js';
+
+export const GAMES_GROUP_G = {
+  // ==================== 49. 3D NEON MINI-GOLF PUTT (Mario Party / LEGO Party / Pummel Golf!) ====================
+  MINI_GOLF(ctrl) {
+    const DURATION = 22.0;
+    const W = 18.0;
+    const D = 14.0;
+    const pal = ctrl._mats();
+
+    ctrl.scene.enterMinigameStage({ x: 0, y: 18.5, z: 18.5 }, { x: 0, y: 0.4, z: 0 }, ctrl.allPilots);
+    ctrl._buildArenaFloor(W, D, { ...pal, deck: 0x15803d, deckAlt: 0x166534, rim: 0x4ade80 }, 'checker');
+    ctrl._buildStadiumBackdrop(15.0, pal);
+
+    // 2 Angled Neon Course Bumper Obstacles
+    const bumpers = [
+      { x: -3.2, z: -0.6, w: 3.2, d: 0.85 },
+      { x: 3.4, z: 1.2, w: 3.2, d: 0.85 }
+    ];
+    bumpers.forEach((bm) => {
+      const m = new THREE.Mesh(
+        new THREE.BoxGeometry(bm.w, 0.9, bm.d),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.5 })
+      );
+      m.position.set(bm.x, 0.45, bm.z);
+      ctrl.scene.minigameGroup.add(m);
+    });
+
+    // Moving Gold Flag Cup!
+    const cupGroup = new THREE.Group();
+    const cupHole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.92, 0.92, 0.08, 20),
+      new THREE.MeshBasicMaterial({ color: 0x090d16 })
+    );
+    const cupRim = new THREE.Mesh(
+      new THREE.TorusGeometry(0.95, 0.12, 8, 22),
+      new THREE.MeshBasicMaterial({ color: 0xffe600 })
+    );
+    cupRim.rotation.x = Math.PI / 2;
+    cupRim.position.y = 0.08;
+    const pole = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.08, 0.08, 3.8, 8),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc })
+    );
+    pole.position.y = 1.9;
+    const flag = new THREE.Mesh(
+      new THREE.BoxGeometry(1.4, 0.85, 0.1),
+      new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffaa00, emissiveIntensity: 1.2 })
+    );
+    flag.position.set(0.7, 3.3, 0);
+    cupGroup.add(cupHole, cupRim, pole, flag);
+    const holePos = { x: 0, z: -4.8 };
+    cupGroup.position.set(holePos.x, 0.04, holePos.z);
+    ctrl.scene.minigameGroup.add(cupGroup);
+
+    const moveHole = () => {
+      holePos.x = (Math.random() - 0.5) * (W - 5.2);
+      holePos.z = -4.8 + (Math.random() - 0.5) * 2.2;
+      cupGroup.position.set(holePos.x, 0.04, holePos.z);
+    };
+
+    const golfers = ctrl.allPilots.map((p, i) => {
+      const sx = (i - 1.5) * 3.4;
+      const pv = ctrl.scene.playerVisuals[p.id];
+      if (pv) {
+        pv.group.visible = true;
+        pv.group.position.set(sx, 0.25, 5.8);
+        pv.group.rotation.set(0, Math.PI, 0);
+      }
+      const ball = new THREE.Mesh(
+        new THREE.SphereGeometry(0.42, 12, 10),
+        new THREE.MeshStandardMaterial({ color: p.color, emissive: p.color, emissiveIntensity: 1.1 })
+      );
+      ball.position.set(sx, 0.42, 4.8);
+      const aim = new THREE.Mesh(
+        new THREE.BoxGeometry(0.14, 0.08, 3.2),
+        new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.8 })
+      );
+      ctrl.scene.minigameGroup.add(ball, aim);
+      return {
+        pilot: p,
+        seatIdx: ctrl._humanSeatOf(p.id),
+        homeX: sx,
+        bx: sx,
+        bz: 4.8,
+        vx: 0,
+        vz: 0,
+        aimAng: 0,
+        puttCd: 0.4,
+        pts: 0,
+        ball,
+        aim
+      };
+    });
+
+    let elapsed = 0;
+    const syncStart = () => {
+      ctrl._updateLiveHUD(DURATION, golfers.map((g) => ({ name: g.pilot.name, hex: g.pilot.hex, val: '⛳ 0' })));
+    };
+
+    ctrl._startWith3DCountdown((dt) => {
+      if (!ctrl.active) return;
+      elapsed += dt;
+
+      golfers.forEach((g) => {
+        if (g.puttCd > 0) g.puttCd -= dt;
+        const moving = Math.hypot(g.vx, g.vz) > 0.35;
+        let wantPutt = false;
+
+        if (!moving) {
+          if (g.seatIdx !== -1) {
+            const v = ctrl._readHumanVector3D(g.pilot.id, g.seatIdx, { x: g.bx, z: g.bz });
+            if (Math.hypot(v.dx, v.dz) > 0.15) {
+              g.aimAng = Math.atan2(v.dx, v.dz);
+            } else {
+              g.aimAng = Math.atan2(holePos.x - g.bx, holePos.z - g.bz);
+            }
+            wantPutt = ctrl._consumeDash(g.pilot.id);
+          } else {
+            g.aimAng = Math.atan2(holePos.x - g.bx, holePos.z - g.bz) + (Math.random() - 0.5) * 0.22;
+            if (g.puttCd <= 0) wantPutt = true;
+          }
+
+          if (wantPutt && g.puttCd <= 0) {
+            g.puttCd = 1.05;
+            const pwr = Math.min(18.5, Math.max(10.5, Math.hypot(holePos.x - g.bx, holePos.z - g.bz) * 1.45));
+            g.vx = Math.sin(g.aimAng) * pwr;
+            g.vz = Math.cos(g.aimAng) * pwr;
+            sfx.pongHit();
+            ctrl.scene.spawn3DShockwave({ x: g.bx, y: 0.15, z: g.bz }, g.pilot.hex);
+          }
+        }
+
+        g.bx += g.vx * dt;
+        g.bz += g.vz * dt;
+        const drag = Math.pow(0.24, dt);
+        g.vx *= drag;
+        g.vz *= drag;
+        if (Math.hypot(g.vx, g.vz) < 0.25) { g.vx = 0; g.vz = 0; }
+
+        if (Math.abs(g.bx) > W / 2 - 0.65) { g.bx = Math.sign(g.bx) * (W / 2 - 0.65); g.vx *= -0.82; }
+        if (Math.abs(g.bz) > D / 2 - 0.65) { g.bz = Math.sign(g.bz) * (D / 2 - 0.65); g.vz *= -0.82; }
+
+        bumpers.forEach((bm) => {
+          if (Math.abs(g.bx - bm.x) < bm.w / 2 + 0.45 && Math.abs(g.bz - bm.z) < bm.d / 2 + 0.45) {
+            g.vz *= -0.85;
+            g.bz += Math.sign(g.bz - bm.z || 1) * 0.35;
+            sfx.diceTick();
+          }
+        });
+
+        // Sunk the putt!
+        if (Math.hypot(g.bx - holePos.x, g.bz - holePos.z) < 1.1) {
+          g.pts += 25;
+          sfx.star();
+          ctrl.scene.spawn3DBurst({ x: holePos.x, y: 0.9, z: holePos.z }, 0xffe600, 24);
+          ctrl._spawnPopup(holePos.x, 2.5, holePos.z, '⛳ BIRDIE +25!', g.pilot.hex);
+          g.bx = g.homeX;
+          g.bz = 4.8;
+          g.vx = 0;
+          g.vz = 0;
+          moveHole();
+        }
+
+        g.ball.position.set(g.bx, 0.42, g.bz);
+        g.aim.visible = !moving;
+        g.aim.position.set(g.bx + Math.sin(g.aimAng) * 1.6, 0.12, g.bz + Math.cos(g.aimAng) * 1.6);
+        g.aim.rotation.y = g.aimAng;
+      });
+
+      ctrl._updateLiveHUD(DURATION - elapsed, golfers.map((g) => ({ name: g.pilot.name, hex: g.pilot.hex, val: `⛳ ${g.pts}` })));
+
+      if (elapsed >= DURATION) {
+        const maxP = Math.max(15, ...golfers.map((g) => g.pts));
+        const scores = new Map();
+        golfers.forEach((g) => scores.set(g.pilot.id, Math.max(15, Math.min(100, Math.round((g.pts / maxP) * 100)))));
+        ctrl._finishPartyMatch(scores, '⛳ MINI-GOLF COMPLETE!');
+      }
+    }, syncStart);
+  },
+
+  // ==================== 50. MAGMA GEYSER HOP (Mario Party / LEGO Party Erupting Vents!) ====================
+  VOLCANO_JUMP(ctrl) {
+    const DURATION = 20.0;
+    const ARENA_R = 10.0;
+    const pal = ctrl._mats();
+
+    ctrl.scene.enterMinigameStage({ x: 0, y: 18.0, z: 18.8 }, { x: 0, y: 0.6, z: 0 }, ctrl.allPilots);
+    ctrl._buildStadiumBackdrop(15.0, pal);
+
+    const disc = new THREE.Mesh(
+      new THREE.CylinderGeometry(ARENA_R, ARENA_R * 0.94, 1.1, 36),
+      new THREE.MeshStandardMaterial({ map: ctrl._makeFloorTexture('rings', 0x2b120e, 0x1c0a07, 0xff5500), roughness: 0.55 })
+    );
+    disc.position.y = -0.55;
+    ctrl.scene.minigameGroup.add(disc);
+
+    // 7 Glowing Magma Vent Fissures that Telegraph then Erupt!
+    const vents = [
+      { x: 0, z: 0 },
+      { x: 0, z: -5.4 },
+      { x: 4.8, z: -2.6 },
+      { x: 4.8, z: 2.6 },
+      { x: 0, z: 5.4 },
+      { x: -4.8, z: 2.6 },
+      { x: -4.8, z: -2.6 }
+    ].map((v) => {
+      const ringMat = new THREE.MeshBasicMaterial({ color: 0xff8800, transparent: true, opacity: 0.45 });
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.16, 8, 22), ringMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(v.x, 0.1, v.z);
+      const colMesh = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.5, 1.65, 7.2, 12),
+        new THREE.MeshBasicMaterial({ color: 0xff3b00, transparent: true, opacity: 0.88 })
+      );
+      colMesh.position.set(v.x, -4.0, v.z);
+      colMesh.visible = false;
+      ctrl.scene.minigameGroup.add(ring, colMesh);
+      return { ...v, state: 'idle', timer: 1.0 + Math.random() * 2.5, ring, ringMat, colMesh };
+    });
+
+    const racers = ctrl.allPilots.map((p, i) => {
+      const a = (i / Math.max(1, ctrl.allPilots.length)) * Math.PI * 2 + 0.3;
+      return {
+        pilot: p,
+        seatIdx: ctrl._humanSeatOf(p.id),
+        x: Math.cos(a) * 6.8,
+        y: 0.2,
+        z: Math.sin(a) * 6.8,
+        vx: 0,
+        vz: 0,
+        dashCd: 0,
+        hp: 3,
+        invuln: 0,
+        alive: true,
+        score: 100,
+        shadow: ctrl._createDropShadow(0.95)
+      };
+    });
+
+    let elapsed = 0;
+    const syncStart = () => {
+      racers.forEach((r) => {
+        ctrl._syncMech3D(r, 0.016, 0.2);
+        ctrl._syncDropShadow(r.shadow, r.x, r.z, 0);
+      });
+      ctrl._updateLiveHUD(DURATION, racers.map((r) => ({ name: r.pilot.name, hex: r.pilot.hex, val: '❤️❤️❤️' })));
+    };
+
+    ctrl._startWith3DCountdown((dt) => {
+      if (!ctrl.active) return;
+      elapsed += dt;
+
+      vents.forEach((v) => {
+        v.timer -= dt;
+        if (v.state === 'idle' && v.timer <= 0) {
+          v.state = 'warn';
+          v.timer = 1.15;
+          v.ringMat.color.setHex(0xffe600);
+          v.ringMat.opacity = 0.95;
+        } else if (v.state === 'warn') {
+          v.ring.scale.setScalar(1 + Math.sin(elapsed * 26) * 0.14);
+          if (v.timer <= 0) {
+            v.state = 'erupt';
+            v.timer = 1.1;
+            v.colMesh.visible = true;
+            v.colMesh.position.y = 3.6;
+            v.ringMat.color.setHex(0xff2a54);
+            sfx.trap();
+          }
+        } else if (v.state === 'erupt' && v.timer <= 0) {
+          v.state = 'idle';
+          v.timer = Math.max(1.2, 3.0 - elapsed * 0.07) + Math.random() * 1.4;
+          v.colMesh.visible = false;
+          v.ring.scale.setScalar(1);
+          v.ringMat.color.setHex(0xff8800);
+          v.ringMat.opacity = 0.4;
+        }
+      });
+
+      let aliveCount = 0;
+      racers.forEach((r) => {
+        const pv = ctrl.scene.playerVisuals[r.pilot.id];
+        if (!r.alive) {
+          if (pv) pv.group.position.y = -6;
+          r.shadow.visible = false;
+          return;
+        }
+        aliveCount++;
+        if (r.dashCd > 0) r.dashCd -= dt;
+        if (r.invuln > 0) r.invuln -= dt;
+
+        let dx = 0;
+        let dz = 0;
+        if (r.seatIdx !== -1) {
+          const v = ctrl._readHumanVector3D(r.pilot.id, r.seatIdx, r);
+          dx = v.dx;
+          dz = v.dz;
+          if (ctrl._consumeDash(r.pilot.id) && r.dashCd <= 0) {
+            r.dashCd = 1.25;
+            const l = Math.max(0.1, Math.hypot(dx, dz));
+            r.vx += (dx / l) * 18;
+            r.vz += (dz / l) * 18;
+            sfx.boost();
+          }
+        } else {
+          vents.forEach((v) => {
+            if (v.state !== 'idle') {
+              const d = Math.hypot(r.x - v.x, r.z - v.z);
+              if (d < 3.4) {
+                dx += ((r.x - v.x) / Math.max(0.1, d)) * 2.2;
+                dz += ((r.z - v.z) / Math.max(0.1, d)) * 2.2;
+              }
+            }
+          });
+          const dc = Math.hypot(r.x, r.z);
+          if (dc > ARENA_R * 0.72) { dx -= r.x / dc; dz -= r.z / dc; }
+          const l = Math.hypot(dx, dz);
+          if (l > 1) { dx /= l; dz /= l; }
+        }
+
+        r.vx += dx * 30 * dt;
+        r.vz += dz * 30 * dt;
+        r.vx *= Math.pow(0.1, dt);
+        r.vz *= Math.pow(0.1, dt);
+        r.x += r.vx * dt;
+        r.z += r.vz * dt;
+        const dc = Math.hypot(r.x, r.z);
+        if (dc > ARENA_R - 0.85) { r.x = (r.x / dc) * (ARENA_R - 0.85); r.z = (r.z / dc) * (ARENA_R - 0.85); }
+
+        if (r.invuln <= 0) {
+          for (const v of vents) {
+            if (v.state === 'erupt' && Math.hypot(r.x - v.x, r.z - v.z) < 2.05) {
+              r.hp -= 1;
+              r.invuln = 1.1;
+              r.vx += (r.x - v.x) * 6;
+              r.vz += (r.z - v.z) * 6;
+              sfx.mineExplode();
+              ctrl.scene.triggerShake(0.35, 0.18);
+              ctrl.scene.spawn3DBurst({ x: r.x, y: 1.2, z: r.z }, 0xff5500, 20);
+              ctrl._spawnPopup(r.x, 2.5, r.z, r.hp <= 0 ? '🌋 KO!' : '🔥 SCORCHED!', '#ff2a54');
+              if (r.hp <= 0) {
+                r.alive = false;
+                r.score = Math.round(16 + (elapsed / DURATION) * 74);
+              }
+              break;
+            }
+          }
+        }
+
+        ctrl._syncMech3D(r, dt, 0.2);
+        ctrl._syncDropShadow(r.shadow, r.x, r.z, 0);
+      });
+
+      ctrl._updateLiveHUD(
+        DURATION - elapsed,
+        racers.map((r) => ({ name: r.pilot.name, hex: r.pilot.hex, val: r.alive ? '❤️'.repeat(r.hp) : 'OUT!', out: !r.alive }))
+      );
+
+      if (elapsed >= DURATION || aliveCount <= 1) {
+        const scores = new Map();
+        racers.forEach((r) => scores.set(r.pilot.id, r.alive ? Math.min(100, 82 + r.hp * 6) : r.score));
+        ctrl._finishPartyMatch(scores, '🌋 MAGMA GEYSER COMPLETE!');
+      }
+    }, syncStart);
+  },
+
+  // ==================== 51. ALIEN TRACTOR-BEAM DODGE (Mario Party / Pummel UFO Abduction!) ====================
+  UFO_ABDUCTION(ctrl) {
+    const DURATION = 20.0;
+    const W = 18.0;
+    const D = 14.0;
+    const pal = ctrl._mats();
+
+    ctrl.scene.enterMinigameStage({ x: 0, y: 18.5, z: 18.5 }, { x: 0, y: 0.6, z: 0 }, ctrl.allPilots);
+    ctrl._buildArenaFloor(W, D, pal, 'rings');
+    ctrl._buildStadiumBackdrop(15.0, pal);
+
+    // 3 Hovering Neon 3D UFO Saucers sweeping green Tractor Beams!
+    const ufos = [0, 1, 2].map((i) => {
+      const grp = new THREE.Group();
+      const saucer = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.4, 2.1, 0.55, 16),
+        new THREE.MeshStandardMaterial({ color: 0x94a3b8, emissive: 0x00ff9d, emissiveIntensity: 0.4, metalness: 0.7, roughness: 0.2 })
+      );
+      const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(0.95, 12, 10),
+        new THREE.MeshStandardMaterial({ color: 0x00ff9d, emissive: 0x00ff9d, emissiveIntensity: 1.3 })
+      );
+      dome.position.y = 0.35;
+      const beam = new THREE.Mesh(
+        new THREE.ConeGeometry(2.1, 6.2, 16, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0x00ff9d, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false })
+      );
+      beam.position.y = -3.1;
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(2.1, 0.14, 8, 22),
+        new THREE.MeshBasicMaterial({ color: 0x00ff9d })
+      );
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = -6.0;
+      grp.add(saucer, dome, beam, ring);
+      grp.position.set((i - 1) * 5.2, 6.2, 0);
+      ctrl.scene.minigameGroup.add(grp);
+      return { x: (i - 1) * 5.2, z: 0, vx: (i % 2 === 0 ? 1 : -1) * 4.8, vz: (i === 1 ? -1 : 1) * 4.2, grp };
+    });
+
+    const runners = ctrl.allPilots.map((p, i) => ({
+      pilot: p,
+      seatIdx: ctrl._humanSeatOf(p.id),
+      x: (i - 1.5) * 3.4,
+      y: 0.2,
+      z: 4.5,
+      vx: 0,
+      vz: 0,
+      dashCd: 0,
+      pts: 100,
+      abducted: false,
+      shadow: ctrl._createDropShadow(0.95)
+    }));
+
+    let elapsed = 0;
+    const syncStart = () => {
+      runners.forEach((r) => {
+        ctrl._syncMech3D(r, 0.016, 0.2);
+        ctrl._syncDropShadow(r.shadow, r.x, r.z, 0);
+      });
+      ctrl._updateLiveHUD(DURATION, runners.map((r) => ({ name: r.pilot.name, hex: r.pilot.hex, val: '🛸 100' })));
+    };
+
+    ctrl._startWith3DCountdown((dt) => {
+      if (!ctrl.active) return;
+      elapsed += dt;
+      const speedMult = 1 + elapsed * 0.035;
+
+      ufos.forEach((u) => {
+        u.x += u.vx * speedMult * dt;
+        u.z += u.vz * speedMult * dt;
+        if (Math.abs(u.x) > W / 2 - 2.1) { u.x = Math.sign(u.x) * (W / 2 - 2.1); u.vx *= -1; }
+        if (Math.abs(u.z) > D / 2 - 2.1) { u.z = Math.sign(u.z) * (D / 2 - 2.1); u.vz *= -1; }
+        u.grp.position.set(u.x, 6.2 + Math.sin(elapsed * 4) * 0.2, u.z);
+        u.grp.rotation.y += dt * 1.8;
+      });
+
+      runners.forEach((r) => {
+        if (r.dashCd > 0) r.dashCd -= dt;
+        let dx = 0;
+        let dz = 0;
+
+        if (r.seatIdx !== -1) {
+          const v = ctrl._readHumanVector3D(r.pilot.id, r.seatIdx, r);
+          dx = v.dx;
+          dz = v.dz;
+          if (ctrl._consumeDash(r.pilot.id) && r.dashCd <= 0) {
+            r.dashCd = 1.25;
+            const l = Math.max(0.1, Math.hypot(dx, dz));
+            r.vx += (dx / l) * 18;
+            r.vz += (dz / l) * 18;
+            sfx.boost();
+          }
+        } else {
+          ufos.forEach((u) => {
+            const d = Math.hypot(r.x - u.x, r.z - u.z);
+            if (d < 4.5) {
+              dx += ((r.x - u.x) / Math.max(0.1, d)) * 2.5;
+              dz += ((r.z - u.z) / Math.max(0.1, d)) * 2.5;
+            }
+          });
+          if (Math.abs(r.x) > W / 2 - 2.5) dx -= Math.sign(r.x) * 1.2;
+          if (Math.abs(r.z) > D / 2 - 2.5) dz -= Math.sign(r.z) * 1.2;
+          const l = Math.hypot(dx, dz);
+          if (l > 1) { dx /= l; dz /= l; }
+        }
+
+        const inBeam = ufos.some((u) => Math.hypot(r.x - u.x, r.z - u.z) < 2.2);
+        const moveScale = inBeam ? 0.55 : 1.0;
+        r.vx += dx * 32 * moveScale * dt;
+        r.vz += dz * 32 * moveScale * dt;
+        r.vx *= Math.pow(0.1, dt);
+        r.vz *= Math.pow(0.1, dt);
+        r.x = Math.max(-W / 2 + 0.9, Math.min(W / 2 - 0.9, r.x + r.vx * dt));
+        r.z = Math.max(-D / 2 + 0.9, Math.min(D / 2 - 0.9, r.z + r.vz * dt));
+
+        if (inBeam) {
+          r.pts = Math.max(10, r.pts - 18 * dt);
+          r.y = THREE.MathUtils.lerp(r.y, 1.9, dt * 6);
+          if (!r.abducted) {
+            r.abducted = true;
+            sfx.trap();
+            ctrl._spawnPopup(r.x, 3.0, r.z, '🛸 BEAMED!', '#00ff9d');
+          }
+        } else {
+          r.abducted = false;
+          r.y = THREE.MathUtils.lerp(r.y, 0.2, dt * 8);
+        }
+
+        ctrl._syncMech3D(r, dt, r.y);
+        ctrl._syncDropShadow(r.shadow, r.x, r.z, Math.max(0, r.y - 0.2));
+      });
+
+      ctrl._updateLiveHUD(DURATION - elapsed, runners.map((r) => ({ name: r.pilot.name, hex: r.pilot.hex, val: `🛸 ${Math.round(r.pts)}` })));
+
+      if (elapsed >= DURATION) {
+        const scores = new Map();
+        runners.forEach((r) => scores.set(r.pilot.id, Math.max(15, Math.min(100, Math.round(r.pts)))));
+        ctrl._finishPartyMatch(scores, '🛸 UFO DODGE COMPLETE!');
+      }
+    }, syncStart);
+  },
+
+  // ==================== 52. 3D ARCADE HOOP SHOOTOUT (Mario Party Basketball / LEGO Hoops!) ====================
+  HOOP_SHOOTOUT(ctrl) {
+    const DURATION = 20.0;
+    const pal = ctrl._mats();
+
+    ctrl.scene.enterMinigameStage({ x: 0, y: 11.5, z: 18.2 }, { x: 0, y: 3.4, z: -2.0 }, ctrl.allPilots);
+    ctrl._buildArenaFloor(19.0, 12.0, pal, 'court');
+    ctrl._buildStadiumBackdrop(15.5, pal);
+
+    // 4 Side-by-Side Moving 3D Arcade Hoops!
+    const shooters = ctrl.allPilots.map((p, i) => {
+      const lx = (i - 1.5) * 4.2;
+      const hoop = new THREE.Group();
+      const board = new THREE.Mesh(
+        new THREE.BoxGeometry(2.6, 1.7, 0.22),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: p.color, emissiveIntensity: 0.35 })
+      );
+      const rim = new THREE.Mesh(
+        new THREE.TorusGeometry(0.78, 0.12, 8, 22),
+        new THREE.MeshStandardMaterial({ color: 0xff5500, emissive: 0xff5500, emissiveIntensity: 1.2 })
+      );
+      rim.rotation.x = Math.PI / 2;
+      rim.position.set(0, -0.35, 0.85);
+      hoop.add(board, rim);
+      hoop.position.set(lx, 5.2, -4.6);
+      ctrl.scene.minigameGroup.add(hoop);
+
+      const pv = ctrl.scene.playerVisuals[p.id];
+      if (pv) {
+        pv.group.visible = true;
+        pv.group.position.set(lx, 0.25, 4.0);
+        pv.group.rotation.set(0, Math.PI, 0);
+      }
+
+      return {
+        pilot: p,
+        seatIdx: ctrl._humanSeatOf(p.id),
+        baseX: lx,
+        x: lx,
+        hoopX: lx,
+        shootCd: 0.35,
+        pts: 0,
+        hoop
+      };
+    });
+
+    const balls = [];
+    const shootBall = (s) => {
+      s.shootCd = 0.65;
+      const m = new THREE.Mesh(
+        new THREE.SphereGeometry(0.45, 12, 10),
+        new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: s.pilot.color, emissiveIntensity: 0.55, roughness: 0.35 })
+      );
+      m.position.set(s.x, 1.8, 3.5);
+      ctrl.scene.minigameGroup.add(m);
+      balls.push({ owner: s, x: s.x, y: 1.8, z: 3.5, vy: 11.4, vz: -11.5, scored: false, mesh: m });
+      sfx.click();
+    };
+
+    let elapsed = 0;
+    const syncStart = () => {
+      ctrl._updateLiveHUD(DURATION, shooters.map((s) => ({ name: s.pilot.name, hex: s.pilot.hex, val: '🏀 0' })));
+    };
+
+    ctrl._startWith3DCountdown((dt) => {
+      if (!ctrl.active) return;
+      elapsed += dt;
+
+      shooters.forEach((s, idx) => {
+        if (s.shootCd > 0) s.shootCd -= dt;
+        s.hoopX = s.baseX + Math.sin(elapsed * 1.9 + idx * 1.5) * 1.25;
+        s.hoop.position.x = s.hoopX;
+
+        let moveX = 0;
+        let wantShoot = false;
+        if (s.seatIdx !== -1) {
+          const v = ctrl._readHumanVector3D(s.pilot.id, s.seatIdx, { x: s.x, z: 4.0 });
+          moveX = v.dx;
+          wantShoot = ctrl._consumeDash(s.pilot.id);
+        } else {
+          moveX = Math.sign(s.hoopX - s.x) * 0.85;
+          if (Math.abs(s.hoopX - s.x) < 0.55 && s.shootCd <= 0) wantShoot = true;
+        }
+
+        s.x = Math.max(s.baseX - 1.6, Math.min(s.baseX + 1.6, s.x + moveX * 6.5 * dt));
+        if (wantShoot && s.shootCd <= 0) shootBall(s);
+        const pv = ctrl.scene.playerVisuals[s.pilot.id];
+        if (pv) pv.group.position.set(s.x, 0.25, 4.0);
+      });
+
+      for (let i = balls.length - 1; i >= 0; i--) {
+        const b = balls[i];
+        b.vy -= 18 * dt;
+        b.y += b.vy * dt;
+        b.z += b.vz * dt;
+        b.mesh.position.set(b.x, b.y, b.z);
+
+        // Check swish through rim at z = -3.75, y ≈ 4.85!
+        if (!b.scored && Math.abs(b.z - -3.75) < 0.7 && Math.abs(b.y - 4.85) < 1.15 && Math.abs(b.x - b.owner.hoopX) < 0.95) {
+          b.scored = true;
+          b.owner.pts += 15;
+          sfx.coin();
+          ctrl.scene.spawn3DBurst({ x: b.owner.hoopX, y: 4.9, z: -3.75 }, 0xffe600, 16);
+          ctrl._spawnPopup(b.owner.hoopX, 6.2, -3.5, '🏀 SWISH +15!', b.owner.pilot.hex);
+        }
+
+        if (b.y < -1 || b.z < -7.5) {
+          ctrl.scene.minigameGroup.remove(b.mesh);
+          balls.splice(i, 1);
+        }
+      }
+
+      ctrl._updateLiveHUD(DURATION - elapsed, shooters.map((s) => ({ name: s.pilot.name, hex: s.pilot.hex, val: `🏀 ${s.pts}` })));
+
+      if (elapsed >= DURATION) {
+        const maxP = Math.max(15, ...shooters.map((s) => s.pts));
+        const scores = new Map();
+        shooters.forEach((s) => scores.set(s.pilot.id, Math.max(15, Math.min(100, Math.round((s.pts / maxP) * 100)))));
+        ctrl._finishPartyMatch(scores, '🏀 HOOP SHOOTOUT COMPLETE!');
+      }
+    }, syncStart);
+  },
+
+  // ==================== 53. LEGO SKY-STACK TOWER DROP (LEGO Party Precision Stacker!) ====================
+  BRICK_TOWER(ctrl) {
+    const DURATION = 20.0;
+    const pal = ctrl._mats();
+
+    ctrl.scene.enterMinigameStage({ x: 0, y: 10.5, z: 18.2 }, { x: 0, y: 4.2, z: 0 }, ctrl.allPilots);
+    ctrl._buildArenaFloor(19.0, 10.0, pal, 'rings');
+    ctrl._buildStadiumBackdrop(15.5, pal);
+
+    const stackers = ctrl.allPilots.map((p, i) => {
+      const bx = (i - 1.5) * 4.2;
+      const base = new THREE.Mesh(
+        new THREE.BoxGeometry(2.4, 0.7, 2.0),
+        new THREE.MeshStandardMaterial({ color: p.color, emissive: p.color, emissiveIntensity: 0.35 })
+      );
+      base.position.set(bx, 0.35, -1.5);
+      const swayer = new THREE.Mesh(
+        new THREE.BoxGeometry(2.2, 0.7, 1.9),
+        new THREE.MeshStandardMaterial({ color: p.color, emissive: p.color, emissiveIntensity: 0.95 })
+      );
+      swayer.position.set(bx, 1.8, -1.5);
+      ctrl.scene.minigameGroup.add(base, swayer);
+
+      const pv = ctrl.scene.playerVisuals[p.id];
+      if (pv) {
+        pv.group.visible = true;
+        pv.group.position.set(bx, 0.25, 2.4);
+        pv.group.rotation.set(0, Math.PI, 0);
+      }
+
+      return {
+        pilot: p,
+        seatIdx: ctrl._humanSeatOf(p.id),
+        baseX: bx,
+        topX: bx,
+        level: 1,
+        dropCd: 0.35,
+        phase: i * 1.4,
+        pts: 0,
+        swayer
+      };
+    });
+
+    let elapsed = 0;
+    const syncStart = () => {
+      ctrl._updateLiveHUD(DURATION, stackers.map((s) => ({ name: s.pilot.name, hex: s.pilot.hex, val: '🧱 0' })));
+    };
+
+    ctrl._startWith3DCountdown((dt) => {
+      if (!ctrl.active) return;
+      elapsed += dt;
+
+      stackers.forEach((s) => {
+        if (s.dropCd > 0) s.dropCd -= dt;
+        const spd = 2.6 + s.level * 0.16;
+        const curX = s.baseX + Math.sin(elapsed * spd + s.phase) * 1.85;
+        const curY = s.level * 0.72 + 1.35;
+        s.swayer.position.set(curX, curY, -1.5);
+
+        let wantDrop = false;
+        if (s.seatIdx !== -1) {
+          wantDrop = ctrl._consumeDash(s.pilot.id);
+        } else if (s.dropCd <= 0 && Math.abs(curX - s.topX) < 0.32 && Math.random() < 0.32) {
+          wantDrop = true;
+        }
+
+        if (wantDrop && s.dropCd <= 0) {
+          s.dropCd = 0.45;
+          const err = Math.abs(curX - s.topX);
+          if (err < 1.35) {
+            const perfect = err < 0.35;
+            const gain = perfect ? 20 : 10;
+            s.pts += gain;
+            s.topX = perfect ? s.topX : curX;
+            const placed = new THREE.Mesh(
+              new THREE.BoxGeometry(Math.max(1.2, 2.2 - err * 0.4), 0.7, 1.9),
+              new THREE.MeshStandardMaterial({ color: perfect ? 0xffe600 : s.pilot.color, emissive: perfect ? 0xffaa00 : s.pilot.color, emissiveIntensity: 0.5 })
+            );
+            placed.position.set(s.topX, s.level * 0.72 + 0.35, -1.5);
+            ctrl.scene.minigameGroup.add(placed);
+            s.level += 1;
+            if (perfect) sfx.star();
+            else sfx.coin();
+            ctrl.scene.spawn3DBurst({ x: s.topX, y: s.level * 0.72, z: -1.5 }, perfect ? 0xffe600 : s.pilot.color, 12);
+            ctrl._spawnPopup(s.topX, s.level * 0.72 + 1.6, -1.2, perfect ? '🧱 PERFECT +20!' : '🧱 +10!', perfect ? '#ffe600' : s.pilot.hex);
+          } else {
+            sfx.trap();
+            ctrl._spawnPopup(curX, curY + 1.0, -1.2, '💥 MISS!', '#ff2a54');
+          }
+        }
+      });
+
+      ctrl._updateLiveHUD(DURATION - elapsed, stackers.map((s) => ({ name: s.pilot.name, hex: s.pilot.hex, val: `🧱 ${s.pts}` })));
+
+      if (elapsed >= DURATION) {
+        const maxP = Math.max(15, ...stackers.map((s) => s.pts));
+        const scores = new Map();
+        stackers.forEach((s) => scores.set(s.pilot.id, Math.max(15, Math.min(100, Math.round((s.pts / maxP) * 100)))));
+        ctrl._finishPartyMatch(scores, '🧱 SKY-STACK TOWER COMPLETE!');
+      }
+    }, syncStart);
+  },
+
+  // ==================== 54. GLADIATOR SWORD-SPIN RING (Mario Party / Pummel Melee Ring-Out!) ====================
+  SUMO_BLADE(ctrl) {
+    const DURATION = 20.0;
+    const ARENA_R = 9.4;
+    const pal = ctrl._mats();
+
+    ctrl.scene.enterMinigameStage({ x: 0, y: 17.5, z: 18.2 }, { x: 0, y: 0.4, z: 0 }, ctrl.allPilots);
+    ctrl._buildStadiumBackdrop(15.0, pal);
+
+    const disc = new THREE.Mesh(
+      new THREE.CylinderGeometry(ARENA_R, ARENA_R * 0.9, 1.1, 36),
+      new THREE.MeshStandardMaterial({ map: ctrl._makeFloorTexture('rings', pal.deck, pal.deckAlt, 0xff2a54), roughness: 0.35 })
+    );
+    disc.position.y = -0.55;
+    ctrl.scene.minigameGroup.add(disc);
+
+    const warriors = ctrl.allPilots.map((p, i) => {
+      const a = (i / Math.max(1, ctrl.allPilots.length)) * Math.PI * 2 + 0.4;
+      const slashRing = new THREE.Mesh(
+        new THREE.TorusGeometry(2.2, 0.14, 8, 24),
+        new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.9 })
+      );
+      slashRing.rotation.x = Math.PI / 2;
+      slashRing.visible = false;
+      ctrl.scene.minigameGroup.add(slashRing);
+      return {
+        pilot: p,
+        seatIdx: ctrl._humanSeatOf(p.id),
+        x: Math.cos(a) * 5.2,
+        y: 0.2,
+        z: Math.sin(a) * 5.2,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        spinCd: 0,
+        spinAnim: 0,
+        kos: 0,
+        alive: true,
+        score: 100,
+        slashRing,
+        shadow: ctrl._createDropShadow(0.95)
+      };
+    });
+
+    let elapsed = 0;
+    const syncStart = () => {
+      warriors.forEach((w) => {
+        ctrl._syncMech3D(w, 0.016, 0.2);
+        ctrl._syncDropShadow(w.shadow, w.x, w.z, 0);
+      });
+      ctrl._updateLiveHUD(DURATION, warriors.map((w) => ({ name: w.pilot.name, hex: w.pilot.hex, val: '⚔️ IN' })));
+    };
+
+    ctrl._startWith3DCountdown((dt) => {
+      if (!ctrl.active) return;
+      elapsed += dt;
+      let aliveCount = 0;
+
+      warriors.forEach((w) => {
+        const pv = ctrl.scene.playerVisuals[w.pilot.id];
+        if (!w.alive) {
+          w.vy -= 26 * dt;
+          w.y += w.vy * dt;
+          if (pv) pv.group.position.set(w.x, w.y, w.z);
+          w.shadow.visible = false;
+          w.slashRing.visible = false;
+          return;
+        }
+        if (w.spinCd > 0) w.spinCd -= dt;
+        if (w.spinAnim > 0) w.spinAnim -= dt;
+
+        let dx = 0;
+        let dz = 0;
+        let wantSpin = false;
+
+        if (w.seatIdx !== -1) {
+          const v = ctrl._readHumanVector3D(w.pilot.id, w.seatIdx, w);
+          dx = v.dx;
+          dz = v.dz;
+          wantSpin = ctrl._consumeDash(w.pilot.id);
+        } else {
+          const foe = warriors.find((o) => o !== w && o.alive);
+          if (foe) {
+            const ox = foe.x - w.x, oz = foe.z - w.z;
+            const d = Math.max(0.1, Math.hypot(ox, oz));
+            dx = ox / d;
+            dz = oz / d;
+            if (d < 2.8 && w.spinCd <= 0) wantSpin = true;
+          }
+          const dc = Math.hypot(w.x, w.z);
+          if (dc > ARENA_R * 0.72) { dx -= (w.x / dc) * 1.4; dz -= (w.z / dc) * 1.4; }
+          const l = Math.hypot(dx, dz);
+          if (l > 1) { dx /= l; dz /= l; }
+        }
+
+        if (wantSpin && w.spinCd <= 0) {
+          w.spinCd = 0.95;
+          w.spinAnim = 0.28;
+          sfx.boost();
+          warriors.forEach((o) => {
+            if (o === w || !o.alive) return;
+            const od = Math.hypot(o.x - w.x, o.z - w.z);
+            if (od > 0.01 && od < 3.1) {
+              o.vx += ((o.x - w.x) / od) * 21;
+              o.vz += ((o.z - w.z) / od) * 21;
+              sfx.pongHit();
+              ctrl.scene.spawn3DBurst({ x: o.x, y: 1.0, z: o.z }, w.pilot.color, 16);
+              ctrl._spawnPopup(o.x, 2.5, o.z, '⚔️ SLASH!', w.pilot.hex);
+            }
+          });
+        }
+
+        w.vx += dx * 28 * dt;
+        w.vz += dz * 28 * dt;
+        w.vx *= Math.pow(0.12, dt);
+        w.vz *= Math.pow(0.12, dt);
+        w.x += w.vx * dt;
+        w.z += w.vz * dt;
+
+        w.slashRing.visible = w.spinAnim > 0;
+        w.slashRing.position.set(w.x, 0.9, w.z);
+        w.slashRing.rotation.z += dt * 18;
+
+        if (Math.hypot(w.x, w.z) > ARENA_R + 0.35) {
+          w.alive = false;
+          w.vy = 3.2;
+          w.score = Math.round(16 + (elapsed / DURATION) * 74);
+          sfx.mineExplode();
+          ctrl._spawnPopup(w.x, 2.4, w.z, '💥 RING OUT!', '#ff2a54');
+        } else {
+          aliveCount++;
+          ctrl._syncMech3D(w, dt, 0.2);
+          ctrl._syncDropShadow(w.shadow, w.x, w.z, 0);
+        }
+      });
+
+      ctrl._updateLiveHUD(
+        DURATION - elapsed,
+        warriors.map((w) => ({ name: w.pilot.name, hex: w.pilot.hex, val: w.alive ? '⚔️ IN' : 'OUT!', out: !w.alive }))
+      );
+
+      if (elapsed >= DURATION || aliveCount <= 1) {
+        const scores = new Map();
+        warriors.forEach((w) => scores.set(w.pilot.id, w.alive ? (aliveCount === 1 ? 100 : 92) : w.score));
+        ctrl._finishPartyMatch(scores, '⚔️ GLADIATOR RING COMPLETE!');
+      }
+    }, syncStart);
+  },
+
+  // ==================== 55. CYBER-FREEWAY CROSSY DASH (Mario Party / LEGO Frogger Crossing!) ====================
+  TRAFFIC_FROGGER(ctrl) {
+    const DURATION = 22.0;
+    const W = 19.0;
+    const D = 15.0;
+    const pal = ctrl._mats();
+
+    ctrl.scene.enterMinigameStage({ x: 0, y: 18.5, z: 18.8 }, { x: 0, y: 0.4, z: 0 }, ctrl.allPilots);
+    ctrl._buildArenaFloor(W, D, { ...pal, deck: 0x1e293b, deckAlt: 0x0f172a, rim: 0xffe600 }, 'checker');
+    ctrl._buildStadiumBackdrop(15.5, pal);
+
+    // 4 Lanes of Zooming 3D Neon Hover-Trucks!
+    const LANES = [
+      { z: -4.2, dir: 1, spd: 9.5, col: 0xff2a54 },
+      { z: -1.4, dir: -1, spd: 11.5, col: 0x00e5ff },
+      { z: 1.4, dir: 1, spd: 10.5, col: 0xf97316 },
+      { z: 4.2, dir: -1, spd: 8.8, col: 0xbd00ff }
+    ];
+    const cars = [];
+    LANES.forEach((ln) => {
+      for (let i = 0; i < 3; i++) {
+        const cx = -W / 2 + i * 7.2 + Math.random() * 2.0;
+        const m = new THREE.Mesh(
+          new THREE.BoxGeometry(2.6, 1.1, 1.5),
+          new THREE.MeshStandardMaterial({ color: ln.col, emissive: ln.col, emissiveIntensity: 0.75, roughness: 0.25 })
+        );
+        m.position.set(cx, 0.58, ln.z);
+        ctrl.scene.minigameGroup.add(m);
+        cars.push({ x: cx, z: ln.z, vx: ln.dir * ln.spd, mesh: m });
+      }
+    });
+
+    const crossers = ctrl.allPilots.map((p, i) => ({
+      pilot: p,
+      seatIdx: ctrl._humanSeatOf(p.id),
+      x: (i - 1.5) * 3.5,
+      y: 0.2,
+      z: 6.4,
+      vx: 0,
+      vz: 0,
+      dashCd: 0,
+      goalNorth: true,
+      pts: 0,
+      shadow: ctrl._createDropShadow(0.95)
+    }));
+
+    let elapsed = 0;
+    const syncStart = () => {
+      crossers.forEach((c) => {
+        ctrl._syncMech3D(c, 0.016, 0.2);
+        ctrl._syncDropShadow(c.shadow, c.x, c.z, 0);
+      });
+      ctrl._updateLiveHUD(DURATION, crossers.map((c) => ({ name: c.pilot.name, hex: c.pilot.hex, val: '🚗 0' })));
+    };
+
+    ctrl._startWith3DCountdown((dt) => {
+      if (!ctrl.active) return;
+      elapsed += dt;
+
+      cars.forEach((car) => {
+        car.x += car.vx * dt;
+        if (car.x > W / 2 + 2.5) car.x = -W / 2 - 2.5;
+        if (car.x < -W / 2 - 2.5) car.x = W / 2 + 2.5;
+        car.mesh.position.x = car.x;
+      });
+
+      crossers.forEach((c) => {
+        if (c.dashCd > 0) c.dashCd -= dt;
+        let dx = 0;
+        let dz = 0;
+        if (c.seatIdx !== -1) {
+          const v = ctrl._readHumanVector3D(c.pilot.id, c.seatIdx, c);
+          dx = v.dx;
+          dz = v.dz;
+          if (ctrl._consumeDash(c.pilot.id) && c.dashCd <= 0) {
+            c.dashCd = 1.2;
+            const l = Math.max(0.1, Math.hypot(dx, dz));
+            c.vx += (dx / l) * 16;
+            c.vz += (dz / l) * 16;
+            sfx.boost();
+          }
+        } else {
+          const wantZ = c.goalNorth ? -6.4 : 6.4;
+          const dirZ = Math.sign(wantZ - c.z);
+          const blocked = cars.some((car) => Math.abs(car.z - (c.z + dirZ * 1.8)) < 1.2 && Math.abs(car.x - c.x) < 3.2);
+          dz = blocked ? 0 : dirZ;
+        }
+
+        c.vx += dx * 30 * dt;
+        c.vz += dz * 30 * dt;
+        c.vx *= Math.pow(0.1, dt);
+        c.vz *= Math.pow(0.1, dt);
+        c.x = Math.max(-W / 2 + 1.0, Math.min(W / 2 - 1.0, c.x + c.vx * dt));
+        c.z = Math.max(-6.6, Math.min(6.6, c.z + c.vz * dt));
+
+        // Hit by speeding hover-truck -> knocked back to starting shoulder!
+        for (const car of cars) {
+          if (Math.abs(c.x - car.x) < 1.65 && Math.abs(c.z - car.z) < 1.1) {
+            c.z = c.goalNorth ? 6.4 : -6.4;
+            sfx.mineExplode();
+            ctrl.scene.triggerShake(0.32, 0.16);
+            ctrl.scene.spawn3DBurst({ x: c.x, y: 1.0, z: car.z }, 0xff2a54, 16);
+            ctrl._spawnPopup(c.x, 2.4, car.z, '🚗 HONK!', '#ff2a54');
+            break;
+          }
+        }
+
+        if (c.goalNorth && c.z <= -5.8) {
+          c.goalNorth = false;
+          c.pts += 25;
+          sfx.star();
+          ctrl.scene.spawn3DBurst({ x: c.x, y: 1.2, z: c.z }, 0xffe600, 18);
+          ctrl._spawnPopup(c.x, 2.5, c.z, '🏁 CROSS +25!', c.pilot.hex);
+        } else if (!c.goalNorth && c.z >= 5.8) {
+          c.goalNorth = true;
+          c.pts += 25;
+          sfx.star();
+          ctrl.scene.spawn3DBurst({ x: c.x, y: 1.2, z: c.z }, 0xffe600, 18);
+          ctrl._spawnPopup(c.x, 2.5, c.z, '🏁 RETURN +25!', c.pilot.hex);
+        }
+
+        ctrl._syncMech3D(c, dt, 0.2);
+        ctrl._syncDropShadow(c.shadow, c.x, c.z, 0);
+      });
+
+      ctrl._updateLiveHUD(DURATION - elapsed, crossers.map((c) => ({ name: c.pilot.name, hex: c.pilot.hex, val: `🚗 ${c.pts}` })));
+
+      if (elapsed >= DURATION) {
+        const maxP = Math.max(15, ...crossers.map((c) => c.pts));
+        const scores = new Map();
+        crossers.forEach((c) => scores.set(c.pilot.id, Math.max(15, Math.min(100, Math.round((c.pts / maxP) * 100)))));
+        ctrl._finishPartyMatch(scores, '🚗 CYBER-FREEWAY COMPLETE!');
+      }
+    }, syncStart);
+  },
+
+  // ==================== 56. 3D SKY-ROCKET DETONATOR (Mario Party / LEGO Fireworks Pop!) ====================
+  FIREWORK_POP(ctrl) {
+    const DURATION = 20.0;
+    const W = 16.0;
+    const H = 10.0;
+    const pal = ctrl._mats();
+
+    ctrl.scene.enterMinigameStage({ x: 0, y: 6.5, z: 18.8 }, { x: 0, y: 4.8, z: 0 }, ctrl.allPilots);
+    ctrl._buildStadiumBackdrop(15.5, pal);
+
+    // Glowing Night-Sky Launch Stage
+    const floor = new THREE.Mesh(
+      new THREE.BoxGeometry(W + 3, 0.8, 5.0),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: pal.rim, emissiveIntensity: 0.2 })
+    );
+    floor.position.set(0, -0.4, 0);
+    ctrl.scene.minigameGroup.add(floor);
+
+    // 4 Player Crosshair Reticules steering across the night sky!
+    const poppers = ctrl.allPilots.map((p, i) => {
+      const sx = (i - 1.5) * 3.4;
+      const pv = ctrl.scene.playerVisuals[p.id];
+      if (pv) {
+        pv.group.visible = true;
+        pv.group.position.set(sx, 0.25, 1.4);
+        pv.group.rotation.set(0, Math.PI, 0);
+      }
+      const ret = new THREE.Mesh(
+        new THREE.TorusGeometry(0.95, 0.14, 8, 22),
+        new THREE.MeshBasicMaterial({ color: p.color })
+      );
+      ret.position.set(sx, 4.5, 0.3);
+      ctrl.scene.minigameGroup.add(ret);
+      return {
+        pilot: p,
+        seatIdx: ctrl._humanSeatOf(p.id),
+        x: sx,
+        y: 4.5,
+        popCd: 0,
+        pts: 0,
+        ret
+      };
+    });
+
+    const rockets = [];
+    const spawnRocket = () => {
+      const r = Math.random();
+      const kind = r < 0.25 ? 'gold' : r < 0.44 ? 'dud' : 'neon';
+      const col = kind === 'gold' ? 0xffe600 : kind === 'dud' ? 0x64748b : [0x00e5ff, 0xff2a54, 0x00ff9d, 0xbd00ff][Math.floor(Math.random() * 4)];
+      const rx = (Math.random() - 0.5) * (W - 2.4);
+      const mesh = new THREE.Mesh(
+        kind === 'gold' ? new THREE.OctahedronGeometry(0.85, 0) : new THREE.ConeGeometry(0.55, 1.45, 10),
+        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: kind === 'dud' ? 0.2 : 1.4 })
+      );
+      mesh.position.set(rx, 0.2, 0);
+      ctrl.scene.minigameGroup.add(mesh);
+      rockets.push({ kind, col, x: rx, y: 0.2, vy: 4.2 + Math.random() * 3.4, val: kind === 'gold' ? 24 : kind === 'dud' ? -10 : 12, mesh });
+    };
+
+    let elapsed = 0;
+    let spawnCd = 0.25;
+    const syncStart = () => {
+      ctrl._updateLiveHUD(DURATION, poppers.map((p) => ({ name: p.pilot.name, hex: p.pilot.hex, val: '🎆 0' })));
+    };
+
+    ctrl._startWith3DCountdown((dt) => {
+      if (!ctrl.active) return;
+      elapsed += dt;
+
+      spawnCd -= dt;
+      if (spawnCd <= 0) {
+        spawnRocket();
+        spawnCd = 0.42;
+      }
+
+      for (let i = rockets.length - 1; i >= 0; i--) {
+        const rk = rockets[i];
+        rk.y += rk.vy * dt;
+        rk.mesh.position.set(rk.x, rk.y, 0);
+        rk.mesh.rotation.y += dt * 3;
+        if (rk.y > H + 1.5) {
+          ctrl.scene.minigameGroup.remove(rk.mesh);
+          rockets.splice(i, 1);
+        }
+      }
+
+      poppers.forEach((p) => {
+        if (p.popCd > 0) p.popCd -= dt;
+        let dx = 0;
+        let dy = 0;
+        let wantPop = false;
+
+        if (p.seatIdx !== -1) {
+          const v = ctrl._readHumanVector3D(p.pilot.id, p.seatIdx, { x: p.x, z: 0 });
+          dx = v.dx;
+          dy = -v.dz;
+          wantPop = ctrl._consumeDash(p.pilot.id);
+        } else {
+          const target = rockets.find((rk) => rk.kind === 'gold') || rockets.find((rk) => rk.kind === 'neon');
+          if (target) {
+            const ox = target.x - p.x, oy = target.y - p.y;
+            const d = Math.hypot(ox, oy);
+            if (d > 0.4) { dx = ox / d; dy = oy / d; }
+            if (d < 1.35 && p.popCd <= 0) wantPop = true;
+          }
+        }
+
+        p.x = Math.max(-W / 2 + 0.8, Math.min(W / 2 - 0.8, p.x + dx * 12.0 * dt));
+        p.y = Math.max(1.2, Math.min(H - 0.6, p.y + dy * 10.5 * dt));
+        p.ret.position.set(p.x, p.y, 0.3);
+
+        if (wantPop && p.popCd <= 0) {
+          p.popCd = 0.35;
+          let hit = false;
+          for (let ri = rockets.length - 1; ri >= 0; ri--) {
+            const rk = rockets[ri];
+            if (Math.hypot(p.x - rk.x, p.y - rk.y) < 1.65) {
+              hit = true;
+              p.pts = Math.max(0, p.pts + rk.val);
+              if (rk.kind === 'gold') sfx.star();
+              else if (rk.kind === 'dud') sfx.trap();
+              else sfx.coin();
+              ctrl.scene.spawn3DBurst({ x: rk.x, y: rk.y, z: 0.2 }, rk.col, 26);
+              ctrl._spawnPopup(rk.x, rk.y + 1.2, 0.6, rk.kind === 'gold' ? '🎆 +24!' : rk.kind === 'dud' ? '💨 DUD -10!' : '🎆 +12!', rk.kind === 'dud' ? '#ff2a54' : '#ffe600');
+              ctrl.scene.minigameGroup.remove(rk.mesh);
+              rockets.splice(ri, 1);
+              break;
+            }
+          }
+          if (!hit) sfx.diceTick();
+        }
+      });
+
+      ctrl._updateLiveHUD(DURATION - elapsed, poppers.map((p) => ({ name: p.pilot.name, hex: p.pilot.hex, val: `🎆 ${p.pts}` })));
+
+      if (elapsed >= DURATION) {
+        const maxP = Math.max(15, ...poppers.map((p) => p.pts));
+        const scores = new Map();
+        poppers.forEach((p) => scores.set(p.pilot.id, Math.max(15, Math.min(100, Math.round((p.pts / maxP) * 100)))));
+        ctrl._finishPartyMatch(scores, '🎆 FIREWORK POP COMPLETE!');
+      }
+    }, syncStart);
+  }
+};
