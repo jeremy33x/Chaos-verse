@@ -659,7 +659,7 @@ const uiCallbacks = {
 
     card.classList.remove('roulette-locked');
     topPill.textContent = crowdVoted ? '🗳️ CROWD VOTE WINNER!' : '🎰 MINI-GAME ROULETTE';
-    subEl.textContent = crowdVoted ? 'Spectators locked in the stadium!' : 'Spinning the 56-Game 3D Stadium Wheel...';
+    subEl.textContent = crowdVoted ? 'Spectators locked in the stadium!' : 'Spinning the 64-Game 3D Stadium Wheel...';
     ctrlEl.innerHTML = '';
     modal.classList.remove('hidden');
 
@@ -1168,7 +1168,7 @@ function matchesArcadeCat(g, cat) {
   const b = (g.badge || '').toUpperCase();
   if (cat === 'BATTLE') return /BATTLE|KNOCKOUT|TAG|ARENA|TRON|FIGHT|TERRITORY|AREA/.test(b);
   if (cat === 'SURVIVAL') return /SURVIVAL|DODGE|CHASE|CLIMB|BELT|BALANCE|CLASSIC|HEIST/.test(b);
-  if (cat === 'SPORTS') return /SPORTS|RACE|AIM|SKILL|PRECISION|PINBALL|FISHING|DROP|SURF|COLLECT|LOOT|HUNT|RUSH|FREEFALL|ARCADE/.test(b);
+  if (cat === 'SPORTS') return /SPORTS|RACE|AIM|SKILL|PRECISION|PINBALL|FISHING|DROP|SURF|COLLECT|LOOT|HUNT|RUSH|FREEFALL|ARCADE|HERD|FLIGHT|MAZE/.test(b);
   if (cat === 'REFLEX') return /REFLEX|QUIZ|MASH|RHYTHM|MEMORY|STOP|JUMP/.test(b);
   return true;
 }
@@ -1718,7 +1718,7 @@ gamepad.onEvent((evt) => {
       ? count > 1
         ? `🎮 ${count} XBOX CONTROLLERS CONNECTED`
         : '🎮 XBOX CONTROLLER CONNECTED'
-      : '8 Worlds · 56 3D Mini-Games · 2v2 Ready';
+      : '8 Worlds · 64 3D Mini-Games · 2v2 Ready';
     if (evt.connected) {
       uiCallbacks.showBanner(count > 1 ? `🎮 ${count} CONTROLLERS CONNECTED!` : '🎮 CONTROLLER CONNECTED!', '#00ff9d');
     }

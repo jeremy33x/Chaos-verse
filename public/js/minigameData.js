@@ -620,6 +620,94 @@ export const MINIGAME_ROSTER = [
     color: '#ec4899',
     controlMode: 'STICK',
     actionLabel: '🎆 POP!'
+  },
+  {
+    id: 'ARCHERY_RANGE',
+    title: 'MOVING ARCHERY RANGE',
+    shortName: 'Archery Range',
+    icon: '🏹',
+    subtitle: 'Aim across 3 depth rows & fire blazing 3D energy arrows at moving Gold Bullseye targets!',
+    badge: '3D · AIM',
+    color: '#f59e0b',
+    controlMode: 'STICK',
+    actionLabel: '🏹 SHOOT'
+  },
+  {
+    id: 'SHEEP_HERDER',
+    title: 'ROBO-SHEEP CORRAL',
+    shortName: 'Sheep Corral',
+    icon: '🐑',
+    subtitle: 'Herd bouncing White & Gold Robo-Sheep & BARK shockwaves to drive them into YOUR corner pen!',
+    badge: '3D · HERD',
+    color: '#4ade80',
+    controlMode: 'STICK',
+    actionLabel: '📣 BARK'
+  },
+  {
+    id: 'RIVER_RAFTING',
+    title: 'WHITEWATER RAPIDS',
+    shortName: 'River Rapids',
+    icon: '🛶',
+    subtitle: 'Ride roaring 3D whitewater rapids! Weave through Cyan Slalom Gates & dodge jagged river boulders!',
+    badge: '3D · RACE',
+    color: '#38bdf8',
+    controlMode: 'STICK',
+    actionLabel: '🛶 PADDLE'
+  },
+  {
+    id: 'MAZE_ESCAPE',
+    title: 'NEON LABYRINTH RUN',
+    shortName: 'Neon Maze',
+    icon: '🗝️',
+    subtitle: 'Weave through glowing 3D maze corridors & dash to grab Golden Vault Keys before rivals!',
+    badge: '3D · MAZE',
+    color: '#ffe600',
+    controlMode: 'STICK',
+    actionLabel: '💨 DASH'
+  },
+  {
+    id: 'DISCO_FREEZE',
+    title: 'SPOTLIGHT DISCO FREEZE',
+    shortName: 'Disco Freeze',
+    icon: '🪩',
+    subtitle: 'Sprint & shove rivals to claim glowing green Disco Spotlights before the beat drops!',
+    badge: '3D · CLASSIC',
+    color: '#ec4899',
+    controlMode: 'STICK',
+    actionLabel: '💥 SHOVE'
+  },
+  {
+    id: 'JETPACK_HOOPS',
+    title: 'JETPACK AIR-SHOW',
+    shortName: 'Jetpack Hoops',
+    icon: '✈️',
+    subtitle: 'Soar in 3D flight through Gold Star Hoops & boost past floating Red Sky-Mines!',
+    badge: '3D · FLIGHT',
+    color: '#00e5ff',
+    controlMode: 'STICK',
+    actionLabel: '🚀 BOOST'
+  },
+  {
+    id: 'MINESWEEPER_DASH',
+    title: 'TRAP-BRIDGE PATH SPRINT',
+    shortName: 'Trap Bridge',
+    icon: '💣',
+    subtitle: 'Memorize the briefly lit emerald path across the bridge & sprint to the Gold Finish Deck!',
+    badge: '3D · MEMORY',
+    color: '#00ff9d',
+    controlMode: 'STICK',
+    actionLabel: '💨 DASH'
+  },
+  {
+    id: 'FERRIS_JUMP',
+    title: 'CLOCKWORK GEAR RUN',
+    shortName: 'Clockwork Gears',
+    icon: '⚙️',
+    subtitle: 'Run atop 3 interlocking counter-rotating 3D gears & leap between wheels for Golden Cogs!',
+    badge: '3D · SURVIVAL',
+    color: '#f97316',
+    controlMode: 'STICK',
+    actionLabel: '🦘 JUMP'
   }
 ];
 
