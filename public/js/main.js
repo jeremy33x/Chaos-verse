@@ -46,6 +46,7 @@ const minigameUI = new ArcadeMinigameController(
     activePilot: $('mg-active-pilot'),
     triviaDeck: $('mg-trivia-deck'),
     triviaQ: $('mg-trivia-q'),
+    triviaQuestion: $('mg-trivia-q'),
     triviaGrid: $('mg-trivia-grid'),
     feedback: $('mg-feedback'),
     practiceControls: $('mg-practice-controls'),

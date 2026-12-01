@@ -829,7 +829,7 @@ export const GAMES_GROUP_C = {
     const TRACK_W = 12.0;
     const pal = ctrl._mats();
 
-    ctrl.scene.enterMinigameStage({ x: 0, y: 9.2, z: 14.5 }, { x: 0, y: 1.0, z: -12 }, ctrl.allPilots);
+    ctrl.scene.enterMinigameStage({ x: 0, y: 16.5, z: 12.5 }, { x: 0, y: 1.0, z: -9.5 }, ctrl.allPilots);
 
     const floorTex = ctrl._makeFloorTexture('checker', 0x78350f, 0x451a03, 0xf59e0b);
     if (floorTex) floorTex.repeat.set(2, 22);
@@ -840,12 +840,13 @@ export const GAMES_GROUP_C = {
     road.position.set(0, -0.45, -TRACK_LEN / 2 + 12);
     ctrl.scene.minigameGroup.add(road);
 
-    // Colossal Rolling 3D Stone Temple Boulder chasing right behind the players!
+    // Colossal Rolling 3D Stone Temple Boulder chasing right behind the players (cleanly below high chase camera)!
+    const BOULDER_R = 3.1;
     const boulder = new THREE.Mesh(
-      new THREE.DodecahedronGeometry(4.8, 1),
+      new THREE.DodecahedronGeometry(BOULDER_R, 1),
       new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.85, flatShading: true })
     );
-    boulder.position.set(0, 4.8, 14.0);
+    boulder.position.set(0, BOULDER_R, 8.8);
     ctrl.scene.minigameGroup.add(boulder);
 
     // Finish Temple Gate
@@ -896,7 +897,7 @@ export const GAMES_GROUP_C = {
     }));
 
     let elapsed = 0;
-    let boulderZ = 14.0;
+    let boulderZ = 8.8;
 
     const syncStart = () => {
       racers.forEach((r) => {
@@ -909,10 +910,10 @@ export const GAMES_GROUP_C = {
     ctrl._startWith3DCountdown((dt) => {
       if (!ctrl.active) return;
       elapsed += dt;
-      const boulderSpd = 10.6 + elapsed * 0.14;
+      const boulderSpd = 10.4 + elapsed * 0.14;
       boulderZ -= boulderSpd * dt;
-      boulder.position.set(0, 4.8, boulderZ);
-      boulder.rotation.x -= (boulderSpd / 4.8) * dt;
+      boulder.position.set(0, BOULDER_R, boulderZ);
+      boulder.rotation.x -= (boulderSpd / BOULDER_R) * dt;
 
       let leadZ = 0;
       let aliveCount = 0;
@@ -989,7 +990,7 @@ export const GAMES_GROUP_C = {
         });
 
         // Crushed by the giant boulder!
-        if (r.z > boulderZ - 3.6) {
+        if (r.z > boulderZ - 2.6) {
           r.alive = false;
           sfx.mineExplode();
           ctrl.scene.triggerShake(0.55, 0.28);
@@ -1009,8 +1010,9 @@ export const GAMES_GROUP_C = {
       });
 
       if (ctrl.scene.minigameCamera) {
-        ctrl.scene.minigameCamera.pos.z = THREE.MathUtils.lerp(ctrl.scene.minigameCamera.pos.z, leadZ + 17.5, dt * 4.5);
-        ctrl.scene.minigameCamera.look.z = THREE.MathUtils.lerp(ctrl.scene.minigameCamera.look.z, leadZ - 10, dt * 4.5);
+        ctrl.scene.minigameCamera.pos.y = 16.5;
+        ctrl.scene.minigameCamera.pos.z = THREE.MathUtils.lerp(ctrl.scene.minigameCamera.pos.z, leadZ + 12.5, dt * 4.5);
+        ctrl.scene.minigameCamera.look.z = THREE.MathUtils.lerp(ctrl.scene.minigameCamera.look.z, leadZ - 9.5, dt * 4.5);
       }
 
       ctrl._updateLiveHUD(

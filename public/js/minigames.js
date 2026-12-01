@@ -357,29 +357,33 @@ export class ArcadeMinigameController {
     const towerMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.55 });
     const lampMat = new THREE.MeshStandardMaterial({ color: pal.accent || pal.rim, emissive: pal.accent || pal.rim, emissiveIntensity: 1.7 });
 
-    // 8 Illuminated Stadium Light Pylons + Volumetric Floodlight Beams!
+    // Open-Front Amphitheater Stadium Backdrop:
+    // ALL pylons, floodlight cones, pennants, bleachers & crowd orbs sit strictly along the BACK & SIDES (z <= 0)
+    // so NOTHING can EVER clip in front of low or angled mini-game cameras on the +Z side!
     const beamMat = new THREE.MeshBasicMaterial({
       color: pal.accent || pal.rim,
       transparent: true,
-      opacity: 0.085,
+      opacity: 0.075,
       side: THREE.DoubleSide,
       depthWrite: false
     });
-    const count = 8;
-    for (let i = 0; i < count; i++) {
-      const ang = (i / count) * Math.PI * 2 + 0.25;
+
+    // 6 Illuminated Stadium Light Pylons + Volumetric Floodlight Cones along the back/side arc (z <= 0)
+    const pylonCount = 6;
+    for (let i = 0; i < pylonCount; i++) {
+      const ang = -Math.PI * 0.94 + (i / (pylonCount - 1)) * (Math.PI * 0.88);
       const x = Math.cos(ang) * radius;
-      const z = Math.sin(ang) * radius;
+      const z = Math.sin(ang) * radius; // strictly <= 0 (back & side rim only)
       const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.5, 9.2, 8), towerMat);
       tower.position.set(x, 2.4, z);
       const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.62, 10, 8), lampMat);
       lamp.position.set(x, 7.2, z);
       group.add(tower, lamp);
 
-      if (i % 2 === 0) {
-        // Volumetric halogen floodlight cone angling inward toward arena center!
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(3.4, 11.5, 14, 1, true), beamMat);
-        cone.position.set(x * 0.72, 3.6, z * 0.72);
+      if (i === 1 || i === 4) {
+        // Volumetric halogen floodlight cone angling inward from the back corners toward arena center
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(3.1, 11.0, 14, 1, true), beamMat);
+        cone.position.set(x * 0.78, 3.8, z * 0.78);
         cone.lookAt(0, 0, 0);
         cone.rotateX(-Math.PI / 2);
         group.add(cone);
@@ -401,32 +405,34 @@ export class ArcadeMinigameController {
     archStrip.position.set(0, 8.2, archZ);
     group.add(archL, archR, archTop, archStrip);
 
-    // Festive Colored Pennant Flags around the Upper Stadium Ring!
+    // Festive Colored Pennant Flags strictly along the BACK amphitheater skyline (never on the +Z camera side!)
     const flagCols = [0xffe600, 0x00e5ff, 0xff2a54, 0x00ff9d, 0xbd00ff];
-    for (let f = 0; f < 16; f++) {
-      const fa = (f / 16) * Math.PI * 2;
+    const flagCount = 11;
+    for (let f = 0; f < flagCount; f++) {
+      const fa = -Math.PI * 0.92 + (f / (flagCount - 1)) * (Math.PI * 0.84);
       const flag = new THREE.Mesh(
-        new THREE.ConeGeometry(0.5, 1.15, 3),
+        new THREE.ConeGeometry(0.46, 1.05, 3),
         new THREE.MeshBasicMaterial({ color: flagCols[f % flagCols.length] })
       );
       flag.rotation.x = Math.PI;
-      flag.position.set(Math.cos(fa) * (radius + 0.55), 6.2, Math.sin(fa) * (radius + 0.55));
+      flag.position.set(Math.cos(fa) * (radius + 0.55), 6.6, Math.sin(fa) * (radius + 0.55));
       group.add(flag);
     }
 
-    // Floating Stadium Bleacher Rim + Cheering Crowd Orbs!
+    // Open-Front Floating Stadium Bleacher Rim (back semicircle only — clear foreground view for camera!)
     const bleacherRing = new THREE.Mesh(
-      new THREE.TorusGeometry(radius + 1.5, 0.72, 10, 48),
+      new THREE.TorusGeometry(radius + 1.5, 0.72, 10, 36, Math.PI),
       new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5, metalness: 0.4 })
     );
-    bleacherRing.rotation.x = Math.PI / 2;
+    bleacherRing.rotation.x = -Math.PI / 2;
     bleacherRing.position.y = -1.6;
     group.add(bleacherRing);
 
     const crowdColors = [0x00e5ff, 0xffe600, 0xff2a54, 0x00ff9d, 0xbd00ff];
     const orbGeo = new THREE.SphereGeometry(0.32, 8, 6);
-    for (let i = 0; i < 24; i++) {
-      const ang = (i / 24) * Math.PI * 2;
+    const crowdCount = 16;
+    for (let i = 0; i < crowdCount; i++) {
+      const ang = -Math.PI * 0.96 + (i / (crowdCount - 1)) * (Math.PI * 0.92);
       const col = crowdColors[i % crowdColors.length];
       const orb = new THREE.Mesh(
         orbGeo,
