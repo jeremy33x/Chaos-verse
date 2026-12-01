@@ -463,6 +463,11 @@ export class ChaosScene {
     this.dirLight.shadow.camera.bottom = -28;
     this.scene.add(this.dirLight);
 
+    // Crisp Studio Back-Rim Light (gives Mario Party / LEGO Party toy silhouettes bright rim highlights!)
+    this.rimLight = new THREE.DirectionalLight(0xdbeafe, 1.05);
+    this.rimLight.position.set(-16, 18, -22);
+    this.scene.add(this.rimLight);
+
     this.westLight = new THREE.PointLight(0x00e5ff, 3.6, 62, 1.35);
     this.westLight.position.set(-15, 7, 0);
     this.scene.add(this.westLight);
@@ -2707,32 +2712,40 @@ export class ChaosScene {
   _createAvatarMesh(player) {
     const group = new THREE.Group();
 
-    const accentMat = new THREE.MeshStandardMaterial({
+    const accentMat = new THREE.MeshPhysicalMaterial({
       color: player.color,
       emissive: player.color,
-      emissiveIntensity: 0.72,
-      metalness: 0.35,
-      roughness: 0.16
+      emissiveIntensity: 0.22,
+      metalness: 0.14,
+      roughness: 0.22,
+      clearcoat: 0.88,
+      clearcoatRoughness: 0.14
     });
-    const glossWhiteMat = new THREE.MeshStandardMaterial({
-      color: 0xf8fafc,
-      metalness: 0.18,
-      roughness: 0.14
+    const glossWhiteMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      metalness: 0.06,
+      roughness: 0.18,
+      clearcoat: 0.92,
+      clearcoatRoughness: 0.12
     });
-    const armorMat = new THREE.MeshStandardMaterial({
-      color: 0x18223d,
-      metalness: 0.72,
-      roughness: 0.2
+    const armorMat = new THREE.MeshPhysicalMaterial({
+      color: 0x263554,
+      metalness: 0.28,
+      roughness: 0.26,
+      clearcoat: 0.65,
+      clearcoatRoughness: 0.18
     });
-    const visorBgMat = new THREE.MeshStandardMaterial({
-      color: 0x060b18,
-      metalness: 0.9,
-      roughness: 0.08
+    const visorBgMat = new THREE.MeshPhysicalMaterial({
+      color: 0x0b1224,
+      metalness: 0.45,
+      roughness: 0.08,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.06
     });
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     const glowRingMat = new THREE.MeshBasicMaterial({ color: player.color });
 
-    // Glowing Hover Base + Animated Jetpack Thruster Flame!
+    // Glowing Hover Base + Animated Jetpack Thruster Flame (shown on Board, hidden on Mini-Game ground!)
     const hoverRing = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.07, 10, 24), glowRingMat);
     hoverRing.rotation.x = Math.PI / 2;
     hoverRing.position.y = 0.24;
@@ -3019,6 +3032,7 @@ export class ChaosScene {
       handPropSlot,
       leftPropSlot,
       ridePropSlot,
+      hoverRing,
       jetFlame,
       auraGroup,
       halo,
@@ -3444,12 +3458,30 @@ export class ChaosScene {
   enterMinigameStage(camPos, camLook, players = null) {
     if (!this.minigameActive) {
       this._savedFogDensity = this.scene.fog.density;
+      this._savedFogColor = this.scene.fog.color.getHex();
+      this._savedBgColor = this.scene.background.getHex();
       this._savedBloomStrength = this.bloomPass ? this.bloomPass.strength : 0.2;
       this._savedBloomThreshold = this.bloomPass ? this.bloomPass.threshold : 0.85;
       this._savedExposure = this.renderer.toneMappingExposure;
       this._savedDirIntensity = this.dirLight?.intensity ?? 1.2;
       this._savedDirColor = this.dirLight?.color?.getHex() ?? 0xffffff;
       this._savedHemiIntensity = this.hemiLight?.intensity ?? 1.0;
+      this._savedHemiSky = this.hemiLight?.color?.getHex() ?? 0xffffff;
+      this._savedHemiGround = this.hemiLight?.groundColor?.getHex() ?? 0x16122c;
+      this._savedRimIntensity = this.rimLight?.intensity ?? 1.05;
+      this._savedStarVis = this.starField ? this.starField.visible : false;
+      this._savedOrbitalVis = this.orbitalRing ? this.orbitalRing.visible : false;
+      this._savedFloorMode = this.floorUniforms?.uFloorMode?.value ?? 0;
+      this._savedFloorBase = this.floorUniforms?.uBaseColor?.value?.clone();
+      this._savedFloorWave = this.floorUniforms?.uWaveColor?.value?.clone();
+      this._savedTargetFloorY = this.targetFloorY ?? -4.2;
+      if (this.skyUniforms) {
+        this._savedSky = [
+          this.skyUniforms.uZenithColor.value.getHex(),
+          this.skyUniforms.uHorizonColor.value.getHex(),
+          this.skyUniforms.uGroundColor.value.getHex()
+        ];
+      }
     }
     this.minigameActive = true;
     this.setWaitingDice(null, false);
@@ -3459,29 +3491,36 @@ export class ChaosScene {
     this.clearHeroGear();
     this.boardGroup.visible = false;
     this.landmarkGroup.visible = false;
+    this.sceneryGroup.visible = false;
     this.starGroup.visible = false;
+    if (this.orbitalRing) this.orbitalRing.visible = false;
     if (this.bossGroup) this.bossGroup.visible = false;
     this.mineMeshes.forEach((m) => (m.visible = false));
     this.fluxCacheMeshes.forEach((m) => (m.visible = false));
 
-    // Crisp Mario Party / LEGO Party Studio Sunlight & Razor-Sharp Cast Shadows across the arena!
-    this.scene.fog.density = 0.0014;
+    // Crisp Mario Party / LEGO Party Studio Sunlight, Back-Rim Light & Razor-Sharp Cast Shadows!
+    this.scene.fog.density = 0.0022;
     if (this.dirLight) {
-      this.dirLight.color.setHex(0xfff4dc);
-      this.dirLight.intensity = 2.1;
-      this.dirLight.position.set(14, 32, 16);
+      this.dirLight.color.setHex(0xfff6e5);
+      this.dirLight.intensity = 2.35;
+      this.dirLight.position.set(14, 30, 16);
       this.dirLight.shadow.camera.left = -19;
       this.dirLight.shadow.camera.right = 19;
       this.dirLight.shadow.camera.top = 19;
       this.dirLight.shadow.camera.bottom = -19;
       this.dirLight.shadow.camera.updateProjectionMatrix();
     }
-    if (this.hemiLight) this.hemiLight.intensity = 1.15;
-    if (this.bloomPass) {
-      this.bloomPass.threshold = 0.96;
-      this.bloomPass.strength = 0.11;
+    if (this.rimLight) this.rimLight.intensity = 1.45;
+    if (this.hemiLight) {
+      this.hemiLight.color.setHex(0xe0f2fe);
+      this.hemiLight.groundColor.setHex(0x475569);
+      this.hemiLight.intensity = 1.25;
     }
-    this.renderer.toneMappingExposure = 1.04;
+    if (this.bloomPass) {
+      this.bloomPass.threshold = 0.95;
+      this.bloomPass.strength = 0.1;
+    }
+    this.renderer.toneMappingExposure = 1.06;
 
     if (players && players.length > 0 && this.playerVisuals.length !== players.length) {
       this.initPlayers(players);
@@ -3489,17 +3528,173 @@ export class ChaosScene {
     this.playerVisuals.forEach((pv) => {
       pv.group.visible = true;
       pv.group.rotation.set(0, 0, 0);
-      pv.group.scale.setScalar(1.24);
+      pv.group.scale.setScalar(1.28);
       pv.turnBeacon.visible = false;
       pv.shield.visible = false;
+      // Hide sci-fi hover rings/flames during mini-games so heroes stand on articulated boots like Mario/LEGO toys!
+      if (pv.hoverRing) pv.hoverRing.visible = false;
+      if (pv.jetFlame) pv.jetFlame.visible = false;
+      if (pv.halo) pv.halo.visible = false;
       if (pv.leaderCrown) pv.leaderCrown.visible = false;
-      if (pv.nameSprite) pv.nameSprite.visible = false; // Replaced by crisp Smash/Mario Party P1-P4 overhead badge!
+      if (pv.nameSprite) pv.nameSprite.visible = false;
     });
 
     this.minigameCamera = {
       pos: new THREE.Vector3(camPos.x, camPos.y, camPos.z),
       look: new THREE.Vector3(camLook.x, camLook.y, camLook.z)
     };
+  }
+
+  // Configures bright, cohesive Mario Party / LEGO Party 3D Sky + Animated Shader Sea/Lava/Snow/Clouds for each mini-game!
+  setMinigameEnvironment(preset = 'sunny_island') {
+    const presets = {
+      sunny_island: {
+        sky: [0x1d8cf8, 0xbae6fd, 0x0ea5e9],
+        fog: 0xbae6fd,
+        fogDensity: 0.0036,
+        floorMode: 0,
+        floorBase: [0.02, 0.54, 0.78],
+        floorWave: [0.55, 0.96, 1.0],
+        floorY: -3.6,
+        hemiSky: 0xfff8e7,
+        hemiGround: 0x16a34a,
+        hemiInt: 1.38,
+        dirColor: 0xfff6e0,
+        dirInt: 2.45,
+        stars: false
+      },
+      sports_day: {
+        sky: [0x2563eb, 0xdbeafe, 0x38bdf8],
+        fog: 0xdbeafe,
+        fogDensity: 0.0032,
+        floorMode: 0,
+        floorBase: [0.14, 0.56, 0.28],
+        floorWave: [0.24, 0.72, 0.36],
+        floorY: -4.2,
+        hemiSky: 0xffffff,
+        hemiGround: 0x15803d,
+        hemiInt: 1.4,
+        dirColor: 0xfff9eb,
+        dirInt: 2.4,
+        stars: false
+      },
+      alpine_snow: {
+        sky: [0x2563eb, 0xf0f9ff, 0x93c5fd],
+        fog: 0xe0f2fe,
+        fogDensity: 0.0038,
+        floorMode: 1,
+        floorBase: [0.85, 0.94, 1.0],
+        floorWave: [0.42, 0.82, 1.0],
+        floorY: -3.8,
+        hemiSky: 0xffffff,
+        hemiGround: 0x60a5fa,
+        hemiInt: 1.45,
+        dirColor: 0xf8fafc,
+        dirInt: 2.35,
+        stars: false
+      },
+      volcano_caldera: {
+        sky: [0x1f0704, 0x9a2b0d, 0x450a0a],
+        fog: 0x451208,
+        fogDensity: 0.0055,
+        floorMode: 2,
+        floorBase: [0.72, 0.14, 0.02],
+        floorWave: [1.0, 0.76, 0.08],
+        floorY: -3.6,
+        hemiSky: 0xffb070,
+        hemiGround: 0x991b1b,
+        hemiInt: 1.2,
+        dirColor: 0xffd2a0,
+        dirInt: 2.2,
+        stars: false
+      },
+      sky_clouds: {
+        sky: [0x1d78e8, 0xfef3c7, 0x7dd3fc],
+        fog: 0xfef3c7,
+        fogDensity: 0.003,
+        floorMode: 3,
+        floorBase: [0.99, 0.98, 0.95],
+        floorWave: [1.0, 0.9, 0.62],
+        floorY: -4.5,
+        hemiSky: 0xfffbeb,
+        hemiGround: 0xf59e0b,
+        hemiInt: 1.45,
+        dirColor: 0xfff7dc,
+        dirInt: 2.4,
+        stars: false
+      },
+      boxing_arena: {
+        sky: [0x111827, 0x312e81, 0x1e1b4b],
+        fog: 0x1e1b4b,
+        fogDensity: 0.0046,
+        floorMode: 5,
+        floorBase: [0.14, 0.18, 0.34],
+        floorWave: [0.95, 0.25, 0.42],
+        floorY: -4.4,
+        hemiSky: 0xffe4e6,
+        hemiGround: 0x1e293b,
+        hemiInt: 1.2,
+        dirColor: 0xfff8eb,
+        dirInt: 2.55,
+        stars: false
+      },
+      spooky_manor: {
+        sky: [0x140826, 0x4c1d95, 0x1e1036],
+        fog: 0x2e1065,
+        fogDensity: 0.0052,
+        floorMode: 4,
+        floorBase: [0.18, 0.09, 0.32],
+        floorWave: [0.24, 0.85, 0.42],
+        floorY: -4.0,
+        hemiSky: 0xe9d5ff,
+        hemiGround: 0x14532d,
+        hemiInt: 1.15,
+        dirColor: 0xe0e7ff,
+        dirInt: 2.0,
+        stars: true
+      },
+      arcade_neon: {
+        sky: [0x0b1026, 0x1e2952, 0x0f172a],
+        fog: 0x172042,
+        fogDensity: 0.0044,
+        floorMode: 5,
+        floorBase: [0.06, 0.65, 0.92],
+        floorWave: [0.95, 0.18, 0.72],
+        floorY: -4.4,
+        hemiSky: 0xbae6fd,
+        hemiGround: 0x1e1b4b,
+        hemiInt: 1.2,
+        dirColor: 0xf8fafc,
+        dirInt: 2.25,
+        stars: true
+      }
+    };
+    const p = presets[preset] || presets.sunny_island;
+    this.scene.background.setHex(p.fog);
+    this.scene.fog.color.setHex(p.fog);
+    this.scene.fog.density = p.fogDensity;
+    if (this.skyUniforms) {
+      this.skyUniforms.uZenithColor.value.setHex(p.sky[0]);
+      this.skyUniforms.uHorizonColor.value.setHex(p.sky[1]);
+      this.skyUniforms.uGroundColor.value.setHex(p.sky[2]);
+    }
+    if (this.floorUniforms) {
+      this.floorUniforms.uFloorMode.value = p.floorMode;
+      this.floorUniforms.uBaseColor.value.set(...p.floorBase);
+      this.floorUniforms.uWaveColor.value.set(...p.floorWave);
+    }
+    this.targetFloorY = p.floorY;
+    if (this.floorMesh) this.floorMesh.position.y = p.floorY;
+    if (this.hemiLight) {
+      this.hemiLight.color.setHex(p.hemiSky);
+      this.hemiLight.groundColor.setHex(p.hemiGround);
+      this.hemiLight.intensity = p.hemiInt;
+    }
+    if (this.dirLight) {
+      this.dirLight.color.setHex(p.dirColor);
+      this.dirLight.intensity = p.dirInt;
+    }
+    if (this.starField) this.starField.visible = p.stars;
   }
 
   enterVictoryPodium(standings) {
@@ -3593,6 +3788,24 @@ export class ChaosScene {
     this.onMinigameTick = null;
     this.minigameCamera = null;
     if (this._savedFogDensity != null) this.scene.fog.density = this._savedFogDensity;
+    if (this._savedFogColor != null) this.scene.fog.color.setHex(this._savedFogColor);
+    if (this._savedBgColor != null) this.scene.background.setHex(this._savedBgColor);
+    if (this._savedSky && this.skyUniforms) {
+      this.skyUniforms.uZenithColor.value.setHex(this._savedSky[0]);
+      this.skyUniforms.uHorizonColor.value.setHex(this._savedSky[1]);
+      this.skyUniforms.uGroundColor.value.setHex(this._savedSky[2]);
+    }
+    if (this.floorUniforms && this._savedFloorBase) {
+      this.floorUniforms.uFloorMode.value = this._savedFloorMode ?? 0;
+      this.floorUniforms.uBaseColor.value.copy(this._savedFloorBase);
+      if (this._savedFloorWave) this.floorUniforms.uWaveColor.value.copy(this._savedFloorWave);
+    }
+    if (this._savedTargetFloorY != null) {
+      this.targetFloorY = this._savedTargetFloorY;
+      if (this.floorMesh) this.floorMesh.position.y = this._savedTargetFloorY;
+    }
+    if (this.starField && this._savedStarVis != null) this.starField.visible = this._savedStarVis;
+    if (this.orbitalRing && this._savedOrbitalVis != null) this.orbitalRing.visible = this._savedOrbitalVis;
     if (this.bloomPass && this._savedBloomStrength != null) {
       this.bloomPass.strength = this._savedBloomStrength;
       this.bloomPass.threshold = this._savedBloomThreshold;
@@ -3608,16 +3821,25 @@ export class ChaosScene {
       this.dirLight.shadow.camera.bottom = -28;
       this.dirLight.shadow.camera.updateProjectionMatrix();
     }
-    if (this.hemiLight && this._savedHemiIntensity != null) this.hemiLight.intensity = this._savedHemiIntensity;
+    if (this.rimLight && this._savedRimIntensity != null) this.rimLight.intensity = this._savedRimIntensity;
+    if (this.hemiLight && this._savedHemiIntensity != null) {
+      this.hemiLight.intensity = this._savedHemiIntensity;
+      if (this._savedHemiSky != null) this.hemiLight.color.setHex(this._savedHemiSky);
+      if (this._savedHemiGround != null) this.hemiLight.groundColor.setHex(this._savedHemiGround);
+    }
     this.clearMinigameGroup();
     this.clearHeroGear();
     this.boardGroup.visible = true;
     this.landmarkGroup.visible = true;
+    this.sceneryGroup.visible = true;
     this.starGroup.visible = true;
     this.mineMeshes.forEach((m) => (m.visible = true));
     this.fluxCacheMeshes.forEach((m) => (m.visible = true));
 
     this.playerVisuals.forEach((pv) => {
+      if (pv.hoverRing) pv.hoverRing.visible = true;
+      if (pv.jetFlame) pv.jetFlame.visible = true;
+      if (pv.halo) pv.halo.visible = true;
       pv.group.visible = true;
       pv.group.rotation.set(0, 0, 0);
       pv.group.scale.setScalar(1);

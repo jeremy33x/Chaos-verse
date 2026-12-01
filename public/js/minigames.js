@@ -7,6 +7,7 @@ import { sfx } from './audio.js';
 import { gamepad } from './gamepad.js';
 import { getMedalForScore, recordArcadeHighScore } from './profile.js';
 import { MINIGAME_ROSTER, BIOME_3D_MATS } from './minigameData.js';
+import { getPBRTextures } from './minigameTextures.js';
 import { GAMES_GROUP_A } from './minigameGamesA.js';
 import { GAMES_GROUP_B } from './minigameGamesB.js';
 import { GAMES_GROUP_C } from './minigameGamesC.js';
@@ -80,135 +81,45 @@ export class ArcadeMinigameController {
     return BIOME_3D_MATS[this.biome] || BIOME_3D_MATS.tropical;
   }
 
-  // ==================== PROCEDURAL 3D TEXTURES & STADIUM HELPERS ====================
+  _getEnvPreset(gameId) {
+    const id = gameId || this.gameMeta?.id || '';
+    if (['ICE_CURLING', 'SNOWBALL_SUMMIT', 'CYBER_HOCKEY'].includes(id)) return 'alpine_snow';
+    if (['HEXAGON_HEAT', 'LAVA_CLIMB', 'VOLCANO_JUMP', 'HEX_COLLAPSE', 'MINESWEEPER_DASH', 'SAFE_ZONE_SHUFFLE'].includes(id)) return 'volcano_caldera';
+    if (['BRIDGE_BALANCE', 'JETPACK_HOOPS', 'RING_DIVE', 'UFO_ABDUCTION'].includes(id)) return 'sky_clouds';
+    if (['BOXING_RING', 'TRIVIA_BLITZ', 'RHYTHM_BEATS', 'DISCO_FREEZE', 'WHACK_A_BOT'].includes(id)) return 'boxing_arena';
+    if (['GHOST_FLASHLIGHT', 'MAZE_ESCAPE'].includes(id)) return 'spooky_manor';
+    if (['LASER_ROPE', 'LASER_MAZE', 'LIGHTNING_SNAKE', 'TANK_ARENA', 'HOVER_RACE', 'PINBALL_FLIPPER', 'PLINKO_DROP', 'MAGNET_HEIST', 'CONVEYOR_CHAOS', 'HAZARD_GAUNTLET', 'CANNON_BLITZ', 'MEMORY_FLOOR', 'QUICK_DRAW'].includes(id)) return 'arcade_neon';
+    if (['MECH_SOCCER', 'HOOP_SHOOTOUT', 'DODGEBALL_BLITZ', 'MEGA_BOWLING', 'ARCHERY_RANGE', 'PIZZA_DELIVERY', 'TRAFFIC_FROGGER', 'SKATE_HALFPIPE', 'TRAIN_ROOFTOP', 'BRICK_TOWER', 'TURF_TRAIL', 'KING_OF_HILL', 'HAMMER_SWING', 'SUMO_BLADE', 'TUG_MASH', 'BOMB_TAG'].includes(id)) return 'sports_day';
+    return 'sunny_island';
+  }
+
+  // ==================== PROCEDURAL PBR 3D TEXTURES & STADIUM HELPERS ====================
   _hexStr(hexInt) {
     return `#${(hexInt >>> 0).toString(16).padStart(6, '0')}`;
   }
 
-  _makeFloorTexture(style, colA, colB, accent) {
-    const key = `${style}:${colA}:${colB}:${accent}`;
-    if (this._texCache.has(key)) return this._texCache.get(key);
-    if (typeof document === 'undefined') return null;
-
-    const c = document.createElement('canvas');
-    c.width = 512;
-    c.height = 512;
-    const ctx = c.getContext('2d');
-    const cA = this._hexStr(colA);
-    const cB = this._hexStr(colB);
-    const cAcc = this._hexStr(accent);
-
-    if (style === 'checker') {
-      const cells = 8;
-      const step = 512 / cells;
-      for (let y = 0; y < cells; y++) {
-        for (let x = 0; x < cells; x++) {
-          ctx.fillStyle = (x + y) % 2 === 0 ? cA : cB;
-          ctx.fillRect(x * step, y * step, step, step);
-          // Crisp LEGO/Mario glossy tile inner bevel highlight
-          ctx.strokeStyle = 'rgba(255,255,255,0.09)';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(x * step + 3, y * step + 3, step - 6, step - 6);
-        }
-      }
-      ctx.strokeStyle = cAcc;
-      ctx.globalAlpha = 0.34;
-      ctx.lineWidth = 6;
-      ctx.strokeRect(6, 6, 500, 500);
-      // Subtle center stadium star emblem
-      ctx.beginPath();
-      ctx.arc(256, 256, 62, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-    } else if (style === 'court') {
-      const planks = 12;
-      const pw = 512 / planks;
-      for (let i = 0; i < planks; i++) {
-        ctx.fillStyle = i % 2 === 0 ? cA : cB;
-        ctx.fillRect(i * pw, 0, pw, 512);
-      }
-      ctx.strokeStyle = 'rgba(255,255,255,0.78)';
-      ctx.lineWidth = 7;
-      ctx.strokeRect(18, 18, 476, 476);
-      ctx.beginPath();
-      ctx.moveTo(18, 256);
-      ctx.lineTo(494, 256);
-      ctx.stroke();
-      ctx.strokeStyle = cAcc;
-      ctx.lineWidth = 8;
-      ctx.beginPath();
-      ctx.arc(256, 256, 74, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(256, 256, 18, 0, Math.PI * 2);
-      ctx.fillStyle = cAcc;
-      ctx.globalAlpha = 0.5;
-      ctx.fill();
-      ctx.globalAlpha = 1;
-    } else if (style === 'rings') {
-      ctx.fillStyle = cA;
-      ctx.fillRect(0, 0, 512, 512);
-      for (let r = 240; r >= 40; r -= 50) {
-        ctx.beginPath();
-        ctx.arc(256, 256, r, 0, Math.PI * 2);
-        ctx.fillStyle = (r / 50) % 2 === 0 ? cB : cA;
-        ctx.fill();
-        ctx.strokeStyle = cAcc;
-        ctx.globalAlpha = 0.42;
-        ctx.lineWidth = 5;
-        ctx.stroke();
-        ctx.globalAlpha = 1;
-      }
-      // Radial championship spokes
-      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-      ctx.lineWidth = 3;
-      for (let k = 0; k < 8; k++) {
-        const a = (k / 8) * Math.PI * 2;
-        ctx.beginPath();
-        ctx.moveTo(256, 256);
-        ctx.lineTo(256 + Math.cos(a) * 245, 256 + Math.sin(a) * 245);
-        ctx.stroke();
-      }
-    } else if (style === 'track') {
-      ctx.fillStyle = cB;
-      ctx.fillRect(0, 0, 512, 512);
-      ctx.fillStyle = cA;
-      ctx.fillRect(24, 0, 464, 512);
-      ctx.strokeStyle = cAcc;
-      ctx.lineWidth = 8;
-      ctx.setLineDash([28, 22]);
-      [128, 256, 384].forEach((lx) => {
-        ctx.beginPath();
-        ctx.moveTo(lx, 0);
-        ctx.lineTo(lx, 512);
-        ctx.stroke();
-      });
-      ctx.setLineDash([]);
-    } else if (style === 'pitch') {
-      const stripes = 8;
-      const sw = 512 / stripes;
-      for (let i = 0; i < stripes; i++) {
-        ctx.fillStyle = i % 2 === 0 ? cA : cB;
-        ctx.fillRect(i * sw, 0, sw, 512);
-      }
-      ctx.strokeStyle = 'rgba(255,255,255,0.72)';
-      ctx.lineWidth = 8;
-      ctx.strokeRect(14, 14, 484, 484);
-      ctx.beginPath();
-      ctx.moveTo(256, 14);
-      ctx.lineTo(256, 498);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(256, 256, 76, 0, Math.PI * 2);
-      ctx.stroke();
+  _makeFloorPBR(style, colA, colB, accent) {
+    const env = this._getEnvPreset();
+    if (style === 'pitch') return getPBRTextures('pitch');
+    if (style === 'court') return getPBRTextures('court', { accent: this._hexStr(accent) });
+    if (style === 'track') return getPBRTextures('track');
+    if (style === 'rings') {
+      const stoneA = env === 'volcano_caldera' ? '#473632' : env === 'arcade_neon' ? '#334155' : '#eadbc2';
+      const stoneB = env === 'volcano_caldera' ? '#362724' : env === 'arcade_neon' ? '#1e293b' : '#d8c3a0';
+      return getPBRTextures('rings', { colA: stoneA, colB: stoneB, accent: this._hexStr(accent) });
     }
+    if (env === 'alpine_snow') return getPBRTextures('ice');
+    if (env === 'volcano_caldera') return getPBRTextures('volcano');
+    if (env === 'boxing_arena') return getPBRTextures('canvas');
+    if (env === 'sunny_island') return getPBRTextures('wood', { repeat: 2 });
+    if (env === 'sports_day') return getPBRTextures('grass');
+    const cA = env === 'arcade_neon' || env === 'spooky_manor' ? this._hexStr(colA) : '#f4f7fb';
+    const cB = env === 'arcade_neon' || env === 'spooky_manor' ? this._hexStr(colB) : '#e2e8f0';
+    return getPBRTextures('toybox', { colA: cA, colB: cB, accent: this._hexStr(accent) });
+  }
 
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.colorSpace = THREE.SRGBColorSpace;
-    this._texCache.set(key, tex);
-    return tex;
+  _makeFloorTexture(style, colA, colB, accent) {
+    return this._makeFloorPBR(style, colA, colB, accent)?.map || null;
   }
 
   _makeSymbolTexture(icon, bgHex, fgHex) {
@@ -239,59 +150,106 @@ export class ArcadeMinigameController {
 
   _buildArenaFloor(w, d, pal, style = 'checker') {
     const g = new THREE.Group();
-    const tex = this._makeFloorTexture(style, pal.deck, pal.deckAlt || pal.deck, pal.rim);
+    const env = this._getEnvPreset();
+    const isDay = ['sunny_island', 'sports_day', 'alpine_snow', 'sky_clouds'].includes(env);
+    const pbr = this._makeFloorPBR(style, pal.deck, pal.deckAlt || pal.deck, pal.rim);
     const deck = new THREE.Mesh(
-      new THREE.BoxGeometry(w, 0.9, d),
+      new THREE.BoxGeometry(w, 0.95, d),
       new THREE.MeshStandardMaterial({
-        map: tex || null,
-        color: tex ? 0xffffff : pal.deck,
-        roughness: 0.42,
-        metalness: 0.14
+        map: pbr?.map || null,
+        bumpMap: pbr?.bumpMap || null,
+        bumpScale: 0.09,
+        color: pbr?.map ? 0xffffff : pal.deck,
+        roughness: env === 'alpine_snow' ? 0.16 : 0.48,
+        metalness: env === 'arcade_neon' ? 0.22 : 0.06
       })
     );
-    deck.position.y = -0.45;
+    deck.position.y = -0.475;
     deck.receiveShadow = true;
     g.add(deck);
 
-    // Sculptural dark-metallic beveled Arena Pedestal Under-Skirt & glowing under-rim!
+    // Sculpted Architectural Stage Plinth (Warm Sandstone / Timber / Snowy Rock / Championship Slate!)
+    const stonePbr = getPBRTextures(env === 'sunny_island' ? 'wood' : 'stone', { repeat: 2 });
+    const skirtCol =
+      env === 'sunny_island'
+        ? 0x9a6537
+        : env === 'sports_day'
+        ? 0xf1f5f9
+        : env === 'alpine_snow'
+        ? 0xcbd5e1
+        : env === 'volcano_caldera'
+        ? 0x2c1b18
+        : 0x1e293b;
     const skirt = new THREE.Mesh(
-      new THREE.BoxGeometry(w + 0.65, 1.35, d + 0.65),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.45, metalness: 0.65 })
+      new THREE.BoxGeometry(w + 0.85, 2.2, d + 0.85),
+      new THREE.MeshStandardMaterial({
+        map: stonePbr?.map || null,
+        bumpMap: stonePbr?.bumpMap || null,
+        bumpScale: 0.08,
+        color: skirtCol,
+        roughness: 0.62,
+        metalness: isDay ? 0.08 : 0.42
+      })
     );
-    skirt.position.y = -1.55;
-    const underTrim = new THREE.Mesh(
-      new THREE.BoxGeometry(w + 0.78, 0.16, d + 0.78),
-      new THREE.MeshBasicMaterial({ color: pal.rim, transparent: true, opacity: 0.65 })
-    );
-    underTrim.position.y = -1.05;
-    g.add(skirt, underTrim);
+    skirt.position.y = -1.95;
+    skirt.receiveShadow = true;
+    g.add(skirt);
 
-    // Glowing perimeter bumper rails
-    const railMat = new THREE.MeshStandardMaterial({ color: pal.rim, emissive: pal.rim, emissiveIntensity: 0.95, roughness: 0.3 });
-    const fb = new THREE.BoxGeometry(w + 0.5, 0.42, 0.34);
-    const lr = new THREE.BoxGeometry(0.34, 0.42, d + 0.5);
-    const top = new THREE.Mesh(fb, railMat); top.position.set(0, 0.14, -d / 2);
-    const bot = new THREE.Mesh(fb, railMat); bot.position.set(0, 0.14, d / 2);
-    const left = new THREE.Mesh(lr, railMat); left.position.set(-w / 2, 0.14, 0);
-    const right = new THREE.Mesh(lr, railMat); right.position.set(w / 2, 0.14, 0);
+    // Tactile Glossy Cushioned Bumper Curbs (Molded Mario/LEGO Party Vinyl — zero harsh Flash neon bars!)
+    const curbCol =
+      env === 'sunny_island'
+        ? 0xb8763e
+        : env === 'sports_day'
+        ? 0xffffff
+        : env === 'alpine_snow'
+        ? 0xe0f2fe
+        : env === 'volcano_caldera'
+        ? 0x451a14
+        : pal.rim;
+    const railMat = new THREE.MeshPhysicalMaterial({
+      color: curbCol,
+      emissive: isDay ? 0x000000 : pal.rim,
+      emissiveIntensity: isDay ? 0 : 0.35,
+      roughness: 0.26,
+      metalness: isDay ? 0.08 : 0.35,
+      clearcoat: 0.72,
+      clearcoatRoughness: 0.18
+    });
+    const fb = new THREE.BoxGeometry(w + 0.62, 0.46, 0.42);
+    const lr = new THREE.BoxGeometry(0.42, 0.46, d + 0.62);
+    const top = new THREE.Mesh(fb, railMat); top.position.set(0, 0.18, -d / 2 - 0.06);
+    const bot = new THREE.Mesh(fb, railMat); bot.position.set(0, 0.18, d / 2 + 0.06);
+    const left = new THREE.Mesh(lr, railMat); left.position.set(-w / 2 - 0.06, 0.18, 0);
+    const right = new THREE.Mesh(lr, railMat); right.position.set(w / 2 + 0.06, 0.18, 0);
+    [top, bot, left, right].forEach((m) => { m.castShadow = true; m.receiveShadow = true; });
     g.add(top, bot, left, right);
 
-    // 4 Corner Stadium Totem Beacons (metallic post + glowing orb + neon halo ring)
-    const postMat = new THREE.MeshStandardMaterial({ color: pal.pillar, emissive: pal.pillar, emissiveIntensity: 0.55, roughness: 0.35, metalness: 0.45 });
-    const orbMat = new THREE.MeshStandardMaterial({ color: pal.accent || pal.rim, emissive: pal.accent || pal.rim, emissiveIntensity: 1.5, roughness: 0.2 });
-    const ringMat = new THREE.MeshBasicMaterial({ color: pal.rim });
+    // 4 Sculpted Architectural Corner Bollards (Timber/Gold/White/Steel — grounded & shaded!)
+    const postMat = new THREE.MeshPhysicalMaterial({
+      color: env === 'sunny_island' ? 0x7c4a21 : isDay ? 0xf8fafc : 0x334155,
+      roughness: 0.34,
+      metalness: isDay ? 0.12 : 0.55,
+      clearcoat: 0.5
+    });
+    const capCol = env === 'sports_day' ? 0xef4444 : env === 'sunny_island' ? 0xf59e0b : (pal.accent || pal.rim);
+    const orbMat = new THREE.MeshPhysicalMaterial({
+      color: capCol,
+      emissive: capCol,
+      emissiveIntensity: isDay ? 0.18 : 0.7,
+      roughness: 0.2,
+      clearcoat: 0.9
+    });
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
-      const cx = (sx * w) / 2;
-      const cz = (sz * d) / 2;
-      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 2.5, 10), postMat);
-      p.position.set(cx, 1.25, cz);
+      const cx = (sx * (w + 0.2)) / 2;
+      const cz = (sz * (d + 0.2)) / 2;
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.44, 1.35, 12), postMat);
+      p.position.set(cx, 0.65, cz);
       p.castShadow = true;
-      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), orbMat);
-      orb.position.set(cx, 2.75, cz);
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.06, 8, 18), ringMat);
-      ring.rotation.x = Math.PI / 2;
-      ring.position.set(cx, 2.45, cz);
-      g.add(p, orb, ring);
+      p.receiveShadow = true;
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.4, 14, 12), orbMat);
+      orb.position.set(cx, 1.48, cz);
+      orb.castShadow = true;
+      g.add(p, orb);
     });
 
     this.scene.minigameGroup.add(g);
@@ -628,15 +586,47 @@ export class ArcadeMinigameController {
 
   _enhanceStageShadows() {
     if (!this.scene?.minigameGroup) return;
+    const env = this._getEnvPreset();
+    const isDay = ['sunny_island', 'sports_day', 'alpine_snow', 'sky_clouds'].includes(env);
+    const fallbackPbr =
+      env === 'alpine_snow'
+        ? getPBRTextures('ice')
+        : env === 'volcano_caldera'
+        ? getPBRTextures('volcano')
+        : env === 'boxing_arena'
+        ? getPBRTextures('canvas')
+        : env === 'sunny_island'
+        ? getPBRTextures('wood', { repeat: 2 })
+        : getPBRTextures('stone', { repeat: 2 });
+
     this.scene.minigameGroup.traverse((obj) => {
       if (!obj.isMesh) return;
       const mat = obj.material;
-      if (mat && !mat.transparent) {
-        obj.castShadow = true;
-        obj.receiveShadow = true;
-        // Prevent excessive neon self-illumination from flattening real 3D directional shading & shadows!
-        if (mat.isMeshStandardMaterial && typeof mat.emissiveIntensity === 'number' && mat.emissiveIntensity > 0.72) {
-          mat.emissiveIntensity = 0.52 + (mat.emissiveIntensity - 0.72) * 0.25;
+      if (!mat || mat.transparent) return;
+      obj.castShadow = true;
+      obj.receiveShadow = true;
+
+      if (mat.isMeshStandardMaterial) {
+        // Tone down harsh self-glowing emissive surfaces on daylight stages so real sun/shadows sculpt them!
+        if (typeof mat.emissiveIntensity === 'number' && mat.emissiveIntensity > 0.45) {
+          mat.emissiveIntensity = isDay
+            ? Math.min(0.35, mat.emissiveIntensity * 0.32)
+            : 0.48 + (mat.emissiveIntensity - 0.45) * 0.28;
+        }
+        // Auto-apply subtle PBR bump grain onto large untextured arena floors/platforms/rinks!
+        if (!mat.bumpMap && fallbackPbr?.bumpMap && obj.geometry?.parameters) {
+          const gp = obj.geometry.parameters;
+          const isLargeFloor =
+            (gp.width >= 6 && gp.depth >= 6) ||
+            (gp.radiusTop >= 4 && gp.height <= 2.5);
+          if (isLargeFloor) {
+            mat.bumpMap = fallbackPbr.bumpMap;
+            mat.bumpScale = 0.065;
+            if (!mat.map && fallbackPbr.map && (env === 'alpine_snow' || env === 'boxing_arena' || env === 'volcano_caldera')) {
+              mat.map = fallbackPbr.map;
+            }
+            mat.needsUpdate = true;
+          }
         }
       }
     });
@@ -686,223 +676,278 @@ export class ArcadeMinigameController {
 
   _buildStadiumBackdrop(radius, pal) {
     const group = new THREE.Group();
-    const towerMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.55 });
-    const lampMat = new THREE.MeshStandardMaterial({ color: pal.accent || pal.rim, emissive: pal.accent || pal.rim, emissiveIntensity: 1.7 });
+    const env = this._getEnvPreset();
+    const isDay = ['sunny_island', 'sports_day', 'alpine_snow', 'sky_clouds'].includes(env);
+    const isOutdoorNatural = ['sunny_island', 'alpine_snow', 'volcano_caldera', 'sky_clouds'].includes(env);
 
-    // Open-Front Amphitheater Stadium Backdrop:
-    // ALL pylons, floodlight cones, pennants, bleachers & crowd orbs sit strictly along the BACK & SIDES (z <= 0)
+    // Open-Front Amphitheater / Natural Horizon Diorama:
+    // ALL structures, clouds, islands, grandstands & spectators sit strictly along the BACK & SIDES (z <= 0)
     // so NOTHING can EVER clip in front of low or angled mini-game cameras on the +Z side!
-    const beamMat = new THREE.MeshBasicMaterial({
-      color: pal.accent || pal.rim,
-      transparent: true,
-      opacity: 0.08,
-      side: THREE.DoubleSide,
-      depthWrite: false
+
+    // 1. Bright Festival Grandstands OR Championship Arena Arch (styled by game environment — zero generic dark-box look!)
+    const standStepMat = new THREE.MeshStandardMaterial({
+      color: isDay ? 0xf8fafc : env === 'volcano_caldera' ? 0x2c1b18 : 0x1e293b,
+      roughness: 0.48,
+      metalness: isDay ? 0.06 : 0.35
+    });
+    const standTrimCol =
+      env === 'sunny_island'
+        ? 0xf59e0b
+        : env === 'sports_day'
+        ? 0xef4444
+        : env === 'alpine_snow'
+        ? 0x38bdf8
+        : env === 'volcano_caldera'
+        ? 0xff5500
+        : pal.rim;
+    const standTrimMat = new THREE.MeshPhysicalMaterial({
+      color: standTrimCol,
+      emissive: isDay ? 0x000000 : standTrimCol,
+      emissiveIntensity: isDay ? 0 : 0.4,
+      roughness: 0.25,
+      clearcoat: 0.7
     });
 
-    // 6 Illuminated Stadium Light Pylons + Animated Sweeping Floodlight Cones along the back/side arc (z <= 0)
-    const pylonCount = 6;
-    for (let i = 0; i < pylonCount; i++) {
-      const ang = -Math.PI * 0.94 + (i / (pylonCount - 1)) * (Math.PI * 0.88);
-      const x = Math.cos(ang) * radius;
-      const z = Math.sin(ang) * radius; // strictly <= 0 (back & side rim only)
-      const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.5, 9.2, 8), towerMat);
-      tower.position.set(x, 2.4, z);
-      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.62, 10, 8), lampMat);
-      lamp.position.set(x, 7.2, z);
-      group.add(tower, lamp);
+    if (!isOutdoorNatural || env === 'sports_day' || env === 'sunny_island') {
+      // Sculpted Mario Party 3-Tiered Amphitheater Grandstands + Glossy Cheering Toy Crowd!
+      const tierCount = env === 'sunny_island' ? 2 : 3;
+      for (let tier = 0; tier < tierCount; tier++) {
+        const tr = radius + 1.8 + tier * 1.4;
+        const ty = -1.6 + tier * 0.95;
+        const bench = new THREE.Mesh(new THREE.TorusGeometry(tr, 0.56, 8, 36, Math.PI), standStepMat);
+        bench.rotation.x = -Math.PI / 2;
+        bench.position.y = ty;
+        bench.receiveShadow = true;
+        const rail = new THREE.Mesh(new THREE.TorusGeometry(tr - 0.36, 0.09, 8, 36, Math.PI), standTrimMat);
+        rail.rotation.x = -Math.PI / 2;
+        rail.position.y = ty + 0.52;
+        group.add(bench, rail);
+      }
 
-      if (i === 1 || i === 4) {
-        // Volumetric halogen floodlight cone angling inward from the back corners toward arena center
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(3.1, 11.0, 14, 1, true), beamMat);
-        cone.position.set(x * 0.78, 3.8, z * 0.78);
-        cone.lookAt(0, 0, 0);
-        cone.rotateX(-Math.PI / 2);
-        group.add(cone);
-        this._floodlights.push({ cone, baseRotZ: cone.rotation.z, phase: i * 1.6 });
+      // 30 Glossy Molded Toy Spectators (body + head + cute cap!) cheering across the grandstands!
+      const crowdColors = [0xef4444, 0x3b82f6, 0xfacc15, 0x22c55e, 0xa855f7, 0xf97316];
+      const bodyGeo = new THREE.CylinderGeometry(0.24, 0.3, 0.56, 10);
+      const headGeo = new THREE.SphereGeometry(0.25, 12, 10);
+      const capGeo = new THREE.SphereGeometry(0.26, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55);
+      const skinMat = new THREE.MeshPhysicalMaterial({ color: 0xfde68a, roughness: 0.32, clearcoat: 0.45 });
+      for (let tier = 0; tier < 2; tier++) {
+        const count = 15;
+        const tr = radius + 1.8 + tier * 1.4;
+        const baseY = -1.0 + tier * 0.95;
+        for (let i = 0; i < count; i++) {
+          const ang = -Math.PI * 0.94 + (i / (count - 1)) * (Math.PI * 0.88);
+          const col = crowdColors[(i + tier * 3) % crowdColors.length];
+          const fanMat = new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.25, clearcoat: 0.72 });
+          const fan = new THREE.Group();
+          const body = new THREE.Mesh(bodyGeo, fanMat);
+          body.position.y = 0.28;
+          const head = new THREE.Mesh(headGeo, skinMat);
+          head.position.y = 0.72;
+          const cap = new THREE.Mesh(capGeo, fanMat);
+          cap.position.y = 0.76;
+          fan.add(body, head, cap);
+          fan.position.set(Math.cos(ang) * tr, baseY, Math.sin(ang) * tr);
+          group.add(fan);
+          this._crowdOrbs.push({ mesh: fan, baseY, speed: 3.4 + ((i + tier) % 5) * 0.65, phase: i * 0.55 + tier });
+        }
       }
     }
 
-    // Gleaming 3D Overhead Stadium Jumbotron Arch + Live Illuminated LED Screen spanning the back edge!
-    const archMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.28, metalness: 0.78 });
-    const archTrimMat = new THREE.MeshBasicMaterial({ color: pal.rim });
-    const archSpan = Math.min(20, radius * 1.15);
-    const archZ = -radius * 0.88;
-    const archL = new THREE.Mesh(new THREE.BoxGeometry(0.65, 10.5, 0.65), archMat);
-    archL.position.set(-archSpan / 2, 3.4, archZ);
-    const archR = new THREE.Mesh(new THREE.BoxGeometry(0.65, 10.5, 0.65), archMat);
-    archR.position.set(archSpan / 2, 3.4, archZ);
-    const archTop = new THREE.Mesh(new THREE.BoxGeometry(archSpan + 1.2, 2.2, 0.85), archMat);
-    archTop.position.set(0, 9.0, archZ);
-    const archStrip = new THREE.Mesh(new THREE.BoxGeometry(archSpan + 0.6, 0.24, 0.96), archTrimMat);
-    archStrip.position.set(0, 7.82, archZ);
-    group.add(archL, archR, archTop, archStrip);
+    // 2. Overhead Jumbotron Scoreboard Arch on Sports / Boxing / Arcade Arenas (clean open sky on Island/Volcano/Sky!)
+    if (['sports_day', 'boxing_arena', 'arcade_neon'].includes(env)) {
+      const archMat = new THREE.MeshPhysicalMaterial({
+        color: isDay ? 0xe2e8f0 : 0x1e293b,
+        roughness: 0.3,
+        metalness: isDay ? 0.22 : 0.72,
+        clearcoat: 0.5
+      });
+      const archSpan = Math.min(20, radius * 1.15);
+      const archZ = -radius * 0.95;
+      const archL = new THREE.Mesh(new THREE.BoxGeometry(0.7, 10.6, 0.7), archMat);
+      archL.position.set(-archSpan / 2, 3.4, archZ);
+      const archR = new THREE.Mesh(new THREE.BoxGeometry(0.7, 10.6, 0.7), archMat);
+      archR.position.set(archSpan / 2, 3.4, archZ);
+      const archTop = new THREE.Mesh(new THREE.BoxGeometry(archSpan + 1.3, 2.3, 0.9), archMat);
+      archTop.position.set(0, 9.1, archZ);
+      const archStrip = new THREE.Mesh(new THREE.BoxGeometry(archSpan + 0.7, 0.26, 1.0), standTrimMat);
+      archStrip.position.set(0, 7.85, archZ);
+      group.add(archL, archR, archTop, archStrip);
 
-    // Live LED Jumbotron Screen mounted directly on the front face of the back arch!
-    const jumboTitle = this.gameMeta ? `${this.gameMeta.icon} ${this.gameMeta.shortName.toUpperCase()}` : 'CHAOS VERSE';
-    const jumboTex = this._makeJumbotronTexture(jumboTitle, this.gameMeta?.color || '#00e5ff');
-    if (jumboTex) {
-      const ledScreen = new THREE.Mesh(
-        new THREE.PlaneGeometry(archSpan * 0.88, 1.82),
-        new THREE.MeshBasicMaterial({ map: jumboTex })
-      );
-      ledScreen.position.set(0, 9.0, archZ + 0.45);
-      group.add(ledScreen);
-    }
-
-    // Drifting Glowing Ambient Stadium Sparkles strictly along the back/side upper rim!
-    const sparkCols = [0xffe600, 0x00e5ff, pal.accent || pal.rim];
-    const sparkGeo = new THREE.OctahedronGeometry(0.16, 0);
-    for (let s = 0; s < 18; s++) {
-      const sa = -Math.PI * 0.94 + (s / 17) * (Math.PI * 0.88);
-      const sr = radius * (0.85 + (s % 3) * 0.12);
-      const sy = 2.6 + (s % 5) * 1.1;
-      const sm = new THREE.Mesh(
-        sparkGeo,
-        new THREE.MeshBasicMaterial({ color: sparkCols[s % sparkCols.length], transparent: true, opacity: 0.72 })
-      );
-      sm.position.set(Math.cos(sa) * sr, sy, Math.sin(sa) * sr);
-      group.add(sm);
-      this._stadiumSparks.push({ mesh: sm, baseY: sy, speed: 1.4 + (s % 4) * 0.45, phase: s * 0.8 });
-    }
-
-    // Festive Colored Pennant Flags strictly along the BACK amphitheater skyline (never on the +Z camera side!)
-    const flagCols = [0xffe600, 0x00e5ff, 0xff2a54, 0x00ff9d, 0xbd00ff];
-    const flagCount = 11;
-    for (let f = 0; f < flagCount; f++) {
-      const fa = -Math.PI * 0.92 + (f / (flagCount - 1)) * (Math.PI * 0.84);
-      const flag = new THREE.Mesh(
-        new THREE.ConeGeometry(0.46, 1.05, 3),
-        new THREE.MeshBasicMaterial({ color: flagCols[f % flagCols.length] })
-      );
-      flag.rotation.x = Math.PI;
-      flag.position.set(Math.cos(fa) * (radius + 0.55), 6.6, Math.sin(fa) * (radius + 0.55));
-      group.add(flag);
-    }
-
-    // REAL 3-TIERED MARIO PARTY / LEGO STADIUM GRANDSTANDS (open-front back semicircle — 0% camera occlusion!)
-    const standStepMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.35 });
-    const standTrimMat = new THREE.MeshStandardMaterial({ color: pal.rim, emissive: pal.rim, emissiveIntensity: 0.35, roughness: 0.3 });
-    for (let tier = 0; tier < 3; tier++) {
-      const tr = radius + 1.3 + tier * 1.35;
-      const ty = -1.6 + tier * 0.95;
-      const bench = new THREE.Mesh(new THREE.TorusGeometry(tr, 0.58, 8, 36, Math.PI), standStepMat);
-      bench.rotation.x = -Math.PI / 2;
-      bench.position.y = ty;
-      const rail = new THREE.Mesh(new THREE.TorusGeometry(tr - 0.36, 0.08, 6, 36, Math.PI), standTrimMat);
-      rail.rotation.x = -Math.PI / 2;
-      rail.position.y = ty + 0.52;
-      group.add(bench, rail);
-    }
-
-    // 30 Sculpted 2-Part Toy Spectators (glossy body + cute bobbing head!) cheering across the 3 grandstand tiers!
-    const crowdColors = [0x00e5ff, 0xffe600, 0xff2a54, 0x00ff9d, 0xbd00ff, 0xf97316];
-    const bodyGeo = new THREE.CylinderGeometry(0.24, 0.28, 0.56, 8);
-    const headGeo = new THREE.SphereGeometry(0.24, 10, 8);
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.35 });
-    for (let tier = 0; tier < 2; tier++) {
-      const count = 15;
-      const tr = radius + 1.3 + tier * 1.35;
-      const baseY = -1.0 + tier * 0.95;
-      for (let i = 0; i < count; i++) {
-        const ang = -Math.PI * 0.95 + (i / (count - 1)) * (Math.PI * 0.9);
-        const col = crowdColors[(i + tier * 3) % crowdColors.length];
-        const fan = new THREE.Group();
-        const body = new THREE.Mesh(bodyGeo, new THREE.MeshStandardMaterial({ color: col, roughness: 0.32 }));
-        body.position.y = 0.28;
-        const head = new THREE.Mesh(headGeo, skinMat);
-        head.position.y = 0.72;
-        fan.add(body, head);
-        fan.position.set(Math.cos(ang) * tr, baseY, Math.sin(ang) * tr);
-        group.add(fan);
-        this._crowdOrbs.push({ mesh: fan, baseY, speed: 3.4 + ((i + tier) % 5) * 0.65, phase: i * 0.55 + tier });
+      const jumboTitle = this.gameMeta ? `${this.gameMeta.icon} ${this.gameMeta.shortName.toUpperCase()}` : 'CHAOS VERSE';
+      const jumboTex = this._makeJumbotronTexture(jumboTitle, this.gameMeta?.color || '#00e5ff');
+      if (jumboTex) {
+        const ledScreen = new THREE.Mesh(
+          new THREE.PlaneGeometry(archSpan * 0.88, 1.82),
+          new THREE.MeshBasicMaterial({ map: jumboTex })
+        );
+        ledScreen.position.set(0, 9.1, archZ + 0.48);
+        group.add(ledScreen);
       }
     }
 
-    // LUSH GROUNDED 3D BIOME HORIZON WORLD (eliminates floating-in-empty-void Flash look!)
-    const biomeHorizon = {
-      tropical: { sea: 0x0284c7, land: 0x22c55e, rock: 0xd97706, prop: 'palm' },
-      frost: { sea: 0x1d4ed8, land: 0xe0f2fe, rock: 0x64748b, prop: 'pine' },
-      volcano: { sea: 0xb91c1c, land: 0x292524, rock: 0x44403c, prop: 'spire' },
-      sky: { sea: 0x38bdf8, land: 0xfef3c7, rock: 0xf59e0b, prop: 'pillar' },
-      haunted: { sea: 0x1e1b4b, land: 0x3b0764, rock: 0x4c1d95, prop: 'spire' },
-      candy: { sea: 0xf472b6, land: 0xfbcfe8, rock: 0xec4899, prop: 'candy' },
-      cyber: { sea: 0x090d1f, land: 0x1e293b, rock: 0x0f172a, prop: 'tower' },
-      classic_v1: { sea: 0x0c1428, land: 0x1e293b, rock: 0x334155, prop: 'tower' }
-    }[this.biome] || { sea: 0x0284c7, land: 0x22c55e, rock: 0x64748b, prop: 'palm' };
+    // 3. Soft Volumetric Spotlights on Indoor/Night Arenas ONLY (kept subtle & classy!)
+    if (!isDay) {
+      const towerMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.55 });
+      const lampMat = new THREE.MeshStandardMaterial({ color: pal.accent || pal.rim, emissive: pal.accent || pal.rim, emissiveIntensity: 1.4 });
+      const beamMat = new THREE.MeshBasicMaterial({
+        color: pal.accent || pal.rim,
+        transparent: true,
+        opacity: 0.065,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      for (let i = 0; i < 4; i++) {
+        const ang = -Math.PI * 0.88 + (i / 3) * (Math.PI * 0.76);
+        const x = Math.cos(ang) * (radius + 1.2);
+        const z = Math.sin(ang) * (radius + 1.2);
+        const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.44, 8.8, 8), towerMat);
+        tower.position.set(x, 2.2, z);
+        const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), lampMat);
+        lamp.position.set(x, 6.8, z);
+        group.add(tower, lamp);
+        if (i === 1 || i === 2) {
+          const cone = new THREE.Mesh(new THREE.ConeGeometry(3.0, 10.5, 14, 1, true), beamMat);
+          cone.position.set(x * 0.78, 3.8, z * 0.78);
+          cone.lookAt(0, 0, 0);
+          cone.rotateX(-Math.PI / 2);
+          group.add(cone);
+          this._floodlights.push({ cone, baseRotZ: cone.rotation.z, phase: i * 1.6 });
+        }
+      }
+    }
 
-    // Wide grounded ocean / magma / cloud floor plane far below the arena!
-    const horizonFloor = new THREE.Mesh(
-      new THREE.CylinderGeometry(78, 78, 0.8, 36),
-      new THREE.MeshStandardMaterial({
-        color: biomeHorizon.sea,
-        emissive: this.biome === 'volcano' ? 0xdc2626 : biomeHorizon.sea,
-        emissiveIntensity: this.biome === 'volcano' ? 0.45 : 0.14,
-        roughness: 0.22,
-        metalness: 0.28
-      })
-    );
-    horizonFloor.position.y = -4.8;
-    horizonFloor.receiveShadow = true;
-    group.add(horizonFloor);
+    // 4. Sculpted Fluffy 3D Nintendo Clouds Drifting Across Bright Daylight Skies (strictly z < -10!)
+    if (isDay) {
+      const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0.0 });
+      for (let c = 0; c < 7; c++) {
+        const ca = -Math.PI * 0.92 + (c / 6) * (Math.PI * 0.84);
+        const cr = radius + 16 + (c % 2) * 8;
+        const cy = 9.5 + (c % 3) * 3.2;
+        const cloud = new THREE.Group();
+        const puffs = [
+          [0, 0, 0, 2.1],
+          [-1.7, -0.35, 0.2, 1.5],
+          [1.8, -0.25, -0.1, 1.6],
+          [0.5, 0.75, 0.3, 1.35]
+        ];
+        puffs.forEach(([px, py, pz, pr]) => {
+          const m = new THREE.Mesh(new THREE.SphereGeometry(pr, 12, 10), cloudMat);
+          m.scale.set(1.2, 0.82, 0.95);
+          m.position.set(px, py, pz);
+          cloud.add(m);
+        });
+        cloud.position.set(Math.cos(ca) * cr, cy, Math.sin(ca) * cr);
+        group.add(cloud);
+        this._stadiumSparks.push({ mesh: cloud, baseY: cy, speed: 0.55 + (c % 3) * 0.2, phase: c * 1.1 });
+      }
+    }
 
-    // 7 Sculpted Surrounding Biome Islands/Cliffs + Stylized 3D Biome Trees/Props along the back/side horizon!
-    const landMat = new THREE.MeshStandardMaterial({ color: biomeHorizon.land, roughness: 0.65 });
-    const rockMat = new THREE.MeshStandardMaterial({ color: biomeHorizon.rock, roughness: 0.72 });
-    const leafMat = new THREE.MeshStandardMaterial({ color: this.biome === 'frost' ? 0x0f766e : 0x16a34a, roughness: 0.55 });
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.8 });
+    // 5. Festive Shaded Bunting Pennant Flags strictly along the back horizon (z <= 0)
+    if (env === 'sunny_island' || env === 'sports_day') {
+      const flagCols = [0xef4444, 0xfacc15, 0x3b82f6, 0x22c55e, 0xf97316];
+      for (let f = 0; f < 11; f++) {
+        const fa = -Math.PI * 0.9 + (f / 10) * (Math.PI * 0.8);
+        const flag = new THREE.Mesh(
+          new THREE.ConeGeometry(0.45, 0.95, 3),
+          new THREE.MeshStandardMaterial({ color: flagCols[f % flagCols.length], roughness: 0.45 })
+        );
+        flag.rotation.x = Math.PI;
+        flag.position.set(Math.cos(fa) * (radius + 2.4), 5.6, Math.sin(fa) * (radius + 2.4));
+        group.add(flag);
+      }
+    }
+
+    // 6. Sculpted Grounded Surrounding 3D Diorama Islands / Mountains / Landmarks rising out of the animated shader floor!
+    const rockPbr = getPBRTextures(env === 'volcano_caldera' ? 'volcano' : 'stone', { repeat: 2 });
+    const envLand = {
+      sunny_island: { land: 0x34b54a, rock: 0xd9a066, prop: 'palm' },
+      sports_day: { land: 0x22c55e, rock: 0x94a3b8, prop: 'pine' },
+      alpine_snow: { land: 0xf8fafc, rock: 0x64748b, prop: 'pine' },
+      volcano_caldera: { land: 0x292524, rock: 0x44403c, prop: 'volcano' },
+      sky_clouds: { land: 0xfef3c7, rock: 0xf59e0b, prop: 'pillar' },
+      boxing_arena: { land: 0x334155, rock: 0x1e293b, prop: 'tower' },
+      spooky_manor: { land: 0x3b0764, rock: 0x4c1d95, prop: 'spooky' },
+      arcade_neon: { land: 0x1e293b, rock: 0x0f172a, prop: 'tower' }
+    }[env] || { land: 0x34b54a, rock: 0xd9a066, prop: 'palm' };
+
+    const landMat = new THREE.MeshStandardMaterial({ color: envLand.land, roughness: 0.62 });
+    const rockMat = new THREE.MeshStandardMaterial({
+      map: rockPbr?.map || null,
+      bumpMap: rockPbr?.bumpMap || null,
+      bumpScale: 0.08,
+      color: envLand.rock,
+      roughness: 0.78
+    });
+    const leafMat = new THREE.MeshStandardMaterial({ color: env === 'alpine_snow' ? 0x0f766e : 0x22c55e, roughness: 0.52 });
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x854d27, roughness: 0.85 });
 
     for (let k = 0; k < 7; k++) {
-      const ka = -Math.PI * 0.98 + (k / 6) * (Math.PI * 0.96);
-      const dist = radius + 11.5 + (k % 2) * 5.0;
+      const ka = -Math.PI * 0.96 + (k / 6) * (Math.PI * 0.92);
+      const dist = radius + 12.5 + (k % 2) * 5.2;
       const ix = Math.cos(ka) * dist;
       const iz = Math.sin(ka) * dist;
       const isle = new THREE.Group();
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 6.2, 4.2, 9), rockMat);
-      base.position.y = -2.4;
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.6, 0.85, 9), landMat);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 6.8, 4.8, 10), rockMat);
+      base.position.y = -2.6;
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 5.0, 0.95, 10), landMat);
       cap.position.y = -0.1;
       isle.add(base, cap);
 
-      // Stylized biome landmark prop on each surrounding island!
-      if (biomeHorizon.prop === 'palm') {
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.38, 4.2, 7), trunkMat);
-        trunk.position.y = 2.1;
-        trunk.rotation.z = k % 2 === 0 ? 0.14 : -0.14;
-        const crown = new THREE.Mesh(new THREE.ConeGeometry(2.1, 1.3, 7), leafMat);
-        crown.position.set(k % 2 === 0 ? -0.35 : 0.35, 4.3, 0);
-        isle.add(trunk, crown);
-      } else if (biomeHorizon.prop === 'pine') {
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, 1.6, 7), trunkMat);
+      if (envLand.prop === 'palm') {
+        // Real Sculpted Multi-Frond Tropical Palm Tree!
+        const lean = k % 2 === 0 ? 0.16 : -0.16;
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.4, 4.6, 8), trunkMat);
+        trunk.position.y = 2.2;
+        trunk.rotation.z = lean;
+        isle.add(trunk);
+        const topX = -Math.sin(lean) * 4.4;
+        const topY = 4.4;
+        for (let fr = 0; fr < 6; fr++) {
+          const fa = (fr / 6) * Math.PI * 2;
+          const frond = new THREE.Mesh(new THREE.ConeGeometry(0.72, 2.8, 5), leafMat);
+          frond.scale.set(0.6, 1, 0.22);
+          frond.position.set(topX + Math.cos(fa) * 1.15, topY - 0.1, Math.sin(fa) * 1.15);
+          frond.rotation.z = -Math.cos(fa) * 1.15;
+          frond.rotation.x = Math.sin(fa) * 1.15;
+          isle.add(frond);
+        }
+      } else if (envLand.prop === 'pine') {
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.4, 1.8, 8), trunkMat);
         trunk.position.y = 0.9;
-        const c1 = new THREE.Mesh(new THREE.ConeGeometry(2.1, 3.0, 7), leafMat);
-        c1.position.y = 2.5;
-        const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.5, 2.5, 7), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }));
-        c2.position.y = 4.1;
-        isle.add(trunk, c1, c2);
-      } else if (biomeHorizon.prop === 'candy') {
-        const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 3.6, 8), new THREE.MeshStandardMaterial({ color: 0xffffff }));
-        stick.position.y = 1.9;
-        const swirl = new THREE.Mesh(
-          new THREE.CylinderGeometry(1.4, 1.4, 0.45, 16),
-          new THREE.MeshStandardMaterial({ color: k % 2 === 0 ? 0xec4899 : 0x2dd4bf, roughness: 0.2 })
+        const c1 = new THREE.Mesh(new THREE.ConeGeometry(2.3, 2.8, 8), leafMat);
+        c1.position.y = 2.4;
+        const c2 = new THREE.Mesh(new THREE.ConeGeometry(1.75, 2.4, 8), leafMat);
+        c2.position.y = 3.8;
+        const c3 = new THREE.Mesh(
+          new THREE.ConeGeometry(1.15, 1.9, 8),
+          new THREE.MeshStandardMaterial({ color: env === 'alpine_snow' ? 0xffffff : 0x16a34a, roughness: 0.4 })
         );
-        swirl.rotation.x = Math.PI / 2;
-        swirl.position.y = 4.0;
-        isle.add(stick, swirl);
-      } else if (biomeHorizon.prop === 'pillar') {
-        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.85, 5.2, 10), new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.35 }));
-        col.position.y = 2.7;
-        isle.add(col);
+        c3.position.y = 4.9;
+        isle.add(trunk, c1, c2, c3);
+      } else if (envLand.prop === 'volcano') {
+        const crag = new THREE.Mesh(new THREE.ConeGeometry(2.8, 7.2, 7), rockMat);
+        crag.position.y = 3.4;
+        const glow = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.75, 1.1, 0.4, 8),
+          new THREE.MeshBasicMaterial({ color: 0xff5500 })
+        );
+        glow.position.y = 6.9;
+        isle.add(crag, glow);
+      } else if (envLand.prop === 'pillar') {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.85, 5.6, 12), new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.3 }));
+        col.position.y = 2.8;
+        const capital = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.45, 1.9), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.25, metalness: 0.5 }));
+        capital.position.y = 5.75;
+        isle.add(col, capital);
       } else {
         const spire = new THREE.Mesh(
-          new THREE.ConeGeometry(1.8, 5.8, 6),
-          new THREE.MeshStandardMaterial({ color: biomeHorizon.rock, emissive: pal.rim, emissiveIntensity: 0.25, roughness: 0.45 })
+          new THREE.ConeGeometry(1.9, 5.8, 6),
+          new THREE.MeshStandardMaterial({ color: envLand.rock, emissive: pal.rim, emissiveIntensity: 0.22, roughness: 0.45 })
         );
         spire.position.y = 3.0;
         isle.add(spire);
       }
-      isle.position.set(ix, -0.5, iz);
+      isle.position.set(ix, -0.4, iz);
       group.add(isle);
     }
 
@@ -1137,6 +1182,9 @@ export class ArcadeMinigameController {
 
     const runner = ALL_GAMES[this.gameMeta.id] || ALL_GAMES.BUMPER_BRAWL;
     runner(this);
+    // Apply authentic Mario Party / LEGO Party 3D Sky + Animated Shader Environment tailored to THIS mini-game!
+    this.scene.setMinigameEnvironment?.(this._getEnvPreset(this.gameMeta.id));
+    this.dom.title?.closest?.('.mg-3d-title-card')?.classList?.remove('compact');
     // Auto-equip signature 3D held gear for iconic melee/vehicle games!
     const gid = this.gameMeta.id;
     if (gid === 'WHACK_A_BOT' || gid === 'CRATE_SMASH') {
@@ -1346,6 +1394,8 @@ export class ArcadeMinigameController {
         if (cd <= 0) {
           if (targetCamPos && this.scene.minigameCamera) this.scene.minigameCamera.pos.copy(targetCamPos);
           this.dom.signalBanner?.classList.add('hidden');
+          // Collapse the intro title card into a sleek Nintendo-style corner pill so 95% of the screen is pure 3D gameplay!
+          this.dom.title?.closest?.('.mg-3d-title-card')?.classList?.add('compact');
           this.remoteInputs.forEach((r) => { r.dashPressed = false; });
         }
         return;

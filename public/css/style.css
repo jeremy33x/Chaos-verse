@@ -1538,53 +1538,76 @@ body {
 }
 
 .mg-3d-title-card {
-  background: rgba(8, 12, 26, 0.78);
-  border: 1.5px solid rgba(255, 255, 255, 0.16);
-  border-radius: 14px;
-  padding: 10px 14px;
-  backdrop-filter: blur(12px);
-  max-width: 390px;
+  background: linear-gradient(180deg, rgba(22, 34, 68, 0.92), rgba(10, 16, 36, 0.94));
+  border: 3px solid rgba(255, 255, 255, 0.88);
+  border-radius: 18px;
+  padding: 11px 16px;
+  box-shadow: 0 8px 0 rgba(8, 12, 26, 0.72), 0 14px 32px rgba(0, 0, 0, 0.45);
+  max-width: 400px;
+  transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mg-3d-title-card.compact {
+  padding: 6px 14px;
+  border-width: 2.5px;
+  border-radius: 999px;
+  max-width: 280px;
+  opacity: 0.92;
+  box-shadow: 0 4px 0 rgba(8, 12, 26, 0.65), 0 8px 18px rgba(0, 0, 0, 0.35);
+}
+
+.mg-3d-title-card.compact .brand-pill,
+.mg-3d-title-card.compact .mg-3d-sub {
+  display: none;
+}
+
+.mg-3d-title-card.compact .mg-3d-title {
+  font-size: 13.5px;
+  letter-spacing: 0.6px;
 }
 
 .mg-3d-title {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 900;
-  letter-spacing: 1px;
+  letter-spacing: 0.8px;
   color: #fff;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.75);
 }
 
 .mg-3d-sub {
-  font-size: 11.5px;
-  color: var(--muted);
-  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #e2e8f0;
+  margin-top: 3px;
   line-height: 1.35;
 }
 
 .mg-3d-timer-pill {
-  background: linear-gradient(180deg, rgba(16, 24, 52, 0.94), rgba(7, 11, 24, 0.96));
-  border: 2.5px solid var(--gold);
-  color: var(--gold);
+  background: linear-gradient(180deg, #fff8dc 0%, #facc15 55%, #eab308 100%);
+  border: 3.5px solid #ffffff;
+  color: #1e1200;
   border-radius: 999px;
-  padding: 10px 28px;
-  font-size: 27px;
+  padding: 8px 30px;
+  font-size: 28px;
   font-weight: 900;
-  letter-spacing: 1.8px;
-  text-shadow: 0 2px 10px rgba(255, 230, 0, 0.45);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 8px 28px rgba(0, 0, 0, 0.55), 0 0 28px rgba(255, 230, 0, 0.35);
-  backdrop-filter: blur(12px);
-  transition: transform 0.15s, border-color 0.2s, color 0.2s;
+  letter-spacing: 1.4px;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.65);
+  box-shadow: 0 6px 0 #a16207, 0 12px 28px rgba(0, 0, 0, 0.45);
+  transition: transform 0.15s, background 0.2s, color 0.2s;
 }
 
 .mg-3d-timer-pill.urgent {
-  border-color: var(--crimson);
-  color: #ff4d73;
-  box-shadow: 0 0 34px rgba(255, 42, 84, 0.65);
-  animation: mgTimerPulse 0.55s ease-in-out infinite alternate;
+  background: linear-gradient(180deg, #ff7b95 0%, #ef4444 55%, #b91c1c 100%);
+  border-color: #ffffff;
+  color: #ffffff;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6);
+  box-shadow: 0 6px 0 #7f1d1d, 0 0 32px rgba(239, 68, 68, 0.75);
+  animation: mgTimerPulse 0.45s ease-in-out infinite alternate;
 }
 
 @keyframes mgTimerPulse {
   from { transform: scale(1); }
-  to { transform: scale(1.09); }
+  to { transform: scale(1.11); }
 }
 
 .mg-3d-scores {
@@ -1595,83 +1618,87 @@ body {
 }
 
 .mg-score-chip {
-  background: rgba(8, 12, 26, 0.86);
-  border: 2px solid var(--chip-col, var(--cyan));
-  border-radius: 13px;
-  padding: 6px 13px;
-  min-width: 98px;
-  backdrop-filter: blur(10px);
+  background: linear-gradient(180deg, rgba(24, 36, 70, 0.94), rgba(10, 16, 34, 0.96));
+  border: 3px solid var(--chip-col, var(--cyan));
+  border-radius: 16px;
+  padding: 6px 14px;
+  min-width: 102px;
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.24), 0 5px 0 rgba(6, 10, 22, 0.8), 0 10px 22px rgba(0, 0, 0, 0.4);
+  transition: transform 0.18s;
 }
 
 .mg-chip-name {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 900;
-  letter-spacing: 0.9px;
+  letter-spacing: 0.8px;
   text-transform: uppercase;
   line-height: 1.1;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
 }
 
 .mg-chip-val {
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 900;
   color: #ffffff;
   line-height: 1.15;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.75);
 }
 
 .mg-score-chip.out {
-  opacity: 0.45;
-  filter: grayscale(0.75);
+  opacity: 0.42;
+  filter: grayscale(0.85);
 }
 
 .mg-score-chip.leading {
-  border-color: var(--gold);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 0 22px rgba(255, 230, 0, 0.45);
-  transform: translateY(-2px);
+  border-color: #facc15;
+  background: linear-gradient(180deg, rgba(66, 46, 8, 0.95), rgba(34, 22, 4, 0.96));
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 5px 0 #854d0e, 0 0 24px rgba(250, 204, 21, 0.55);
+  transform: translateY(-3px) scale(1.04);
 }
 
 .mg-3d-signal {
   align-self: center;
-  padding: 15px 38px;
+  padding: 14px 40px;
   border-radius: 999px;
-  background: linear-gradient(180deg, rgba(16, 24, 52, 0.96), rgba(7, 10, 22, 0.98));
-  border: 3px solid var(--emerald);
-  color: var(--emerald);
-  font-size: 26px;
+  background: linear-gradient(180deg, rgba(22, 34, 68, 0.96), rgba(9, 14, 30, 0.98));
+  border: 4px solid #ffffff;
+  color: #facc15;
+  font-size: 28px;
   font-weight: 900;
-  letter-spacing: 2.2px;
-  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.65);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 12px 36px rgba(0, 0, 0, 0.6), 0 0 42px rgba(0, 255, 157, 0.55);
+  letter-spacing: 2px;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.8);
+  box-shadow: 0 8px 0 rgba(0, 0, 0, 0.65), 0 14px 40px rgba(0, 0, 0, 0.55);
   text-transform: uppercase;
+  transform: skewX(-6deg);
   animation: mgSignalPop 0.24s cubic-bezier(0.22, 1.4, 0.36, 1);
 }
 
 @keyframes mgSignalPop {
-  from { transform: scale(0.76); opacity: 0.2; }
-  to { transform: scale(1); opacity: 1; }
+  from { transform: skewX(-6deg) scale(0.72); opacity: 0.2; }
+  to { transform: skewX(-6deg) scale(1); opacity: 1; }
 }
 
 .mg-3d-bottom {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .mg-3d-pilot-bar {
-  background: rgba(8, 12, 26, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(10, 16, 36, 0.82);
+  border: 2px solid rgba(255, 255, 255, 0.45);
   border-radius: 999px;
-  padding: 6px 16px;
-  font-size: 12.5px;
+  padding: 5px 16px;
+  font-size: 12px;
   font-weight: 800;
   color: #fff;
-  backdrop-filter: blur(10px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
 }
 
 .mg-3d-feedback {
