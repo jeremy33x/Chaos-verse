@@ -964,6 +964,33 @@ $('tab-local').addEventListener('click', () => switchLobbyTab('local'));
 $('tab-online').addEventListener('click', () => switchLobbyTab('online'));
 $('tab-arcade').addEventListener('click', () => switchLobbyTab('arcade'));
 
+function launchPracticeMinigame(gameId) {
+  sfx.click();
+  sfx.setMusicMode('showdown');
+  $('qr-modal')?.classList.add('hidden');
+  $('lobby-screen').classList.add('hidden');
+  const roster = localConfig.map((p, idx) => ({
+    id: idx,
+    name: p.name || PLAYER_PRESETS[idx]?.defaultName || `PILOT ${idx + 1}`,
+    shape: p.shape || 'valkyrie',
+    color: p.color || 0xff2a54,
+    hex: p.hex || '#ff2a54',
+    isBot: Boolean(p.isBot)
+  }));
+  minigameUI.startPractice(
+    gameId,
+    roster,
+    () => {
+      sfx.setMusicMode('lobby');
+      $('lobby-screen').classList.remove('hidden');
+      refreshLobbyPreview(selectedBoardId, selectedBoardSize);
+      renderArcadeRoster();
+      broadcastTvStateToPhones(engine.getSnapshot());
+    },
+    getBoard(selectedBoardId, selectedBoardSize).biome
+  );
+}
+
 function renderArcadeRoster() {
   profile = loadProfile();
   const bests = profile.arcadeBest || {};
@@ -983,29 +1010,7 @@ function renderArcadeRoster() {
   }).join('');
 
   grid.querySelectorAll('.arcade-card').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      sfx.click();
-      sfx.setMusicMode('showdown');
-      $('lobby-screen').classList.add('hidden');
-      const pilot = {
-        id: 0,
-        name: localConfig[0]?.name || 'NOVA',
-        shape: localConfig[0]?.shape || 'valkyrie',
-        color: localConfig[0]?.color || 0xff2a54,
-        hex: localConfig[0]?.hex || '#ff2a54'
-      };
-      minigameUI.startPractice(
-        btn.dataset.gameId,
-        pilot,
-        () => {
-          sfx.setMusicMode('lobby');
-          $('lobby-screen').classList.remove('hidden');
-          refreshLobbyPreview(selectedBoardId);
-          renderArcadeRoster();
-        },
-        getBoard(selectedBoardId).biome
-      );
-    });
+    btn.addEventListener('click', () => launchPracticeMinigame(btn.dataset.gameId));
   });
 }
 
@@ -1625,9 +1630,11 @@ function getMobileJoinUrl() {
 function broadcastTvStateToPhones(state) {
   if (!socket || !getActiveJoinCode() || !state) return;
   const shopDiscount = engine.board?.shopDiscount || 0;
-  const isLobby = state.phase === 'IDLE';
+  const inMinigame = Boolean(minigameUI.active);
+  const effectivePhase = inMinigame ? 'MINIGAME' : state.phase;
+  const isLobby = effectivePhase === 'IDLE';
   socket.emit('couch:tv_state', {
-    phase: state.phase,
+    phase: effectivePhase,
     round: state.round,
     maxRounds: state.maxRounds,
     turnIndex: state.turnIndex,
@@ -1639,7 +1646,7 @@ function broadcastTvStateToPhones(state) {
     activePlayerName: state.activePlayer?.name || '',
     branchOptions: engine.currentBranchOptions || [],
     duel: duelUI.active ? { active: true, state: duelUI.state, matchup: duelUI.matchupText } : null,
-    minigame: minigameUI.active ? minigameUI.phoneMeta : null,
+    minigame: inMinigame ? minigameUI.phoneMeta : null,
     lobby: isLobby
       ? {
           boardId: selectedBoardId,
@@ -1651,6 +1658,7 @@ function broadcastTvStateToPhones(state) {
           mutatorMeta: RULE_MUTATORS.map((m) => ({ id: m.id, icon: m.icon, name: m.name })),
           chassisOptions: CHASSIS_OPTIONS.map((c) => ({ id: c.id, label: c.label })),
           paints: NEON_PAINTS.map((p) => p.hex),
+          minigames: MINIGAME_ROSTER.map((g) => ({ id: g.id, icon: g.icon, shortName: g.shortName, color: g.color })),
           pilots: localConfig.map((p, idx) => ({ id: idx, name: p.name, shape: p.shape, hex: p.hex, isBot: p.isBot }))
         }
       : null,
@@ -1685,8 +1693,11 @@ function renderQrModalContent() {
   const url = getMobileJoinUrl();
   $('qr-room-code').textContent = code || '----';
   $('qr-url-label').textContent = url;
+  if ($('lobby-qr-room-code')) $('lobby-qr-room-code').textContent = code || '----';
+  if ($('lobby-qr-url')) $('lobby-qr-url').textContent = code ? url : 'Connecting to server...';
   if (code) {
     drawQRToCanvas($('qr-canvas'), url);
+    if ($('lobby-qr-canvas')) drawQRToCanvas($('lobby-qr-canvas'), url);
   }
   const c = latestCrowdInfo;
   $('qr-crowd-summary').textContent = `${c.controllerCount || 0} Controller(s) · ${c.spectatorCount || 0} Spectator(s)`;
@@ -1697,9 +1708,11 @@ function renderQrModalContent() {
       : '📱 QR / Crowd';
 
   const lines = [];
-  (c.controllers || []).forEach((ctrl) => lines.push(`📱 <strong>${ctrl.name}</strong> (Seat #${ctrl.slot + 1} Controller)`));
+  (c.controllers || []).forEach((ctrl) => lines.push(`📱 <strong>${ctrl.name}</strong> (Seat #${ctrl.slot + 1})`));
   (c.spectators || []).forEach((s) => lines.push(`👁️ <strong>${s.name}</strong> — <span style="color:var(--gold)">${s.credits} 🪙</span>`));
-  $('qr-crowd-list').innerHTML = lines.length ? lines.join('<br/>') : 'Scan the QR code on any iPhone or Android on Wi-Fi!';
+  const crowdHtml = lines.length ? lines.join('<br/>') : 'Scan with iPhone or Android to join as a Controller or Spectator!';
+  $('qr-crowd-list').innerHTML = crowdHtml;
+  if ($('lobby-qr-crowd-list')) $('lobby-qr-crowd-list').innerHTML = crowdHtml;
 }
 
 function openQrModal() {
@@ -1721,22 +1734,28 @@ function openQrModal() {
 
 $('btn-open-qr').addEventListener('click', openQrModal);
 $('btn-hud-qr').addEventListener('click', openQrModal);
+$('btn-lobby-expand-qr')?.addEventListener('click', openQrModal);
 $('btn-close-qr').addEventListener('click', () => {
   sfx.click();
   $('qr-modal').classList.add('hidden');
 });
-$('btn-copy-qr-url').addEventListener('click', () => {
+const copyMobileUrl = (btnEl, defaultLabel) => {
   sfx.click();
   navigator.clipboard?.writeText(getMobileJoinUrl()).catch(() => {});
-  $('btn-copy-qr-url').textContent = 'Copied!';
-  setTimeout(() => ($('btn-copy-qr-url').textContent = 'Copy Phone Link'), 1300);
-});
+  btnEl.textContent = 'Copied!';
+  setTimeout(() => (btnEl.textContent = defaultLabel), 1300);
+};
+$('btn-copy-qr-url').addEventListener('click', () => copyMobileUrl($('btn-copy-qr-url'), 'Copy Phone Link'));
+$('btn-lobby-copy-qr')?.addEventListener('click', () => copyMobileUrl($('btn-lobby-copy-qr'), 'Copy Link'));
 
-// Fetch Mac's Wi-Fi LAN IP so the QR code opens cleanly on iPhone & Android!
+// Fetch public/LAN base URL so the Main Menu QR code updates immediately!
 fetch('/api/server-info')
   .then((r) => r.json())
   .then((info) => {
-    if (info?.baseUrl) serverLanBaseUrl = info.baseUrl;
+    if (info?.baseUrl) {
+      serverLanBaseUrl = info.baseUrl;
+      renderQrModalContent();
+    }
   })
   .catch(() => {});
 
@@ -1797,7 +1816,14 @@ if (socket) {
       return;
     }
 
-    // 2. Host Phone (Seat #0) Fast-Forward, Victory & Lobby Controls
+    // 2. Practice Mini-Game Replay / Exit from Phone Controller!
+    if (minigameUI.active && minigameUI.practiceMode) {
+      if (cmd.action === 'MG_REPLAY') minigameUI.replayPractice();
+      else if (cmd.action === 'MG_EXIT') minigameUI.exitPractice();
+      return;
+    }
+
+    // 3. Host Phone (Seat #0) Fast-Forward, Victory & Lobby Controls
     if (cmd.action === 'HOST_FF_TOGGLE' && cmd.slot === 0 && engine.phase !== 'IDLE') {
       $('btn-speed-toggle').click();
       return;
@@ -1875,6 +1901,8 @@ if (socket) {
         } else if (cmd.action === 'LOBBY_START') {
           $('qr-modal').classList.add('hidden');
           $('btn-start-local').click();
+        } else if (cmd.action === 'LOBBY_PLAY_MINIGAME' && MINIGAME_ROSTER.some((g) => g.id === cmd.gameId)) {
+          launchPracticeMinigame(cmd.gameId);
         }
       }
       return;

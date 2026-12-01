@@ -239,7 +239,24 @@ function renderLobbyRemote(state) {
           .join('')}
       </div>
 
-      <button class="btn btn-gold" id="btn-ctrl-launch" style="padding:18px 14px; font-size:17px;">🚀 LAUNCH MATCH ON TV!</button>`;
+      <button class="btn btn-gold" id="btn-ctrl-launch" style="padding:18px 14px; font-size:17px;">🚀 LAUNCH MATCH ON TV!</button>
+
+      ${
+        lobby.minigames?.length
+          ? `<hr class="host-divider" />
+             <div class="field-label" style="color:var(--cyan);">🎮 QUICK-PLAY 3D MINI-GAMES (${lobby.minigames.length})</div>
+             <div class="grid-2" style="max-height:210px; overflow-y:auto; padding-right:2px;">
+               ${lobby.minigames
+                 .map(
+                   (g) => `
+                   <button class="ctrl-chip" style="border-color:${g.color}88; color:#fff;" data-play-mg="${g.id}">
+                     ${g.icon} ${g.shortName}
+                   </button>`
+                 )
+                 .join('')}
+             </div>`
+          : ''
+      }`;
   } else {
     hostHtml = `
       <hr class="host-divider" />
@@ -298,12 +315,43 @@ function renderLobbyRemote(state) {
       buzz([30, 30, 60]);
       socket.emit('mobile:control', { action: 'LOBBY_START' });
     });
+    box.querySelectorAll('[data-play-mg]').forEach((b) => {
+      b.addEventListener('click', () => {
+        buzz([25, 25, 45]);
+        socket.emit('mobile:control', { action: 'LOBBY_PLAY_MINIGAME', gameId: b.dataset.playMg });
+      });
+    });
   }
 }
 
 function renderMinigameController(mg) {
   const box = $('ctrl-mg-box');
   const gameId = mg?.id || 'BUMPER_BRAWL';
+
+  // 0. PRACTICE MINI-GAME FINISHED -> SHOW REPLAY / BACK TO LOBBY ON PHONE!
+  if (mg?.practiceMode && mg?.practiceEnded) {
+    renderedMgMode = 'PRACTICE_DONE';
+    box.innerHTML = `
+      <div class="field-label" style="margin-top:0; color:var(--gold); text-align:center;">
+        ${mg.icon || '🎮'} ${mg.shortName || 'MINI-GAME'} COMPLETE!
+      </div>
+      <div style="text-align:center; font-size:13px; font-weight:800; color:#fff; margin:8px 0 14px;">
+        ${mg.practiceSummary || 'Great round!'}
+      </div>
+      <div class="grid-2">
+        <button class="btn btn-gold" id="m-mg-replay" style="padding:14px 8px; font-size:13.5px;">🔄 PLAY AGAIN</button>
+        <button class="btn btn-ghost" id="m-mg-exit" style="padding:14px 8px; font-size:13.5px;">🏠 LOBBY</button>
+      </div>`;
+    $('m-mg-replay')?.addEventListener('click', () => {
+      buzz(22);
+      socket.emit('mobile:control', { action: 'MG_REPLAY' });
+    });
+    $('m-mg-exit')?.addEventListener('click', () => {
+      buzz(18);
+      socket.emit('mobile:control', { action: 'MG_EXIT' });
+    });
+    return;
+  }
 
   // 1. JACKBOX PRIVATE PHONE TRIVIA SCREEN
   if (gameId === 'TRIVIA_BLITZ' && mg?.trivia) {

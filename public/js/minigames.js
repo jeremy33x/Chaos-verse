@@ -355,21 +355,45 @@ export class ArcadeMinigameController {
     this._launch3DShowdown(gameId, allPlayers, localHumans, onSubmit);
   }
 
-  startPractice(gameId, pilot, onExit, biome = 'tropical') {
+  startPractice(gameId, pilotOrRoster, onExit, biome = 'tropical') {
     this.practiceMode = true;
+    this.practiceEnded = false;
     this.onPracticeExit = onExit;
     this.biome = biome || 'tropical';
-    const practiceRoster = [
-      { ...pilot, id: 0, shape: pilot.shape || 'valkyrie', color: pilot.color || 0xff2a54, hex: pilot.hex || '#ff2a54', isBot: false },
-      { id: 1, name: 'CYBER-X', shape: 'sentinel', color: 0x00e5ff, hex: '#00e5ff', isBot: true },
-      { id: 2, name: 'VOLT', shape: 'striker', color: 0xffe600, hex: '#ffe600', isBot: true },
-      { id: 3, name: 'VEX', shape: 'phantom', color: 0xbd00ff, hex: '#bd00ff', isBot: true }
-    ];
-    this._launch3DShowdown(gameId, practiceRoster, [practiceRoster[0]], null);
+
+    let practiceRoster;
+    let humans;
+    if (Array.isArray(pilotOrRoster) && pilotOrRoster.length > 0) {
+      practiceRoster = pilotOrRoster.map((p, idx) => ({
+        ...p,
+        id: idx,
+        shape: p.shape || 'valkyrie',
+        color: p.color || 0xff2a54,
+        hex: p.hex || '#ff2a54',
+        isBot: Boolean(p.isBot)
+      }));
+      humans = practiceRoster.filter((p) => !p.isBot);
+      if (humans.length === 0) {
+        practiceRoster[0].isBot = false;
+        humans = [practiceRoster[0]];
+      }
+    } else {
+      const pilot = pilotOrRoster || { name: 'NOVA', shape: 'valkyrie', color: 0xff2a54, hex: '#ff2a54' };
+      practiceRoster = [
+        { ...pilot, id: 0, shape: pilot.shape || 'valkyrie', color: pilot.color || 0xff2a54, hex: pilot.hex || '#ff2a54', isBot: false },
+        { id: 1, name: 'CYBER-X', shape: 'sentinel', color: 0x00e5ff, hex: '#00e5ff', isBot: true },
+        { id: 2, name: 'VOLT', shape: 'striker', color: 0xffe600, hex: '#ffe600', isBot: true },
+        { id: 3, name: 'VEX', shape: 'phantom', color: 0xbd00ff, hex: '#bd00ff', isBot: true }
+      ];
+      humans = [practiceRoster[0]];
+    }
+    this._lastPracticeRoster = practiceRoster;
+    this._launch3DShowdown(gameId, practiceRoster, humans, null);
   }
 
   _launch3DShowdown(gameId, allPlayers, localHumans, onSubmit) {
     this.active = true;
+    this.practiceEnded = false;
     this.gameMeta = MINIGAME_ROSTER.find((g) => g.id === gameId) || MINIGAME_ROSTER[0];
     this.allPilots = (allPlayers || []).map((p) => ({ ...p }));
     this.localHumans = (localHumans || []).map((p) => ({ ...p }));
@@ -407,6 +431,9 @@ export class ArcadeMinigameController {
       color: this.gameMeta.color,
       controlMode: this.gameMeta.controlMode || 'STICK',
       actionLabel: this.gameMeta.actionLabel || '⚡ ACTION',
+      practiceMode: this.practiceMode,
+      practiceEnded: false,
+      practiceSummary: '',
       trivia: null,
       signal: null,
       signalLabel: null
@@ -587,10 +614,16 @@ export class ArcadeMinigameController {
     const medal = getMedalForScore(p0Score);
 
     if (this.practiceMode) {
+      this.practiceEnded = true;
       const medalTag = medal ? ` ${medal.icon}` : '';
       const recTag = rec.isNewRecord ? ' 🏆 NEW BEST!' : '';
-      this.dom.feedback.textContent = `${headline} — ${p0.name}: ${p0Score}/100${medalTag}${recTag}`;
+      const summary = `${headline} — ${p0.name}: ${p0Score}/100${medalTag}${recTag}`;
+      this.dom.feedback.textContent = summary;
       this.dom.feedback.style.color = p0Score >= 75 ? '#ffe600' : p0Score >= 45 ? '#00ff9d' : '#ff2a54';
+      if (this.phoneMeta) {
+        this.phoneMeta = { ...this.phoneMeta, practiceEnded: true, practiceSummary: summary };
+        this.onPhoneMetaChange?.(this.phoneMeta);
+      }
       return;
     }
 
@@ -610,7 +643,7 @@ export class ArcadeMinigameController {
   replayPractice() {
     if (!this.practiceMode || !this.gameMeta) return;
     sfx.click();
-    this.startPractice(this.gameMeta.id, this.localHumans[0] || { id: 0, name: 'NOVA', hex: '#ff2a54' }, this.onPracticeExit, this.biome);
+    this.startPractice(this.gameMeta.id, this._lastPracticeRoster || this.allPilots, this.onPracticeExit, this.biome);
   }
 
   exitPractice() {
