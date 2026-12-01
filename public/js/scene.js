@@ -2806,6 +2806,24 @@ export class ChaosScene {
           pv.chassis.scale.setScalar(1);
           pv.baseY = endPos.y;
           this.spawnBurst(toTileId, TILE_TYPES[dest.type].color, 9);
+          // Tactile LEGO Party Tile Stomp-Bounce & Rim Flash!
+          const tm = this.tileMeshes[toTileId];
+          if (tm) {
+            const tileBaseY = dest.y;
+            this.activeAnimations.push({
+              startTime: performance.now(),
+              duration: 240,
+              update: (p) => {
+                const dip = Math.sin(p * Math.PI);
+                tm.group.position.y = tileBaseY - dip * 0.24;
+                tm.rimMat.emissiveIntensity = tm.baseIntensity + dip * 2.2;
+              },
+              done: () => {
+                tm.group.position.y = tileBaseY;
+                tm.rimMat.emissiveIntensity = tm.baseIntensity;
+              }
+            });
+          }
           resolve();
         }
       });

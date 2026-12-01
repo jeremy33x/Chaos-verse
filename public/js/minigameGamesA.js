@@ -1003,6 +1003,25 @@ export const GAMES_GROUP_A = {
         magnetMesh.position.y = 1.2 + Math.sin(elapsed * 6) * 0.25;
       }
 
+      // Active Magnet Halo Pulse Ring around whoever holds the Coin Magnet!
+      const magHolder = racers.find((r) => r.magnetTimer > 0);
+      if (magHolder) {
+        if (!magnetMesh.userData.halo) {
+          const halo = new THREE.Mesh(
+            new THREE.RingGeometry(2.2, 2.6, 32),
+            new THREE.MeshBasicMaterial({ color: 0xff00c8, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+          );
+          halo.rotation.x = -Math.PI / 2;
+          ctrl.scene.minigameGroup.add(halo);
+          magnetMesh.userData.halo = halo;
+        }
+        magnetMesh.userData.halo.visible = true;
+        magnetMesh.userData.halo.position.set(magHolder.x, 0.14, magHolder.z);
+        magnetMesh.userData.halo.scale.setScalar(0.92 + Math.sin(elapsed * 14) * 0.12);
+      } else if (magnetMesh.userData.halo) {
+        magnetMesh.userData.halo.visible = false;
+      }
+
       // Mid-match Jackpot Chest Drop!
       if (!jackpotDropped && elapsed >= DURATION * 0.5) {
         jackpotDropped = true;

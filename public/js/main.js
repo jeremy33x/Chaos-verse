@@ -1185,6 +1185,7 @@ function renderArcadeRoster() {
 }
 
 $('btn-mg-replay').addEventListener('click', () => minigameUI.replayPractice());
+$('btn-mg-next-random')?.addEventListener('click', () => minigameUI.nextRandomPractice());
 $('btn-mg-exit').addEventListener('click', () => minigameUI.exitPractice());
 
 $('btn-classic-preset').addEventListener('click', () => {
@@ -2011,9 +2012,10 @@ if (socket) {
       return;
     }
 
-    // 2. Practice Mini-Game Replay / Exit from Phone Controller!
+    // 2. Practice Mini-Game Replay / Next Random / Exit from Phone Controller!
     if (minigameUI.active && minigameUI.practiceMode) {
       if (cmd.action === 'MG_REPLAY') minigameUI.replayPractice();
+      else if (cmd.action === 'MG_NEXT_RANDOM') minigameUI.nextRandomPractice();
       else if (cmd.action === 'MG_EXIT') minigameUI.exitPractice();
       return;
     }

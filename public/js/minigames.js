@@ -937,6 +937,14 @@ export class ArcadeMinigameController {
     this.startPractice(this.gameMeta.id, this._lastPracticeRoster || this.allPilots, this.onPracticeExit, this.biome);
   }
 
+  nextRandomPractice() {
+    if (!this.practiceMode) return;
+    sfx.diceLand(6);
+    const others = MINIGAME_ROSTER.filter((g) => g.id !== this.gameMeta?.id);
+    const pick = others[Math.floor(Math.random() * others.length)] || MINIGAME_ROSTER[0];
+    this.startPractice(pick.id, this._lastPracticeRoster || this.allPilots, this.onPracticeExit, this.biome);
+  }
+
   exitPractice() {
     sfx.click();
     const cb = this.onPracticeExit;

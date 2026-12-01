@@ -365,14 +365,19 @@ function renderMinigameController(mg, me = null) {
         <div style="font-size:14px; font-weight:800; color:#fff; margin:10px 0 18px;">
           ${mg.practiceSummary || 'Great round!'}
         </div>
-        <div class="grid-2">
+        <div class="grid-2" style="margin-bottom:8px;">
           <button class="btn btn-gold" id="m-mg-replay" style="padding:14px 8px; font-size:13.5px;">🔄 PLAY AGAIN</button>
-          <button class="btn btn-ghost" id="m-mg-exit" style="padding:14px 8px; font-size:13.5px;">🏠 LOBBY</button>
+          <button class="btn btn-cyan" id="m-mg-next" style="padding:14px 8px; font-size:13.5px;">🎲 NEXT RANDOM</button>
         </div>
+        <button class="btn btn-ghost" id="m-mg-exit" style="padding:12px 8px; font-size:13px;">🏠 BACK TO LOBBY</button>
       </div>`;
     $('m-mg-replay')?.addEventListener('click', () => {
       buzz(22);
       socket.emit('mobile:control', { action: 'MG_REPLAY' });
+    });
+    $('m-mg-next')?.addEventListener('click', () => {
+      buzz([18, 20, 26]);
+      socket.emit('mobile:control', { action: 'MG_NEXT_RANDOM' });
     });
     $('m-mg-exit')?.addEventListener('click', () => {
       buzz(18);
