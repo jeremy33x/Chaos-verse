@@ -214,6 +214,7 @@ export const GAMES_GROUP_A = {
           r.turboTimer = 4.5;
           sfx.star();
           ctrl.scene.spawn3DBurst({ x: r.x, y: 1.2, z: r.z }, 0xffe600, 22);
+          ctrl._spawnPopup(r.x, 2.5, r.z, '⚡ TURBO!', '#ffe600');
         }
 
         ctrl._syncMech3D(r, dt, 0.22);
@@ -272,6 +273,7 @@ export const GAMES_GROUP_A = {
           sfx.laserHit();
           ctrl.scene.triggerShake(0.45, 0.25);
           ctrl.scene.spawn3DBurst({ x: r.x, y: 0.6, z: r.z }, r.pilot.color, 28);
+          ctrl._spawnPopup(r.x, 2.4, r.z, '💥 KO!', '#ff2a54');
         } else {
           aliveCount++;
         }
@@ -520,6 +522,7 @@ export const GAMES_GROUP_A = {
             r.gems += 1;
             sfx.coin();
             ctrl.scene.spawn3DBurst({ x: g.x, y: 1.3, z: g.z }, 0xffe600, 14);
+            ctrl._spawnPopup(g.x, 2.3, g.z, '💎 +10!', '#ffe600');
             ctrl.scene.minigameGroup.remove(g.mesh);
             gems.splice(gi, 1);
           }
@@ -789,6 +792,7 @@ export const GAMES_GROUP_A = {
             r.stars += 1;
             sfx.coin();
             ctrl.scene.spawn3DBurst({ x: p.x, y: 1.0, z: p.z }, 0xffe600, 14);
+            ctrl._spawnPopup(p.x, 2.2, p.z, '★ +14!', '#ffe600');
             ctrl.scene.minigameGroup.remove(p.mesh);
             pickups.splice(pi, 1);
           }
@@ -984,10 +988,12 @@ export const GAMES_GROUP_A = {
               sfx.trap();
               ctrl.scene.triggerShake(0.32, 0.2);
               ctrl.scene.spawn3DBurst({ x: it.x, y: 0.9, z: it.z }, 0xff2a54, 22);
+              ctrl._spawnPopup(it.x, 2.2, it.z, '💣 -12!', '#ff2a54');
             } else {
               if (it.kind === 'chest') sfx.star();
               else sfx.coin();
               ctrl.scene.spawn3DBurst({ x: it.x, y: 0.9, z: it.z }, it.kind === 'chest' ? 0x00e5ff : 0xffe600, 14);
+              ctrl._spawnPopup(it.x, 2.2, it.z, it.kind === 'chest' ? '💎 +18!' : '+6', it.kind === 'chest' ? '#00e5ff' : '#ffe600');
             }
             ctrl.scene.minigameGroup.remove(it.mesh);
             const k = it.kind;
@@ -1021,12 +1027,14 @@ export const GAMES_GROUP_A = {
               spawnLoot('coin', b.x + nx * 2.2, b.z + nz * 2.2);
               sfx.diceLand(3);
               ctrl.scene.spawn3DBurst({ x: b.x, y: 1.0, z: b.z }, 0xffe600, 14);
+              ctrl._spawnPopup(b.x, 2.4, b.z, '💰 DROPPED!', '#ff5e00');
             } else if (spdB > spdA + 4 && a.coins >= 6 && a.stun <= 0) {
               a.coins -= 6;
               a.stun = 0.45;
               spawnLoot('coin', a.x - nx * 2.2, a.z - nz * 2.2);
               sfx.diceLand(3);
               ctrl.scene.spawn3DBurst({ x: a.x, y: 1.0, z: a.z }, 0xffe600, 14);
+              ctrl._spawnPopup(a.x, 2.4, a.z, '💰 DROPPED!', '#ff5e00');
             }
           }
         }
@@ -1191,6 +1199,7 @@ export const GAMES_GROUP_A = {
           sfx.boost();
           ctrl.scene.spawn3DShockwave({ x: r.x, y: 0.15, z: r.z }, r.pilot.hex);
           ctrl.scene.spawn3DBurst({ x: r.x, y: 0.8, z: r.z }, r.pilot.color, 18);
+          ctrl._spawnPopup(r.x, 2.3, r.z, '🎨 SPLASH!', r.pilot.hex);
           racers.forEach((o) => {
             if (o === r) return;
             const od = Math.hypot(o.x - r.x, o.z - r.z);
@@ -1223,6 +1232,7 @@ export const GAMES_GROUP_A = {
             sfx.star();
             ctrl.scene.triggerShake(0.32, 0.18);
             ctrl.scene.spawn3DBurst({ x: b.x, y: 1.0, z: b.z }, r.pilot.color, 26);
+            ctrl._spawnPopup(b.x, 2.5, b.z, '💣 MEGA PAINT!', r.pilot.hex);
             ctrl.scene.minigameGroup.remove(b.mesh);
             bombs.splice(bi, 1);
           }
@@ -1416,6 +1426,7 @@ export const GAMES_GROUP_A = {
             sfx.laserHit();
             ctrl.scene.triggerShake(0.32, 0.2);
             ctrl.scene.spawn3DBurst({ x: r.x, y: 1.0, z: r.z }, 0xff2a54, 18);
+            ctrl._spawnPopup(r.x, 2.4, r.z, '🔴 BUSTED!', '#ff2a54');
           } else {
             r.vx = r.boostTimer > 0 ? 8.6 : 5.3;
             r.x = Math.min(FINISH_X, r.x + r.vx * dt);
@@ -1426,6 +1437,7 @@ export const GAMES_GROUP_A = {
                 r.boostTimer = 0.9;
                 sfx.boost();
                 ctrl.scene.spawn3DShockwave({ x: r.x, y: 0.12, z: r.z }, '#ffe600');
+                ctrl._spawnPopup(r.x, 2.3, r.z, '⚡ TURBO!', '#ffe600');
               }
             });
             if (r.x >= FINISH_X) {
@@ -1632,6 +1644,7 @@ export const GAMES_GROUP_A = {
             passCd = 0.62;
             sfx.diceLand(5);
             ctrl.scene.spawn3DShockwave({ x: o.x, y: 0.4, z: o.z }, '#ff00c8');
+            ctrl._spawnPopup(o.x, 2.8, o.z, '💣 PASSED!', '#ff00c8');
             break;
           }
         }
@@ -1656,6 +1669,7 @@ export const GAMES_GROUP_A = {
         ctrl.scene.triggerShake(0.65, 0.38);
         ctrl.scene.spawn3DBurst({ x: curHolder.x, y: 1.5, z: curHolder.z }, 0xff2a54, 42);
         ctrl.scene.spawn3DShockwave({ x: curHolder.x, y: 0.25, z: curHolder.z }, '#ff2a54');
+        ctrl._spawnPopup(curHolder.x, 3.0, curHolder.z, '💥 BOOM! -32', '#ff2a54');
 
         roundIdx += 1;
         if (roundIdx >= FUSES.length) {
@@ -1850,10 +1864,12 @@ export const GAMES_GROUP_A = {
           pl.hop = 1.0;
           pl.targetLift = Math.min(2.4, pl.targetLift + 0.55);
           ctrl.scene.spawn3DBurst({ x: pos.x, y: pos.y + pl.curLift + 1.0, z: pos.z }, 0xffe600, 18);
+          ctrl._spawnPopup(pos.x, pos.y + pl.curLift + 2.2, pos.z, `✅ +${pts}!`, '#00ff9d');
         } else {
           pl.ringMat.color.setHex(0xff2a54);
           pl.ringMat.emissive.setHex(0xff2a54);
           ctrl.scene.spawn3DShockwave({ x: pos.x, y: pos.y + pl.curLift, z: pos.z }, '#ff2a54');
+          ctrl._spawnPopup(pos.x, pos.y + pl.curLift + 2.2, pos.z, '❌ MISS', '#ff2a54');
         }
       });
       const anyLocalRight = ctrl.localHumans.some((h) => answers.get(h.id)?.choice === q.ans);
@@ -1864,6 +1880,7 @@ export const GAMES_GROUP_A = {
 
     ctrl.scene.onMinigameTick = (dt, elapsed) => {
       if (!ctrl.active) return;
+      ctrl._tickJuice(dt, elapsed);
 
       spotCones.forEach((cone, idx) => {
         cone.rotation.z = Math.sin(elapsed * 1.1 + idx * 2.0) * 0.28;

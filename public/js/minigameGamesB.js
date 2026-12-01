@@ -83,7 +83,8 @@ export const GAMES_GROUP_B = {
     let elapsed = 0;
     let angle = 0;
     let dir = 1;
-    let nextReverse = 6.2;
+    let nextReverse = 6.5;
+    let reverseWarned = false;
     let clearCounter = 0;
 
     const syncStart = () => {
@@ -98,18 +99,33 @@ export const GAMES_GROUP_B = {
       if (!ctrl.active) return;
       elapsed += dt;
 
-      // Speed escalates smoothly; surprise direction reversal mid-game!
-      if (elapsed >= nextReverse) {
-        dir *= -1;
-        nextReverse += 5.4 + Math.random() * 2.5;
-        sfx.bossAlarm();
-        ctrl.scene.spawn3DShockwave({ x: 0, y: 0.7, z: 0 }, '#facc15');
+      // 0.85s Yellow Spark Pre-Reverse Warning before reversing direction!
+      if (!reverseWarned && elapsed >= nextReverse - 0.85) {
+        reverseWarned = true;
+        beamMat.color.setHex(0xffe600);
+        beamMat.emissive.setHex(0xffaa00);
+        sfx.diceTick();
         if (ctrl.dom.signalBanner) {
           ctrl.dom.signalBanner.classList.remove('hidden');
           ctrl.dom.signalBanner.style.color = '#ffe600';
           ctrl.dom.signalBanner.style.borderColor = '#ffe600';
-          ctrl.dom.signalBanner.textContent = dir > 0 ? '⚡ DIRECTION REVERSED ↻!' : '⚡ DIRECTION REVERSED ↺!';
-          setTimeout(() => ctrl.dom.signalBanner?.classList.add('hidden'), 1200);
+          ctrl.dom.signalBanner.textContent = '⚠️ REVERSING SOON!';
+        }
+      }
+      if (elapsed >= nextReverse) {
+        dir *= -1;
+        reverseWarned = false;
+        nextReverse += 5.8 + Math.random() * 2.4;
+        beamMat.color.setHex(0xff2a54);
+        beamMat.emissive.setHex(0xff1144);
+        sfx.bossAlarm();
+        ctrl.scene.spawn3DShockwave({ x: 0, y: 0.7, z: 0 }, '#facc15');
+        if (ctrl.dom.signalBanner) {
+          ctrl.dom.signalBanner.classList.remove('hidden');
+          ctrl.dom.signalBanner.style.color = '#00ff9d';
+          ctrl.dom.signalBanner.style.borderColor = '#00ff9d';
+          ctrl.dom.signalBanner.textContent = dir > 0 ? '⚡ REVERSED ↻!' : '⚡ REVERSED ↺!';
+          setTimeout(() => ctrl.dom.signalBanner?.classList.add('hidden'), 1000);
         }
       }
 
@@ -176,10 +192,12 @@ export const GAMES_GROUP_B = {
             sfx.laserHit();
             ctrl.scene.triggerShake(0.45, 0.24);
             ctrl.scene.spawn3DBurst({ x: r.x, y: 0.9, z: r.z }, 0xff2a54, 26);
+            ctrl._spawnPopup(r.x, 2.5, r.z, '⚡ ZAPPED!', '#ff2a54');
           } else if (r.lastClearStep !== clearCounter) {
             r.lastClearStep = clearCounter;
             r.jumps += 1;
             sfx.coin();
+            ctrl._spawnPopup(r.x, 2.6 + r.jumpH, r.z, `🦘 ${r.jumps}!`, '#00ff9d');
           }
         }
 
@@ -292,6 +310,7 @@ export const GAMES_GROUP_B = {
         spotIdx = (spotIdx + 1 + Math.floor(Math.random() * (zoneSpots.length - 1))) % zoneSpots.length;
         sfx.star();
         ctrl.scene.spawn3DShockwave({ x: zoneSpots[spotIdx].x, y: 0.2, z: zoneSpots[spotIdx].z }, '#ffe600');
+        ctrl._spawnPopup(zoneSpots[spotIdx].x, 3.2, zoneSpots[spotIdx].z, '👑 NEW ZONE!', '#ffe600');
       }
       const targetSpot = zoneSpots[spotIdx];
       zoneX = THREE.MathUtils.lerp(zoneX, targetSpot.x, dt * 4.5);
@@ -452,17 +471,23 @@ export const GAMES_GROUP_B = {
         ctrl.scene.minigameGroup.add(hMesh);
         hurdles.push({ x: lx, z, mesh: hMesh });
       }
-      // Spawn a golden Turbo Boost Chevron on a free lane
+      // Spawn a Chevron-textured Turbo Boost Pad + Floating Gold Ring on free lanes
       const freeLanes = laneXs.filter((lx) => !usedLanes.has(lx));
-      if (freeLanes.length && Math.random() < 0.65) {
+      if (freeLanes.length && Math.random() < 0.72) {
         const bx = freeLanes[Math.floor(Math.random() * freeLanes.length)];
+        const chevTex = ctrl._makeChevronTexture('#00ff9d');
         const bMesh = new THREE.Mesh(
-          new THREE.BoxGeometry(2.1, 0.12, 2.2),
-          new THREE.MeshStandardMaterial({ color: 0x00ff9d, emissive: 0x00ff9d, emissiveIntensity: 1.4 })
+          new THREE.BoxGeometry(2.2, 0.14, 2.4),
+          new THREE.MeshStandardMaterial({ map: chevTex || null, color: chevTex ? 0xffffff : 0x00ff9d, emissive: 0x00ff9d, emissiveIntensity: 0.65 })
         );
         bMesh.position.set(bx, 0.08, z - 4.5);
-        ctrl.scene.minigameGroup.add(bMesh);
-        boosts.push({ x: bx, z: z - 4.5, usedBy: new Set(), mesh: bMesh });
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(0.85, 0.14, 10, 20),
+          new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffaa00, emissiveIntensity: 1.3 })
+        );
+        ring.position.set(bx, 1.35, z - 4.5);
+        ctrl.scene.minigameGroup.add(bMesh, ring);
+        boosts.push({ x: bx, z: z - 4.5, usedBy: new Set(), mesh: bMesh, ring });
       }
     }
 
@@ -545,13 +570,15 @@ export const GAMES_GROUP_B = {
         r.x = Math.max(-TRACK_W / 2 + 0.9, Math.min(TRACK_W / 2 - 0.9, r.x + r.vx * dt));
         r.z += r.vz * dt;
 
-        // Check Turbo Boost Chevrons
+        // Check Turbo Boost Chevrons & Rings
         boosts.forEach((b) => {
-          if (!b.usedBy.has(r.pilot.id) && Math.abs(r.z - b.z) < 1.4 && Math.abs(r.x - b.x) < 1.45) {
+          if (b.ring) b.ring.rotation.y += 2.5 * dt;
+          if (!b.usedBy.has(r.pilot.id) && Math.abs(r.z - b.z) < 1.5 && Math.abs(r.x - b.x) < 1.5) {
             b.usedBy.add(r.pilot.id);
-            r.boostTimer = 1.25;
+            r.boostTimer = 1.3;
             sfx.boost();
             ctrl.scene.spawn3DShockwave({ x: r.x, y: 0.15, z: r.z }, '#00ff9d');
+            ctrl._spawnPopup(r.x, 2.5, r.z, '⚡ TURBO!', '#00ff9d');
           }
         });
 
@@ -564,6 +591,7 @@ export const GAMES_GROUP_B = {
             sfx.trap();
             ctrl.scene.triggerShake(0.28, 0.16);
             ctrl.scene.spawn3DBurst({ x: r.x, y: 0.9, z: r.z }, 0xff2a54, 14);
+            ctrl._spawnPopup(r.x, 2.4, r.z, '💥 CRASH!', '#ff2a54');
           }
         }
 
@@ -634,24 +662,33 @@ export const GAMES_GROUP_B = {
     wall.position.set(0, RANGE_H / 2 + 0.5, -5.8);
     ctrl.scene.minigameGroup.add(wall);
 
-    // Place the 4 Mechs at the front firing line with glowing 3D Aiming Reticles on the wall!
+    // Place 4 Mechs + Swiveling 3D Plasma Turret Cannons at the firing line!
     const shooters = ctrl.allPilots.map((p, i) => {
       const mx = (i - 1.5) * 3.8;
       const pv = ctrl.scene.playerVisuals[p.id];
       if (pv) {
         pv.group.visible = true;
-        pv.group.position.set(mx, 0.25, 6.2);
+        pv.group.position.set(mx, 0.25, 6.4);
         pv.group.rotation.set(0, Math.PI, 0);
       }
+      // 3D Swiveling Plasma Cannon Turret
+      const turret = new THREE.Group();
+      turret.position.set(mx, 1.0, 4.7);
+      const barrel = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.22, 0.3, 1.85, 12),
+        new THREE.MeshStandardMaterial({ color: p.color, emissive: p.color, emissiveIntensity: 0.55, metalness: 0.65, roughness: 0.25 })
+      );
+      barrel.rotation.x = Math.PI / 2;
+      barrel.position.z = -0.65;
+      turret.add(barrel);
+      ctrl.scene.minigameGroup.add(turret);
+
       const reticle = new THREE.Group();
       const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(0.75, 0.08, 8, 24),
-        new THREE.MeshStandardMaterial({ color: p.color, emissive: p.color, emissiveIntensity: 1.7 })
+        new THREE.TorusGeometry(0.78, 0.09, 8, 24),
+        new THREE.MeshStandardMaterial({ color: p.color, emissive: p.color, emissiveIntensity: 1.8 })
       );
-      const dot = new THREE.Mesh(
-        new THREE.SphereGeometry(0.16, 8, 8),
-        new THREE.MeshBasicMaterial({ color: 0xffffff })
-      );
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
       reticle.add(ring, dot);
       reticle.position.set(mx * 0.7, 3.8, -4.6);
       ctrl.scene.minigameGroup.add(reticle);
@@ -663,44 +700,61 @@ export const GAMES_GROUP_B = {
         ax: mx * 0.7,
         ay: 3.8,
         fireCd: 0,
+        recoil: 0,
         pts: 0,
+        turret,
+        barrel,
         reticle
       };
     });
 
+    const bullseyeTex = ctrl._makeBullseyeTexture();
     const targets = [];
     const shots = [];
 
     const spawnTarget = (forceKind = null) => {
       const r = Math.random();
-      const kind = forceKind || (r < 0.22 ? 'ufo' : r < 0.44 ? 'bomb' : 'gold');
+      const kind = forceKind || (r < 0.24 ? 'ufo' : r < 0.44 ? 'bomb' : 'gold');
       const tx = (Math.random() - 0.5) * (RANGE_W - 2.4);
       const ty = 1.4 + Math.random() * (RANGE_H - 1.4);
       let mesh;
       let val = 12;
-      let rad = 1.05;
+      let rad = 1.08;
       if (kind === 'ufo') {
-        mesh = new THREE.Mesh(
-          new THREE.TorusGeometry(0.75, 0.28, 10, 20),
-          new THREE.MeshStandardMaterial({ color: 0x00e5ff, emissive: 0x00e5ff, emissiveIntensity: 1.5 })
+        const ufoGrp = new THREE.Group();
+        const saucer = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.95, 1.1, 0.28, 18),
+          new THREE.MeshStandardMaterial({ color: 0x00e5ff, emissive: 0x00aaff, emissiveIntensity: 1.3, metalness: 0.6, roughness: 0.2 })
         );
+        const dome = new THREE.Mesh(
+          new THREE.SphereGeometry(0.52, 12, 10),
+          new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffe600, emissiveIntensity: 1.2 })
+        );
+        dome.position.y = 0.22;
+        ufoGrp.add(saucer, dome);
+        mesh = ufoGrp;
         val = 24;
-        rad = 1.15;
+        rad = 1.2;
       } else if (kind === 'bomb') {
         mesh = new THREE.Mesh(
-          new THREE.DodecahedronGeometry(0.85, 0),
-          new THREE.MeshStandardMaterial({ color: 0x18181b, emissive: 0xff2a54, emissiveIntensity: 1.7 })
+          new THREE.DodecahedronGeometry(0.88, 0),
+          new THREE.MeshStandardMaterial({ color: 0x18181b, emissive: 0xff2a54, emissiveIntensity: 1.75 })
         );
         val = -10;
         rad = 1.0;
       } else {
         mesh = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.9, 0.9, 0.25, 20),
-          new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffaa00, emissiveIntensity: 1.1 })
+          new THREE.CylinderGeometry(0.98, 0.98, 0.24, 24),
+          new THREE.MeshStandardMaterial({
+            map: bullseyeTex || null,
+            color: bullseyeTex ? 0xffffff : 0xffe600,
+            emissive: 0x331111,
+            emissiveIntensity: 0.35
+          })
         );
         mesh.rotation.x = Math.PI / 2;
         val = 12;
-        rad = 1.1;
+        rad = 1.12;
       }
       mesh.position.set(tx, ty, -5.0);
       ctrl.scene.minigameGroup.add(mesh);
@@ -782,18 +836,25 @@ export const GAMES_GROUP_B = {
         s.ay = Math.max(1.0, Math.min(RANGE_H + 0.4, s.ay + dy * 9.5 * dt));
         s.reticle.position.set(s.ax, s.ay, -4.6);
         s.reticle.rotation.z += 2.2 * dt;
+        s.turret.lookAt(s.ax, s.ay, -5.0);
+        if (s.recoil > 0) {
+          s.recoil = Math.max(0, s.recoil - dt * 5);
+          s.barrel.position.z = -0.65 + s.recoil * 0.45;
+        }
 
         if (wantFire && s.fireCd <= 0) {
           s.fireCd = 0.32;
+          s.recoil = 1.0;
           const ball = new THREE.Mesh(
             new THREE.SphereGeometry(0.32, 10, 10),
             new THREE.MeshBasicMaterial({ color: s.pilot.color })
           );
-          const start = new THREE.Vector3(s.mx, 1.4, 5.8);
+          const start = new THREE.Vector3(s.mx, 1.35, 4.4);
           const end = new THREE.Vector3(s.ax, s.ay, -5.0);
           ball.position.copy(start);
           ctrl.scene.minigameGroup.add(ball);
           shots.push({ start, end, t: 0, mesh: ball });
+          ctrl._spawnBeam(start, end, s.pilot.color, 0.14, 0.08);
 
           // Instant hit registration for crisp responsive feel!
           let hitIdx = -1;
@@ -811,10 +872,12 @@ export const GAMES_GROUP_B = {
               sfx.trap();
               ctrl.scene.triggerShake(0.3, 0.18);
               ctrl.scene.spawn3DBurst({ x: t.x, y: t.y, z: -4.8 }, 0xff2a54, 22);
+              ctrl._spawnPopup(t.x, t.y + 0.9, -4.4, '💣 -10!', '#ff2a54');
             } else {
               if (t.kind === 'ufo') sfx.star();
               else sfx.coin();
               ctrl.scene.spawn3DBurst({ x: t.x, y: t.y, z: -4.8 }, t.kind === 'ufo' ? 0x00e5ff : 0xffe600, 18);
+              ctrl._spawnPopup(t.x, t.y + 0.9, -4.4, t.kind === 'ufo' ? '🛸 +24!' : '🎯 +12!', t.kind === 'ufo' ? '#00e5ff' : '#ffe600');
             }
             ctrl.scene.minigameGroup.remove(t.mesh);
             targets.splice(hitIdx, 1);
@@ -1067,9 +1130,12 @@ export const GAMES_GROUP_B = {
     ctrl._buildArenaFloor(W, D, { ...pal, deck: 0x15803d, deckAlt: 0x166534, rim: 0x34d399 }, 'pitch');
     ctrl._buildStadiumBackdrop(15.0, pal);
 
-    // 2 Glowing 3D Soccer Goals (Left & Right — shoot into EITHER golden goal to score!)
-    const goalMat = new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffaa00, emissiveIntensity: 1.2 });
+    // 2 Glowing 3D Soccer Goals with Translucent Mesh Nets & Flashing Goal Beacons!
+    const goalMat = new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffaa00, emissiveIntensity: 1.25 });
+    const netMat = new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.35 });
+    const goalBeacons = [];
     [-W / 2 - 0.15, W / 2 + 0.15].forEach((gx) => {
+      const side = Math.sign(gx);
       const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 3.2, 10), goalMat);
       p1.position.set(gx, 1.6, -GOAL_W / 2);
       const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 3.2, 10), goalMat);
@@ -1077,10 +1143,18 @@ export const GAMES_GROUP_B = {
       const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, GOAL_W, 10), goalMat);
       bar.rotation.x = Math.PI / 2;
       bar.position.set(gx, 3.2, 0);
-      ctrl.scene.minigameGroup.add(p1, p2, bar);
+      const net = new THREE.Mesh(new THREE.BoxGeometry(1.8, 3.1, GOAL_W, 3, 4, 6), netMat);
+      net.position.set(gx + side * 0.9, 1.55, 0);
+      const beacon = new THREE.Mesh(
+        new THREE.SphereGeometry(0.45, 10, 8),
+        new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffe600, emissiveIntensity: 1.4 })
+      );
+      beacon.position.set(gx, 3.65, 0);
+      goalBeacons.push(beacon);
+      ctrl.scene.minigameGroup.add(p1, p2, bar, net, beacon);
     });
 
-    // Giant Bouncy 3D Neon Soccer Ball!
+    // Giant Bouncy 3D Neon Soccer Ball (with real 3D vertical bounce!)
     const ballMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x00e5ff, emissiveIntensity: 0.7, roughness: 0.25, metalness: 0.2 });
     const ballMesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1.05, 1), ballMat);
     ballMesh.position.set(0, 1.05, 0);
@@ -1088,11 +1162,13 @@ export const GAMES_GROUP_B = {
     ctrl.scene.minigameGroup.add(ballMesh);
     const ballShadow = ctrl._createDropShadow(1.1);
 
-    const ball = { x: 0, z: 0, vx: 0, vz: 0, lastTouchId: null, golden: false };
+    const ball = { x: 0, y: 1.05, z: 0, vx: 0, vy: 0, vz: 0, lastTouchId: null, golden: false };
     const resetBall = () => {
       ball.x = 0;
+      ball.y = 3.2;
       ball.z = 0;
       ball.vx = (Math.random() - 0.5) * 4;
+      ball.vy = 2.0;
       ball.vz = (Math.random() - 0.5) * 4;
       ball.lastTouchId = null;
     };
@@ -1189,20 +1265,28 @@ export const GAMES_GROUP_B = {
           const kickPower = Math.max(13.5, Math.hypot(r.vx, r.vz) * 1.65);
           ball.vx = nx * kickPower + r.vx * 0.45;
           ball.vz = nz * kickPower + r.vz * 0.45;
+          ball.vy = Math.max(ball.vy, kickPower > 16 ? 7.2 : 3.2);
           ball.lastTouchId = r.pilot.id;
           sfx.diceLand(4);
-          ctrl.scene.spawn3DBurst({ x: ball.x, y: 0.9, z: ball.z }, r.pilot.color, 10);
+          ctrl.scene.spawn3DBurst({ x: ball.x, y: ball.y, z: ball.z }, r.pilot.color, 10);
         }
 
         ctrl._syncMech3D(r, dt, 0.2);
         ctrl._syncDropShadow(r.shadow, r.x, r.z, 0);
       });
 
-      // Ball physics & goal detection!
+      // Real 3D bouncy ball physics & goal detection!
       ball.vx *= Math.pow(0.45, dt);
       ball.vz *= Math.pow(0.45, dt);
+      ball.vy -= 22 * dt;
       ball.x += ball.vx * dt;
+      ball.y += ball.vy * dt;
       ball.z += ball.vz * dt;
+      if (ball.y < 1.05) {
+        ball.y = 1.05;
+        if (Math.abs(ball.vy) > 1.8) ball.vy = -ball.vy * 0.62;
+        else ball.vy = 0;
+      }
 
       if (Math.abs(ball.z) > D / 2 - 1.0) {
         ball.z = Math.sign(ball.z) * (D / 2 - 1.0);
@@ -1213,11 +1297,14 @@ export const GAMES_GROUP_B = {
         if (Math.abs(ball.z) <= GOAL_W / 2) {
           // GOAL SCORED!
           const scorer = racers.find((r) => r.pilot.id === ball.lastTouchId) || racers[0];
-          scorer.goals += ball.golden ? 2 : 1;
+          const pts = ball.golden ? 2 : 1;
+          scorer.goals += pts;
           sfx.star();
-          ctrl.scene.triggerShake(0.45, 0.25);
-          ctrl.scene.spawn3DBurst({ x: ball.x, y: 1.5, z: ball.z }, scorer.pilot.color, 36);
+          ctrl.scene.triggerShake(0.48, 0.28);
+          ctrl.scene.spawn3DBurst({ x: ball.x, y: 1.8, z: ball.z }, scorer.pilot.color, 40);
           ctrl.scene.spawn3DShockwave({ x: ball.x, y: 0.3, z: ball.z }, '#ffe600');
+          ctrl._spawnPopup(ball.x * 0.75, 3.6, ball.z, `⚽ GOAL! +${pts}`, scorer.pilot.hex);
+          goalBeacons.forEach((b) => b.scale.setScalar(1.8));
           resetBall();
         } else {
           ball.x = Math.sign(ball.x) * (W / 2 - 0.9);
@@ -1225,10 +1312,11 @@ export const GAMES_GROUP_B = {
         }
       }
 
-      ballMesh.position.set(ball.x, 1.05, ball.z);
+      goalBeacons.forEach((b) => b.scale.lerp(new THREE.Vector3(1, 1, 1), dt * 6));
+      ballMesh.position.set(ball.x, ball.y, ball.z);
       ballMesh.rotation.x += ball.vz * dt * 0.9;
       ballMesh.rotation.z -= ball.vx * dt * 0.9;
-      ctrl._syncDropShadow(ballShadow, ball.x, ball.z, 0);
+      ctrl._syncDropShadow(ballShadow, ball.x, ball.z, Math.max(0, ball.y - 1.05));
 
       ctrl._updateLiveHUD(DURATION - elapsed, racers.map((r) => ({ name: r.pilot.name, hex: r.pilot.hex, val: `⚽ ${r.goals}` })));
 
@@ -1305,6 +1393,7 @@ export const GAMES_GROUP_B = {
       vy: 0,
       vz: 0,
       grounded: true,
+      coyote: 0.16,
       maxY: 0,
       alive: true,
       reachedTop: false,
@@ -1364,10 +1453,15 @@ export const GAMES_GROUP_B = {
           }
         }
 
-        if (wantJump && r.grounded) {
-          r.vy = 11.4;
+        if (r.grounded) r.coyote = 0.16;
+        else r.coyote = Math.max(0, r.coyote - dt);
+
+        if (wantJump && (r.grounded || r.coyote > 0)) {
+          r.vy = 11.8;
           r.grounded = false;
+          r.coyote = 0;
           sfx.hop();
+          ctrl.scene.spawn3DShockwave({ x: r.x, y: r.y - 0.1, z: r.z }, r.pilot.hex);
         }
 
         r.vx = dx * 8.2;
@@ -1402,6 +1496,7 @@ export const GAMES_GROUP_B = {
           r.alive = false;
           sfx.laserHit();
           ctrl.scene.spawn3DBurst({ x: r.x, y: lavaY + 0.6, z: r.z }, 0xff5500, 22);
+          ctrl._spawnPopup(r.x, lavaY + 2.2, r.z, '🔥 MELTED!', '#ff5500');
           return;
         }
 
@@ -1411,6 +1506,7 @@ export const GAMES_GROUP_B = {
           summitWinner = true;
           sfx.star();
           ctrl.scene.spawn3DBurst({ x: summit.x, y: summit.y + 1.5, z: summit.z }, 0xffe600, 34);
+          ctrl._spawnPopup(summit.x, summit.y + 3.0, summit.z, '👑 SUMMIT!', '#ffe600');
         }
 
         ctrl._syncMech3D(r, dt, r.y);
@@ -1478,6 +1574,15 @@ export const GAMES_GROUP_B = {
 
     duelists.forEach((d) => ctrl._syncDropShadow(d.shadow, d.x, 0, 0));
 
+    // Animated 3D Decoy Bird that swoops across the screen on FAKE-OUTS!
+    const decoyBird = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.65, 0),
+      new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffaa00, emissiveIntensity: 1.5 })
+    );
+    decoyBird.visible = false;
+    ctrl.scene.minigameGroup.add(decoyBird);
+    let decoyX = -14;
+
     let round = 0;
     let phase = 'WAIT'; // 'WAIT' | 'FAKE' | 'DRAW' | 'REVEAL'
     let phaseTimer = 2.0;
@@ -1501,6 +1606,7 @@ export const GAMES_GROUP_B = {
       phase = 'WAIT';
       phaseTimer = 1.6 + Math.random() * 1.8;
       drawElapsed = 0;
+      decoyBird.visible = false;
       fakeDone = Math.random() < 0.38; // 62% chance of a tense fake-out!
       duelists.forEach((d) => {
         d.roundReact = null;
@@ -1514,6 +1620,14 @@ export const GAMES_GROUP_B = {
 
     ctrl.scene.onMinigameTick = (dt, elapsed) => {
       if (!ctrl.active) return;
+      ctrl._tickJuice(dt, elapsed);
+
+      if (decoyBird.visible) {
+        decoyX += 20 * dt;
+        decoyBird.position.set(decoyX, 3.6 + Math.sin(elapsed * 16) * 0.65, 2.2);
+        decoyBird.rotation.y += 8 * dt;
+        if (decoyX > 15) decoyBird.visible = false;
+      }
 
       // Dramatic spaghetti-western camera zoom!
       if (ctrl.scene.minigameCamera) {
@@ -1531,6 +1645,7 @@ export const GAMES_GROUP_B = {
             d.pts = Math.max(0, d.pts - 10);
             sfx.trap();
             ctrl.scene.spawn3DShockwave({ x: d.x, y: 0.4, z: 0 }, '#ff2a54');
+            ctrl._spawnPopup(d.x, 2.6, 0, '❌ FOUL! -10', '#ff2a54');
           }
         });
 
@@ -1538,7 +1653,9 @@ export const GAMES_GROUP_B = {
           if (!fakeDone) {
             fakeDone = true;
             phase = 'FAKE';
-            phaseTimer = 1.1 + Math.random() * 1.1;
+            phaseTimer = 1.15 + Math.random() * 1.1;
+            decoyX = -14;
+            decoyBird.visible = true;
             sfx.diceTick();
             pushSignal('FAKE', '🐦 FAKE-OUT! DON’T SHOOT!', '#ffe600');
           } else {
@@ -1560,8 +1677,10 @@ export const GAMES_GROUP_B = {
           if (fired) {
             d.roundReact = drawElapsed;
             sfx.laserHit();
-            ctrl.scene.spawn3DBurst({ x: d.x, y: 1.5, z: 0.8 }, d.pilot.color, 22);
+            ctrl._spawnBeam({ x: d.x, y: 1.4, z: 0.5 }, { x: d.x, y: 1.8, z: 12.0 }, d.pilot.color, 0.35, 0.16);
+            ctrl.scene.spawn3DBurst({ x: d.x, y: 1.5, z: 0.8 }, d.pilot.color, 24);
             ctrl.scene.spawn3DShockwave({ x: d.x, y: 0.25, z: 0 }, d.pilot.hex);
+            ctrl._spawnPopup(d.x, 2.8, 0, `⚡ ${Math.round(drawElapsed * 1000)}ms!`, '#00ff9d');
           } else {
             allDone = false;
           }

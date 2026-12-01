@@ -1561,16 +1561,29 @@ body {
 }
 
 .mg-3d-timer-pill {
-  background: rgba(8, 12, 26, 0.86);
+  background: rgba(8, 12, 26, 0.88);
   border: 2px solid var(--gold);
   color: var(--gold);
   border-radius: 999px;
-  padding: 10px 24px;
-  font-size: 24px;
+  padding: 10px 26px;
+  font-size: 26px;
   font-weight: 900;
   letter-spacing: 1.5px;
   box-shadow: 0 0 28px rgba(255, 230, 0, 0.35);
   backdrop-filter: blur(10px);
+  transition: transform 0.15s, border-color 0.2s, color 0.2s;
+}
+
+.mg-3d-timer-pill.urgent {
+  border-color: var(--crimson);
+  color: #ff4d73;
+  box-shadow: 0 0 34px rgba(255, 42, 84, 0.65);
+  animation: mgTimerPulse 0.55s ease-in-out infinite alternate;
+}
+
+@keyframes mgTimerPulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.09); }
 }
 
 .mg-3d-scores {
@@ -1581,32 +1594,58 @@ body {
 }
 
 .mg-score-chip {
-  background: rgba(8, 12, 26, 0.82);
-  border: 1.5px solid var(--p-hex, var(--cyan));
-  border-radius: 12px;
-  padding: 7px 12px;
-  min-width: 96px;
+  background: rgba(8, 12, 26, 0.86);
+  border: 2px solid var(--chip-col, var(--cyan));
+  border-radius: 13px;
+  padding: 6px 13px;
+  min-width: 98px;
   backdrop-filter: blur(10px);
   text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+
+.mg-chip-name {
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+
+.mg-chip-val {
+  font-size: 14px;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.15;
 }
 
 .mg-score-chip.out {
   opacity: 0.45;
-  filter: grayscale(0.7);
+  filter: grayscale(0.75);
 }
 
 .mg-3d-signal {
   align-self: center;
-  padding: 12px 30px;
+  padding: 13px 34px;
   border-radius: 999px;
-  background: rgba(8, 12, 26, 0.9);
+  background: rgba(8, 12, 26, 0.92);
   border: 2.5px solid var(--emerald);
   color: var(--emerald);
-  font-size: 22px;
+  font-size: 24px;
   font-weight: 900;
   letter-spacing: 2px;
-  box-shadow: 0 0 36px rgba(0, 255, 157, 0.45);
+  box-shadow: 0 0 40px rgba(0, 255, 157, 0.5);
   text-transform: uppercase;
+  animation: mgSignalPop 0.22s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+@keyframes mgSignalPop {
+  from { transform: scale(0.76); opacity: 0.2; }
+  to { transform: scale(1); opacity: 1; }
 }
 
 .mg-3d-bottom {

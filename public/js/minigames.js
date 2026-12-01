@@ -47,6 +47,9 @@ export class ArcadeMinigameController {
     ];
     this.padAnswerHandler = null;
     this._texCache = new Map();
+    this._popups = [];
+    this._beams = [];
+    this._crowdOrbs = [];
 
     this._bindInputs();
   }
@@ -208,29 +211,192 @@ export class ArcadeMinigameController {
     return g;
   }
 
+  _makeBullseyeTexture() {
+    const key = 'util:bullseye';
+    if (this._texCache.has(key)) return this._texCache.get(key);
+    if (typeof document === 'undefined') return null;
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    const rings = [
+      { r: 124, col: '#ff2a54' },
+      { r: 96, col: '#ffffff' },
+      { r: 68, col: '#ff2a54' },
+      { r: 40, col: '#ffffff' },
+      { r: 20, col: '#ffe600' }
+    ];
+    rings.forEach(({ r, col }) => {
+      ctx.beginPath();
+      ctx.arc(128, 128, r, 0, Math.PI * 2);
+      ctx.fillStyle = col;
+      ctx.fill();
+    });
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this._texCache.set(key, tex);
+    return tex;
+  }
+
+  _makeChevronTexture(colorHex = '#00ff9d') {
+    const key = `util:chevron:${colorHex}`;
+    if (this._texCache.has(key)) return this._texCache.get(key);
+    if (typeof document === 'undefined') return null;
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#09111f';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = colorHex;
+    ctx.lineWidth = 22;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    [70, 145, 220].forEach((y) => {
+      ctx.beginPath();
+      ctx.moveTo(46, y);
+      ctx.lineTo(128, y - 54);
+      ctx.lineTo(210, y);
+      ctx.stroke();
+    });
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this._texCache.set(key, tex);
+    return tex;
+  }
+
+  _spawnPopup(x, y, z, text, hexColor = '#ffe600') {
+    if (typeof document === 'undefined' || !this.scene?.minigameGroup) return;
+    const c = document.createElement('canvas');
+    c.width = 320;
+    c.height = 96;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = 'rgba(8, 12, 26, 0.86)';
+    ctx.strokeStyle = hexColor;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.roundRect(14, 14, 292, 68, 34);
+    ctx.fill();
+    ctx.stroke();
+    ctx.font = '900 38px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = hexColor;
+    ctx.fillText(text, 160, 50);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+    const sprite = new THREE.Sprite(mat);
+    sprite.position.set(x, y, z);
+    sprite.scale.set(3.2, 0.96, 1);
+    sprite.renderOrder = 25;
+    this.scene.minigameGroup.add(sprite);
+    this._popups.push({ sprite, tex, mat, life: 0.92, maxLife: 0.92, vy: 2.8 });
+  }
+
+  _spawnBeam(from, to, hexInt = 0x00e5ff, duration = 0.24, radius = 0.14) {
+    if (!this.scene?.minigameGroup) return;
+    const a = new THREE.Vector3(from.x, from.y, from.z);
+    const b = new THREE.Vector3(to.x, to.y, to.z);
+    const dir = new THREE.Vector3().subVectors(b, a);
+    const len = Math.max(0.1, dir.length());
+    const mat = new THREE.MeshBasicMaterial({ color: hexInt, transparent: true, opacity: 0.95 });
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, len, 8), mat);
+    mesh.position.copy(a).addScaledVector(dir, 0.5);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    this.scene.minigameGroup.add(mesh);
+    this._beams.push({ mesh, mat, life: duration, maxLife: duration });
+  }
+
+  _tickJuice(dt, elapsed) {
+    // Animate floating 3D score/event popups
+    for (let i = this._popups.length - 1; i >= 0; i--) {
+      const p = this._popups[i];
+      p.life -= dt;
+      p.sprite.position.y += p.vy * dt;
+      p.vy *= Math.pow(0.25, dt);
+      const t = 1 - p.life / p.maxLife;
+      const popScale = t < 0.18 ? 0.55 + (t / 0.18) * 0.6 : 1.15 - t * 0.15;
+      p.sprite.scale.set(3.2 * popScale, 0.96 * popScale, 1);
+      p.mat.opacity = p.life < 0.28 ? Math.max(0, p.life / 0.28) : 1;
+      if (p.life <= 0) {
+        this.scene.minigameGroup.remove(p.sprite);
+        p.tex.dispose();
+        p.mat.dispose();
+        this._popups.splice(i, 1);
+      }
+    }
+
+    // Fade 3D laser beams
+    for (let i = this._beams.length - 1; i >= 0; i--) {
+      const b = this._beams[i];
+      b.life -= dt;
+      b.mat.opacity = Math.max(0, b.life / b.maxLife);
+      if (b.life <= 0) {
+        this.scene.minigameGroup.remove(b.mesh);
+        b.mesh.geometry.dispose();
+        b.mat.dispose();
+        this._beams.splice(i, 1);
+      }
+    }
+
+    // Bounce cheering 3D stadium crowd orbs
+    for (let i = 0; i < this._crowdOrbs.length; i++) {
+      const orb = this._crowdOrbs[i];
+      orb.mesh.position.y = orb.baseY + Math.abs(Math.sin(elapsed * orb.speed + orb.phase)) * 0.55;
+    }
+  }
+
   _buildStadiumBackdrop(radius, pal) {
     const group = new THREE.Group();
-    const towerMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.5 });
-    const lampMat = new THREE.MeshStandardMaterial({ color: pal.accent || pal.rim, emissive: pal.accent || pal.rim, emissiveIntensity: 1.6 });
-    const count = 6;
+    const towerMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.4, metalness: 0.55 });
+    const lampMat = new THREE.MeshStandardMaterial({ color: pal.accent || pal.rim, emissive: pal.accent || pal.rim, emissiveIntensity: 1.7 });
+
+    // 8 Illuminated Stadium Light Pylons
+    const count = 8;
     for (let i = 0; i < count; i++) {
-      const ang = (i / count) * Math.PI * 2 + 0.35;
+      const ang = (i / count) * Math.PI * 2 + 0.25;
       const x = Math.cos(ang) * radius;
       const z = Math.sin(ang) * radius;
-      const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.48, 8.5, 8), towerMat);
-      tower.position.set(x, 2.2, z);
-      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), lampMat);
-      lamp.position.set(x, 6.7, z);
+      const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.5, 9.2, 8), towerMat);
+      tower.position.set(x, 2.4, z);
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 8), lampMat);
+      lamp.position.set(x, 7.2, z);
       group.add(tower, lamp);
     }
 
-    // Outer floating stadium energy ring below the arena
+    // Floating Stadium Bleacher Rim + Cheering Crowd Orbs!
+    const bleacherRing = new THREE.Mesh(
+      new THREE.TorusGeometry(radius + 1.5, 0.72, 10, 48),
+      new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5, metalness: 0.4 })
+    );
+    bleacherRing.rotation.x = Math.PI / 2;
+    bleacherRing.position.y = -1.6;
+    group.add(bleacherRing);
+
+    const crowdColors = [0x00e5ff, 0xffe600, 0xff2a54, 0x00ff9d, 0xbd00ff];
+    const orbGeo = new THREE.SphereGeometry(0.32, 8, 6);
+    for (let i = 0; i < 24; i++) {
+      const ang = (i / 24) * Math.PI * 2;
+      const col = crowdColors[i % crowdColors.length];
+      const orb = new THREE.Mesh(
+        orbGeo,
+        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.1 })
+      );
+      const baseY = -0.85;
+      orb.position.set(Math.cos(ang) * (radius + 1.5), baseY, Math.sin(ang) * (radius + 1.5));
+      group.add(orb);
+      this._crowdOrbs.push({ mesh: orb, baseY, speed: 3.5 + (i % 5) * 0.7, phase: i * 0.65 });
+    }
+
+    // Outer floating energy ring below the arena
     const outerRing = new THREE.Mesh(
-      new THREE.TorusGeometry(radius + 1.2, 0.14, 8, 56),
-      new THREE.MeshBasicMaterial({ color: pal.rim, transparent: true, opacity: 0.32 })
+      new THREE.TorusGeometry(radius + 2.4, 0.14, 8, 56),
+      new THREE.MeshBasicMaterial({ color: pal.rim, transparent: true, opacity: 0.35 })
     );
     outerRing.rotation.x = Math.PI / 2;
-    outerRing.position.y = -2.2;
+    outerRing.position.y = -2.8;
     group.add(outerRing);
 
     this.scene.minigameGroup.add(group);
@@ -404,6 +570,9 @@ export class ArcadeMinigameController {
     this.pointerWorld = null;
     this.pointerDown = false;
     this.padAnswerHandler = null;
+    this._popups = [];
+    this._beams = [];
+    this._crowdOrbs = [];
     this.remoteInputs.forEach((r) => {
       r.dx = 0; r.dy = 0; r.actionHeld = false; r.dashPressed = false;
     });
@@ -537,10 +706,21 @@ export class ArcadeMinigameController {
     let cd = 2.4;
     let lastShown = 4;
     if (syncStartFn) syncStartFn();
+    const targetCamPos = this.scene.minigameCamera?.pos?.clone() || null;
     this.scene.onMinigameTick = (dt, elapsed) => {
       if (!this.active) return;
+      this._tickJuice(dt, elapsed);
       if (cd > 0) {
         cd -= dt;
+        // Dramatic Mario-Party intro camera glide-in!
+        if (targetCamPos && this.scene.minigameCamera) {
+          const frac = Math.min(1, cd / 2.4);
+          this.scene.minigameCamera.pos.set(
+            targetCamPos.x + Math.sin(frac * 1.4) * 3.2,
+            targetCamPos.y + frac * 3.8,
+            targetCamPos.z + frac * 4.5
+          );
+        }
         const step = cd > 1.6 ? 3 : cd > 0.85 ? 2 : cd > 0.15 ? 1 : 0;
         if (step !== lastShown) {
           lastShown = step;
@@ -554,8 +734,8 @@ export class ArcadeMinigameController {
           else sfx.diceTick();
         }
         if (cd <= 0) {
+          if (targetCamPos && this.scene.minigameCamera) this.scene.minigameCamera.pos.copy(targetCamPos);
           this.dom.signalBanner?.classList.add('hidden');
-          // Clear any queued taps during countdown so players don't misfire on frame 1!
           this.remoteInputs.forEach((r) => { r.dashPressed = false; });
         }
         return;
@@ -564,11 +744,22 @@ export class ArcadeMinigameController {
     };
   }
 
-  _syncMech3D(r, dt, yBase = 0.2) {
+  _syncMech3D(r, dt, yBase = 0.2, opts = null) {
     const pv = this.scene.playerVisuals[r.pilot.id];
     if (!pv) return;
-    pv.group.visible = true;
+    // Invulnerability flicker blink
+    const invuln = opts?.invuln ?? r.invuln ?? 0;
+    pv.group.visible = invuln > 0 ? Math.floor(invuln * 16) % 2 === 0 : true;
     pv.group.position.set(r.x, yBase, r.z);
+
+    // Subtle jump stretch / landing squash juice
+    const jumpH = r.jumpH || 0;
+    if (jumpH > 0.15) {
+      pv.group.scale.set(0.94, 1.12, 0.94);
+    } else {
+      pv.group.scale.lerp(new THREE.Vector3(1, 1, 1), Math.min(1, dt * 14));
+    }
+
     const spd = Math.hypot(r.vx || 0, r.vz || 0);
     if (spd > 0.35) {
       const targetYaw = Math.atan2(r.vx, r.vz);
@@ -577,7 +768,7 @@ export class ArcadeMinigameController {
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       pv.group.rotation.y = curY + diff * Math.min(1, dt * 14);
-      pv.group.rotation.z = THREE.MathUtils.lerp(pv.group.rotation.z, Math.max(-0.24, Math.min(0.24, -(r.vx || 0) * 0.02)), dt * 10);
+      pv.group.rotation.z = THREE.MathUtils.lerp(pv.group.rotation.z, Math.max(-0.28, Math.min(0.28, -(r.vx || 0) * 0.024)), dt * 10);
     } else {
       pv.group.rotation.z = THREE.MathUtils.lerp(pv.group.rotation.z, 0, dt * 10);
     }
@@ -587,7 +778,10 @@ export class ArcadeMinigameController {
   _updateLiveHUD(timeLeft, entries) {
     this._hudTick += 1;
     if (this._hudTick % 4 !== 0 && timeLeft > 0) return;
-    if (this.dom.timer) this.dom.timer.textContent = `${Math.max(0, timeLeft).toFixed(1)}s`;
+    if (this.dom.timer) {
+      this.dom.timer.textContent = `${Math.max(0, timeLeft).toFixed(1)}s`;
+      this.dom.timer.classList?.toggle('urgent', timeLeft > 0 && timeLeft <= 5.0);
+    }
     if (this.dom.liveScores) {
       this.dom.liveScores.innerHTML = entries
         .map(
@@ -679,7 +873,15 @@ export class ArcadeMinigameController {
     this.onPhoneMetaChange?.(null);
     this.dom.triviaDeck?.classList.add('hidden');
     this.dom.signalBanner?.classList.add('hidden');
+    this.dom.timer?.classList?.remove('urgent');
     this.dom.modal.classList.add('hidden');
+    this.allPilots.forEach((p) => {
+      const pv = this.scene?.playerVisuals?.[p.id];
+      if (pv) {
+        pv.group.scale.set(1, 1, 1);
+        pv.group.visible = true;
+      }
+    });
     if (this.scene?.minigameActive) {
       this.scene.exitMinigameStage(restorePlayers);
     }
