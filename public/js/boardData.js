@@ -194,12 +194,18 @@ export const DISCOUNT_STAR_COST = 10;
 export const MAX_ITEMS = 3;
 
 export const ITEMS = {
-  DUAL_DICE: { id: 'DUAL_DICE', name: 'Dual Dice', icon: '🎲', cost: 6, color: '#00e5ff', desc: 'Roll 2 dice (2–12) this turn!' },
-  PRECISION_DIE: { id: 'PRECISION_DIE', name: 'Precision Rig', icon: '🎯', cost: 8, color: '#ffe600', desc: 'Choose your exact roll (1–6)!' },
-  EMP_MINE: { id: 'EMP_MINE', name: 'EMP Mine', icon: '💣', cost: 6, color: '#ff2a54', desc: 'Plant a 3D mine on your tile (-5⚡ to rivals)!' },
-  FLUX_SIPHON: { id: 'FLUX_SIPHON', name: 'Flux Siphon', icon: '🧲', cost: 7, color: '#00ff9d', desc: 'Steal up to 5⚡ Flux from the richest rival!' },
-  WARP_SWAP: { id: 'WARP_SWAP', name: 'Warp Core', icon: '🌀', cost: 9, color: '#bd00ff', desc: 'Swap spots with the rival closest to the Star!' },
-  PHANTOM_CLAW: { id: 'PHANTOM_CLAW', name: 'Star Siphon', icon: '🪝', cost: 18, color: '#ff00c8', desc: 'Steal 1 ★ Chaos Star from the leading rival (blocked by Shield)!' }
+  DUAL_DICE: { id: 'DUAL_DICE', name: 'Dual Dice', icon: '🎲', cost: 6, tier: 'common', tierLabel: 'UTILITY', color: '#00e5ff', desc: 'Roll 2 dice (2–12 spaces) this turn!' },
+  NEON_SHIELD: { id: 'NEON_SHIELD', name: 'Aegis Shield', icon: '🛡️', cost: 7, tier: 'common', tierLabel: 'DEFENSE', color: '#38bdf8', desc: 'Activate a Shield blocking the next Trap, Mine, Weapon, or Star Heist!' },
+  EMP_MINE: { id: 'EMP_MINE', name: 'EMP Mine', icon: '💣', cost: 7, tier: 'common', tierLabel: 'TRAP', color: '#ff2a54', desc: 'Plant a 3D landmine on your tile (-6⚡ to rivals who pass)!' },
+  PRECISION_DIE: { id: 'PRECISION_DIE', name: 'Precision Rig', icon: '🎯', cost: 9, tier: 'tactical', tierLabel: 'TACTICAL', color: '#ffe600', desc: 'Hack the die to roll an exact 1–6!' },
+  VAULT_MAGNET: { id: 'VAULT_MAGNET', name: 'Vault Magnet', icon: '💰', cost: 8, tier: 'tactical', tierLabel: 'TACTICAL', color: '#facc15', desc: 'Drain +3⚡ Flux from EVERY rival straight to your bank!' },
+  FLUX_SIPHON: { id: 'FLUX_SIPHON', name: 'Flux Siphon', icon: '⚡', cost: 9, tier: 'weapon', tierLabel: 'WEAPON', color: '#00ff9d', desc: 'Zap the richest rival & steal up to 6⚡ Flux!' },
+  CRYO_SHACKLE: { id: 'CRYO_SHACKLE', name: 'Cryo Shackle', icon: '❄️', cost: 9, tier: 'weapon', tierLabel: 'WEAPON', color: '#7dd3fc', desc: 'Freeze the closest Star-contender — halves their next dice roll (max 3)!' },
+  PLASMA_CANNON: { id: 'PLASMA_CANNON', name: 'Plasma Cannon', icon: '🔫', cost: 11, tier: 'weapon', tierLabel: 'WEAPON', color: '#ff5e00', desc: 'Blast the 1st-place leader for -8⚡ Flux & knock them back 2 tiles!' },
+  WARP_SWAP: { id: 'WARP_SWAP', name: 'Warp Swap', icon: '🌀', cost: 11, tier: 'tactical', tierLabel: 'TACTICAL', color: '#bd00ff', desc: 'Swap board positions with the rival closest to the Star!' },
+  TRIPLE_TURBO: { id: 'TRIPLE_TURBO', name: 'Triple Rocket', icon: '🚀', cost: 13, tier: 'rare', tierLabel: 'RARE', color: '#00ffea', desc: 'Roll THREE dice (3–18 spaces!) for a mega Star-sprint!' },
+  STAR_WARP: { id: 'STAR_WARP', name: 'Star Warp Pipe', icon: '🌟', cost: 16, tier: 'rare', tierLabel: 'RARE', color: '#ffe600', desc: 'Warp instantly to 2–4 spaces behind the Chaos Star!' },
+  PHANTOM_CLAW: { id: 'PHANTOM_CLAW', name: 'Star Siphon', icon: '🪝', cost: 32, tier: 'legendary', tierLabel: 'LEGENDARY', color: '#ff00c8', desc: 'RARE HEIST: Steal 1 ★ Chaos Star from the leader (blocked by Shield)!' }
 };
 
 export const ITEM_LIST = Object.values(ITEMS);
@@ -1491,7 +1497,7 @@ export const BOARD_SIZES = {
     desc: 'Fast Blitz / Jackbox pace — quick laps & frequent duels',
     posScale: 1.0,
     insertRatio: 0,
-    shopCount: 3,
+    shopCount: 1,
     portalPairs: 1
   },
   standard: {
@@ -1502,7 +1508,7 @@ export const BOARD_SIZES = {
     desc: 'Median of Mario Party (~64), Pummel (~52) & Jackbox (~24)',
     posScale: 1.72,
     insertRatio: 0.82,
-    shopCount: 4,
+    shopCount: 2,
     portalPairs: 2
   },
   grand: {
@@ -1513,7 +1519,7 @@ export const BOARD_SIZES = {
     desc: 'Classic Mario Party epic scale — huge routes & big portal shortcuts',
     posScale: 2.45,
     insertRatio: 1.48,
-    shopCount: 5,
+    shopCount: 3,
     portalPairs: 2
   }
 };

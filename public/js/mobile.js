@@ -993,16 +993,18 @@ function updateFromTvState(state) {
       });
     } else if (isMyTurn && state.phase === 'WAIT_SHOP' && state.shopItems?.length) {
       dynBox.classList.remove('hidden');
+      const econTag = state.shopEconomy ? ` · ⚖️ ${state.shopEconomy}` : '';
       dynBox.innerHTML = `
-        <div class="field-label" style="margin-top:0; color:#00ffea;">🛒 ITEM SHOP (You have ${me.flux}⚡)</div>
+        <div class="field-label" style="margin-top:0; color:#00ffea;">🛒 ITEM SHOP (You have ${me.flux}⚡${econTag})</div>
         <div class="grid-2" style="margin-bottom:8px;">
           ${state.shopItems
             .map((it) => {
               const canBuy = me.flux >= it.cost;
+              const tierTag = it.tierLabel ? `<span style="font-size:9px; opacity:0.85; margin-left:4px;">[${it.tierLabel}]</span>` : '';
               return `
                 <button class="btn btn-ghost" style="text-align:left; padding:10px; border-color:${it.color}; opacity:${canBuy ? 1 : 0.4};" data-shop-id="${it.id}" ${canBuy ? '' : 'disabled'}>
                   <div style="display:flex; justify-content:space-between; font-size:12.5px; color:${it.color};">
-                    <span>${it.icon} ${it.name}</span>
+                    <span>${it.icon} ${it.name}${tierTag}</span>
                     <span style="color:var(--gold);">${it.cost}⚡</span>
                   </div>
                   <div style="font-size:10.5px; color:var(--muted); font-weight:600; margin-top:3px; line-height:1.25;">${it.desc}</div>

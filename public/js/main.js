@@ -439,7 +439,7 @@ const uiCallbacks = {
           : '';
         const badges = `${p.hasShield ? '<span title="Neon Shield">🛡️</span>' : ''}${
           p.starDiscount ? '<span title="VIP Star Pass (10⚡)">🏷️</span>' : ''
-        }`;
+        }${p.frozenTurns > 0 ? '<span title="Cryo Shackled (Max Roll 3)">❄️</span>' : ''}`;
         const distStar = state.starDistances?.[idx];
         const distTag =
           typeof distStar === 'number' && distStar < 99
@@ -528,7 +528,9 @@ const uiCallbacks = {
 
     if (state.phase === 'WAIT_ROLL') {
       diceBox.textContent =
-        state.activeRollMod?.type === 'DUAL'
+        state.activeRollMod?.type === 'TRIPLE'
+          ? '3×'
+          : state.activeRollMod?.type === 'DUAL'
           ? '2×'
           : state.activeRollMod?.type === 'PRECISION'
           ? state.activeRollMod.value
@@ -537,10 +539,14 @@ const uiCallbacks = {
       if (state.canAct) {
         $('turn-status-label').textContent = state.activeRollMod
           ? `MOD ARMED (${state.activeRollMod.type})`
+          : active?.frozenTurns > 0
+          ? '❄️ FROZEN (MAX 3)'
           : 'YOUR TURN';
         rollBtn.disabled = false;
         rollBtn.textContent =
-          state.activeRollMod?.type === 'DUAL'
+          state.activeRollMod?.type === 'TRIPLE'
+            ? 'Roll 3× Rocket [Space]'
+            : state.activeRollMod?.type === 'DUAL'
             ? 'Roll 2× Dice [Space]'
             : state.activeRollMod?.type === 'PRECISION'
             ? `Deploy ${state.activeRollMod.value} [Space]`
@@ -562,19 +568,25 @@ const uiCallbacks = {
     }
   },
 
-  showShopModal(player, canControl, discount = 0) {
-    const discNote = discount > 0 ? ` (-${discount}⚡ Metro Discount!)` : '';
+  showShopModal(player, canControl, discount = 0, stock = null, econ = null) {
+    const items = Array.isArray(stock) && stock.length > 0
+      ? stock
+      : ITEM_LIST.slice(0, 4).map((it) => ({ ...it, price: Math.max(3, it.cost - discount) }));
+    const econLabel = econ?.label || (discount > 0 ? `-${discount}⚡ Discount` : 'Rotating Stock');
     $('shop-desc').textContent = canControl
-      ? `${player.name} (${player.flux}⚡) — Buy 1 tactical item (${player.items.length}/3 slots)${discNote}:`
-      : `${player.name} is browsing the Item Shop...`;
+      ? `${player.name} (${player.flux}⚡) · ${items.length} Rotating Items (${player.items.length}/3 slots) · ⚖️ ${econLabel}`
+      : `${player.name} is browsing the Item Shop (${econLabel})...`;
 
-    $('shop-grid').innerHTML = ITEM_LIST.map((it) => {
-      const price = Math.max(1, it.cost - discount);
+    $('shop-grid').innerHTML = items.map((it) => {
+      const price = it.price ?? Math.max(3, it.cost - discount);
       const canBuy = canControl && player.flux >= price;
+      const tierBadge = it.tierLabel
+        ? `<span style="font-size:9px; font-weight:900; letter-spacing:0.8px; padding:1px 6px; border-radius:999px; background:${it.color}22; color:${it.color}; border:1px solid ${it.color}66; margin-left:6px;">${it.tierLabel}</span>`
+        : '';
       return `
         <button class="shop-card" style="--item-color:${it.color}" data-buy-id="${it.id}" ${canBuy ? '' : 'disabled'}>
           <div class="shop-card-top">
-            <span>${it.icon} ${it.name}</span>
+            <span>${it.icon} ${it.name}${tierBadge}</span>
             <span style="color:var(--gold)">${price}⚡</span>
           </div>
           <small>${it.desc}</small>
@@ -678,6 +690,23 @@ const uiCallbacks = {
     window._hostSpeakTimer = setTimeout(() => {
       bar.classList.add('hidden');
     }, durationMs);
+  },
+
+  setCutsceneMode(active, title = '🎬 CHAOS VERSE LIVE', accent = '#ffe600') {
+    const bars = $('cinema-bars');
+    const pill = $('cinema-title-pill');
+    if (active) {
+      document.body.classList.add('cutscene-active');
+      if (pill) {
+        pill.textContent = title;
+        pill.style.borderColor = accent;
+        pill.style.boxShadow = `0 0 24px ${accent}66`;
+      }
+      bars?.classList.remove('hidden');
+    } else {
+      document.body.classList.remove('cutscene-active');
+      bars?.classList.add('hidden');
+    }
   },
 
   playTransitionWipe(label = '⚡ SHOWDOWN TIME!', accent = '#ffe600') {
@@ -1283,6 +1312,8 @@ function returnToLobby() {
   $('settings-modal')?.classList.add('hidden');
   $('host-broadcast-bar')?.classList.add('hidden');
   $('scene-wipe-overlay')?.classList.add('hidden');
+  uiCallbacks.setCutsceneMode(false);
+  scene.hideHostPip?.();
   scene.setSecondStarTile?.(null);
   $('victory-modal').classList.add('hidden');
   $('legend-panel').classList.add('hidden');
@@ -1601,37 +1632,47 @@ async function runNextCupMatch() {
 
         const cupStandings = [...cup.roster].sort((a, b) => b.cupPts - a.cupPts || b.rawPts - a.rawPts);
         const medals = ['🥇', '🥈', '🥉', '4️⃣'];
-        minigameUI.showResults(roundRank);
+        const winner = roundRank[0]?.player;
+        uiCallbacks.setCutsceneMode(true, `🏆 ${winner?.name || 'CHAMPION'} WINS MATCH ${matchNum}!`, winner?.hex || '#ffe600');
         uiCallbacks.hostSpeak?.(
-          `${roundRank[0]?.player?.name || 'Winner'} takes Match ${matchNum}! Overall leader: ${cupStandings[0]?.name} with ${cupStandings[0]?.cupPts} pts!`,
+          `${winner?.name || 'Winner'} takes Match ${matchNum}! Overall leader: ${cupStandings[0]?.name} with ${cupStandings[0]?.cupPts} pts!`,
           'win',
-          3400
+          3600
         );
-        const listEl = $('mg-results-list');
-        if (listEl) {
-          listEl.innerHTML =
-            `<div style="font-size:11px; font-weight:900; letter-spacing:1.2px; color:var(--gold); text-transform:uppercase; margin-bottom:6px;">${cup.themeLabel || '🏆 PARTY CUP'} — MATCH ${matchNum} / ${totalGames} STANDINGS</div>` +
-            cupStandings
-              .map((p, i) => {
-                const rEntry = roundRank.find((r) => r.player.id === p.id);
-                return `
-                  <div class="podium-row ${i === 0 ? 'first' : ''}">
-                    <span>${medals[i]} <span style="color:${p.hex}">${p.name}</span></span>
-                    <span><strong style="color:#ffe600">🏆 ${p.cupPts} pts</strong> <span style="color:#00ff9d; font-size:11px;">(+${rEntry?.bonus || 0} · ${rEntry?.score || 0})</span></span>
-                  </div>`;
-              })
-              .join('') +
-            `<div style="margin-top:8px; font-size:11px; color:var(--cyan); font-weight:800;">${
-              matchNum < totalGames ? `⏭️ Spinning Roulette for Match ${matchNum + 1} / ${totalGames}...` : '👑 Crowning the 5-Game Party Cup Champion...'
-            }</div>`;
-        }
-
-        cup.index += 1;
-        cup.nextTimer = setTimeout(() => {
+        const showCupResults = () => {
           if (activePartyCup !== cup) return;
-          minigameUI.hide();
-          runNextCupMatch();
-        }, 4100);
+          uiCallbacks.setCutsceneMode(false);
+          minigameUI.showResults(roundRank);
+          const listEl = $('mg-results-list');
+          if (listEl) {
+            listEl.innerHTML =
+              `<div style="font-size:11px; font-weight:900; letter-spacing:1.2px; color:var(--gold); text-transform:uppercase; margin-bottom:6px;">${cup.themeLabel || '🏆 PARTY CUP'} — MATCH ${matchNum} / ${totalGames} STANDINGS</div>` +
+              cupStandings
+                .map((p, i) => {
+                  const rEntry = roundRank.find((r) => r.player.id === p.id);
+                  return `
+                    <div class="podium-row ${i === 0 ? 'first' : ''}">
+                      <span>${medals[i]} <span style="color:${p.hex}">${p.name}</span></span>
+                      <span><strong style="color:#ffe600">🏆 ${p.cupPts} pts</strong> <span style="color:#00ff9d; font-size:11px;">(+${rEntry?.bonus || 0} · ${rEntry?.score || 0})</span></span>
+                    </div>`;
+                })
+                .join('') +
+              `<div style="margin-top:8px; font-size:11px; color:var(--cyan); font-weight:800;">${
+                matchNum < totalGames ? `⏭️ Spinning Roulette for Match ${matchNum + 1} / ${totalGames}...` : `👑 Crowning the ${totalGames}-Game Party Cup Champion...`
+              }</div>`;
+          }
+          cup.index += 1;
+          cup.nextTimer = setTimeout(() => {
+            if (activePartyCup !== cup) return;
+            minigameUI.hide();
+            runNextCupMatch();
+          }, 3400);
+        };
+        if (winner && scene.playMinigameWinnerCutscene) {
+          scene.playMinigameWinnerCutscene(winner.id, winner.hex || '#ffe600', 1.0).then(showCupResults);
+        } else {
+          showCupResults();
+        }
       }
     },
     cup.biome
@@ -2336,7 +2377,8 @@ gamepad.onEvent((evt) => {
       engine.requestShopDecision(null);
     } else if (evt.button === 'A') {
       const active = engine.getActivePlayer();
-      const firstAffordable = ITEM_LIST.find((it) => active.flux >= it.cost);
+      const stock = engine.currentShopStock?.length ? engine.currentShopStock : [];
+      const firstAffordable = stock.find((it) => active.flux >= (it.price ?? it.cost));
       engine.requestShopDecision(firstAffordable ? firstAffordable.id : null);
     }
   }
@@ -2392,13 +2434,15 @@ function broadcastTvStateToPhones(state) {
           pilots: localConfig.map((p, idx) => ({ id: idx, name: p.name, shape: p.shape, hat: p.hat || 'NONE', hex: p.hex, isBot: p.isBot }))
         }
       : null,
-    shopItems: ITEM_LIST.map((it) => ({
+    shopEconomy: engine.getShopEconomy?.()?.label || 'Rotating Stock',
+    shopItems: (engine.currentShopStock?.length ? engine.currentShopStock : []).map((it) => ({
       id: it.id,
       name: it.name,
       icon: it.icon,
       color: it.color,
+      tierLabel: it.tierLabel || '',
       desc: it.desc,
-      cost: Math.max(1, it.cost - shopDiscount)
+      cost: it.price ?? Math.max(3, it.cost - shopDiscount)
     })),
     players: (state.players?.length ? state.players : localConfig).map((p, idx) => ({
       id: p.id ?? idx,

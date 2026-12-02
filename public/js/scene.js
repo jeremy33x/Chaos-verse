@@ -374,6 +374,7 @@ export class ChaosScene {
     this._initEnvironment();
     this._initStarBeacon();
     this._initBossDrone();
+    this._initHostPip();
     this._initDiceMaterials();
     this._initPointerControls();
 
@@ -2541,6 +2542,162 @@ export class ChaosScene {
     }
   }
 
+  // ==================== 3D ANIMATED SHOW HOST MASCOT ("HOST PIP") ====================
+  _initHostPip() {
+    this.hostPipGroup = new THREE.Group();
+    this.hostPipGroup.visible = false;
+    this.hostPipTargetPos = new THREE.Vector3(0, 3.2, 0);
+    this.hostPipMood = 'hype';
+    this.hostPipTalking = false;
+
+    const whiteGloss = new THREE.MeshPhysicalMaterial({
+      color: 0xf8fafc,
+      roughness: 0.14,
+      metalness: 0.08,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08
+    });
+    const goldMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffd700,
+      emissive: 0xff9900,
+      emissiveIntensity: 0.35,
+      metalness: 0.85,
+      roughness: 0.16,
+      clearcoat: 0.9
+    });
+    const darkVisor = new THREE.MeshPhysicalMaterial({
+      color: 0x0b1224,
+      metalness: 0.45,
+      roughness: 0.08,
+      clearcoat: 1.0
+    });
+    const bowtieMat = new THREE.MeshPhysicalMaterial({
+      color: 0xff2a54,
+      emissive: 0xaa0022,
+      emissiveIntensity: 0.25,
+      roughness: 0.25,
+      clearcoat: 0.85
+    });
+
+    // Chunky floating capsule body + rounded broadcast TV head
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.36, 8, 16), whiteGloss);
+    torso.position.y = 0.2;
+    this.hostPipGroup.add(torso);
+
+    const goldBelt = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.06, 8, 22), goldMat);
+    goldBelt.rotation.x = Math.PI / 2;
+    goldBelt.position.y = 0.08;
+    this.hostPipGroup.add(goldBelt);
+
+    // Classic Game-Show Red Bow-Tie
+    const bowL = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.24, 4), bowtieMat);
+    bowL.rotation.z = -Math.PI / 2;
+    bowL.position.set(-0.14, 0.56, 0.4);
+    const bowR = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.24, 4), bowtieMat);
+    bowR.rotation.z = Math.PI / 2;
+    bowR.position.set(0.14, 0.56, 0.4);
+    const bowKnot = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 10), goldMat);
+    bowKnot.position.set(0, 0.56, 0.43);
+    this.hostPipGroup.add(bowL, bowR, bowKnot);
+
+    // Expressive Head Shell + Visor Screen
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.72, 0.72), whiteGloss);
+    head.position.y = 1.02;
+    this.hostPipGroup.add(head);
+
+    const headTrim = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.78, 0.58), goldMat);
+    headTrim.position.set(0, 1.02, -0.06);
+    this.hostPipGroup.add(headTrim);
+
+    const screen = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.54, 0.08), darkVisor);
+    screen.position.set(0, 1.02, 0.35);
+    this.hostPipGroup.add(screen);
+
+    this.hostPipEyeMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
+    this.hostPipEyeL = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 12), this.hostPipEyeMat);
+    this.hostPipEyeL.position.set(-0.2, 1.1, 0.4);
+    this.hostPipEyeR = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 12), this.hostPipEyeMat);
+    this.hostPipEyeR.position.set(0.2, 1.1, 0.4);
+    this.hostPipMouth = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.07, 0.04), this.hostPipEyeMat);
+    this.hostPipMouth.position.set(0, 0.89, 0.4);
+    this.hostPipGroup.add(this.hostPipEyeL, this.hostPipEyeR, this.hostPipMouth);
+
+    // Spinning Golden Broadcast Halo + Antenna Topper
+    const antStem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.32, 8), goldMat);
+    antStem.position.y = 1.54;
+    const antOrb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 12), new THREE.MeshBasicMaterial({ color: 0xffe600 }));
+    antOrb.position.y = 1.74;
+    this.hostPipHalo = new THREE.Mesh(
+      new THREE.TorusGeometry(0.56, 0.045, 8, 28),
+      new THREE.MeshBasicMaterial({ color: 0xffe600 })
+    );
+    this.hostPipHalo.rotation.x = Math.PI / 2;
+    this.hostPipHalo.position.y = 1.66;
+    this.hostPipGroup.add(antStem, antOrb, this.hostPipHalo);
+
+    // Waving Right Arm holding 3D Golden Broadcast Microphone
+    this.hostPipMicArm = new THREE.Group();
+    this.hostPipMicArm.position.set(0.56, 0.36, 0.08);
+    const armR = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.28, 6, 10), whiteGloss);
+    armR.rotation.z = -0.5;
+    armR.position.set(0.12, 0.06, 0.08);
+    const micHandle = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.045, 0.035, 0.36, 8),
+      new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.7, roughness: 0.3 })
+    );
+    micHandle.position.set(0.26, 0.24, 0.22);
+    micHandle.rotation.z = 0.22;
+    const micHead = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 12), goldMat);
+    micHead.position.set(0.22, 0.44, 0.22);
+    this.hostPipMicArm.add(armR, micHandle, micHead);
+    this.hostPipGroup.add(this.hostPipMicArm);
+
+    // Expressive Left Arm
+    this.hostPipLeftArm = new THREE.Group();
+    this.hostPipLeftArm.position.set(-0.56, 0.36, 0.06);
+    const armL = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.28, 6, 10), whiteGloss);
+    armL.rotation.z = 0.55;
+    armL.position.set(-0.12, 0.04, 0.06);
+    this.hostPipLeftArm.add(armL);
+    this.hostPipGroup.add(this.hostPipLeftArm);
+
+    // Glowing Hover Thruster Ring + Spotlight Glow
+    this.hostPipThruster = new THREE.Mesh(
+      new THREE.TorusGeometry(0.36, 0.055, 8, 22),
+      new THREE.MeshBasicMaterial({ color: 0x00e5ff })
+    );
+    this.hostPipThruster.rotation.x = Math.PI / 2;
+    this.hostPipThruster.position.y = -0.34;
+    const pipLight = new THREE.PointLight(0xffe600, 2.4, 12);
+    pipLight.position.set(0, 1.2, 0.8);
+    this.hostPipGroup.add(this.hostPipThruster, pipLight);
+
+    this.hostPipGroup.scale.setScalar(1.35);
+    this.scene.add(this.hostPipGroup);
+  }
+
+  showHostPipAt(pos, mood = 'hype', instant = false) {
+    if (!this.hostPipGroup) return;
+    this.hostPipMood = mood;
+    this.hostPipTalking = true;
+    this.hostPipTargetPos.set(pos.x, pos.y, pos.z);
+    if (this.hostPipEyeMat) {
+      const col = mood === 'drama' ? 0xff2a54 : mood === 'win' ? 0xffe600 : 0x00e5ff;
+      this.hostPipEyeMat.color.setHex(col);
+    }
+    if (!this.hostPipGroup.visible || instant) {
+      this.hostPipGroup.position.set(pos.x, pos.y + 4.5, pos.z);
+      this.hostPipGroup.scale.setScalar(0.1);
+      this.hostPipGroup.visible = true;
+    }
+  }
+
+  hideHostPip() {
+    if (!this.hostPipGroup) return;
+    this.hostPipGroup.visible = false;
+    this.hostPipTalking = false;
+  }
+
   syncFluxCaches(tileIdSet) {
     for (const [tileId, mesh] of this.fluxCacheMeshes.entries()) {
       if (!tileIdSet.has(tileId)) {
@@ -2741,11 +2898,11 @@ export class ChaosScene {
 
     const count = values.length;
     const cubes = values.map((val, idx) => {
-      const offsetX = count === 2 ? (idx === 0 ? -0.95 : 0.95) : 0;
+      const offsetX = count === 3 ? (idx - 1) * 1.45 : count === 2 ? (idx === 0 ? -0.95 : 0.95) : 0;
       const cube = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.25, 1.25), this.diceMaterials);
       const wire = new THREE.LineSegments(
         new THREE.EdgesGeometry(new THREE.BoxGeometry(1.29, 1.29, 1.29)),
-        new THREE.LineBasicMaterial({ color: count === 2 ? 0xffe600 : 0x00e5ff })
+        new THREE.LineBasicMaterial({ color: count >= 3 ? 0x00ffea : count === 2 ? 0xffe600 : 0x00e5ff })
       );
       cube.add(wire);
       cube.position.set(anchor.x + offsetX, anchor.y + 3.2, anchor.z);
@@ -3423,24 +3580,32 @@ export class ChaosScene {
     };
   }
 
-  playMatchIntro(starTileId, durationMs = 2600) {
+  playMatchIntro(starTileId, durationMs = 2900) {
     const t = this.board.tiles[starTileId] || this.board.tiles[0];
+    const hub = this.board.tiles[0] || { x: 0, y: 0, z: 0 };
     const wScale = this.board?.worldScale || 1.0;
-    const startDist = 42 * (0.6 + wScale * 0.4);
-    this.currentCamPos.set(-startDist * 0.45, 32 * (0.7 + wScale * 0.3), startDist);
+    const startDist = 36 * (0.6 + wScale * 0.4);
+    this.currentCamPos.set(-startDist * 0.45, 26 * (0.7 + wScale * 0.3), startDist);
 
-    const act1Dur = Math.round(durationMs * 0.5);
-    const act2Dur = Math.max(600, durationMs - act1Dur);
+    const act1Dur = Math.round(durationMs * 0.52);
+    const act2Dur = Math.max(700, durationMs - act1Dur);
 
-    // Act 1: Dramatic high sweeping fly-over across the sculpted 3D biome diorama!
+    // Act 1: 3D Host Pip swoops in over Crossroads Hub while all 4 heroes cheer!
+    this.showHostPipAt(new THREE.Vector3(hub.x, hub.y + 3.4, hub.z), 'hype', true);
+    this.playerVisuals.forEach((pv) => {
+      if (pv) pv.poseMode = 'celebrate';
+    });
     this.cinematicFocus = {
-      pos: new THREE.Vector3(0, 1.5, 0),
+      pos: new THREE.Vector3(hub.x, hub.y + 2.1, hub.z),
       startTime: performance.now(),
       endTime: performance.now() + act1Dur,
-      startYaw: -0.95
+      startYaw: -0.75,
+      dist: 12.5,
+      height: 5.0,
+      orbitRange: 1.0
     };
 
-    // Act 2: Swoop straight onto the First Chaos Star descending from the sky!
+    // Act 2: Host Pip zips over to the First Golden Star descending from the sky!
     const starOriginY = t.y;
     if (this.starGroup) {
       this.starGroup.position.set(t.x, starOriginY + 14, t.z);
@@ -3452,12 +3617,22 @@ export class ChaosScene {
       duration: act1Dur,
       update: () => {},
       done: () => {
-        if (this.minigameActive) return;
+        this.playerVisuals.forEach((pv) => {
+          if (pv) pv.poseMode = 'idle';
+        });
+        if (this.minigameActive) {
+          this.hideHostPip();
+          return;
+        }
+        this.showHostPipAt(new THREE.Vector3(t.x + 2.2, t.y + 3.2, t.z + 1.4), 'win');
         this.cinematicFocus = {
-          pos: new THREE.Vector3(t.x, t.y + 1.8, t.z),
+          pos: new THREE.Vector3(t.x, t.y + 2.0, t.z),
           startTime: performance.now(),
           endTime: performance.now() + act2Dur,
-          startYaw: this.userYaw + 0.35
+          startYaw: this.userYaw + 0.35,
+          dist: 11.5,
+          height: 5.2,
+          orbitRange: 1.05
         };
         this.activeAnimations.push({
           startTime: performance.now(),
@@ -3475,6 +3650,7 @@ export class ChaosScene {
             }
             this.spawnBurst(starTileId, 0xffe600, 34);
             this.spawnShockwave(starTileId, '#ffe600');
+            setTimeout(() => this.hideHostPip(), 380);
           }
         });
       }
@@ -4105,6 +4281,8 @@ export class ChaosScene {
     }
     this.clearMinigameGroup();
     this.clearHeroGear();
+    this.hideHostPip();
+    this.cinematicFocus = null;
     this.boardGroup.visible = true;
     this.landmarkGroup.visible = true;
     this.sceneryGroup.visible = true;
@@ -4171,7 +4349,8 @@ export class ChaosScene {
     const dur1 = Math.max(420, Math.round(1350 / pace));
     const dur2 = Math.max(380, Math.round(1150 / pace));
 
-    // Act 1: Golden Victory Spotlight Pillar + 720° Barrel-Spin Celebration Jump + Fireworks!
+    // Act 1: Golden Victory Spotlight Pillar + 3D Host Pip + 720° Barrel-Spin Celebration Jump + Fireworks!
+    this.showHostPipAt(new THREE.Vector3(starTile.x + 2.1, starTile.y + 2.7, starTile.z + 1.3), 'win', true);
     const spotMat = new THREE.MeshBasicMaterial({
       color: 0xffe600,
       transparent: true,
@@ -4230,6 +4409,7 @@ export class ChaosScene {
 
     // Act 2: Cinematic Pan to New Chaos Star Descending from the Sky!
     this.setStarTile(nextStarTileId, false);
+    this.showHostPipAt(new THREE.Vector3(nextTile.x + 2.2, nextTile.y + 3.0, nextTile.z + 1.2), 'hype');
     this.cinematicFocus = {
       pos: new THREE.Vector3(nextTile.x, nextTile.y + 1.6, nextTile.z),
       startTime: performance.now(),
@@ -4252,6 +4432,356 @@ export class ChaosScene {
           this.spawnBurst(nextStarTileId, 0xffe600, 36);
           this.spawnShockwave(nextStarTileId, '#ffe600');
           this.triggerShake(0.32, 0.22);
+          this.hideHostPip();
+          resolve();
+        }
+      });
+    });
+  }
+
+  // ==================== 3D CUTSCENE: BOARD -> MINI-GAME WARP BEAM ====================
+  async playBoardToMinigameCutscene(hexColor = '#ffe600', pace = 1.0) {
+    const dur = Math.max(520, Math.round(1650 / pace));
+    const accent = new THREE.Color(hexColor);
+    const hub = this.board.tiles[0] || { x: 0, y: 0, z: 0 };
+
+    // 3D Host Pip swoops above the board & activates a giant sky Showdown Warp Portal!
+    this.showHostPipAt(new THREE.Vector3(hub.x, hub.y + 4.2, hub.z), 'hype', true);
+
+    const portalGroup = new THREE.Group();
+    const outerRing = new THREE.Mesh(
+      new THREE.TorusGeometry(6.8, 0.28, 12, 40),
+      new THREE.MeshBasicMaterial({ color: accent })
+    );
+    outerRing.rotation.x = Math.PI / 2;
+    const innerRing = new THREE.Mesh(
+      new THREE.TorusGeometry(4.6, 0.16, 10, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffffff })
+    );
+    innerRing.rotation.x = Math.PI / 2;
+    portalGroup.add(outerRing, innerRing);
+    portalGroup.position.set(hub.x, hub.y + 13.5, hub.z);
+    portalGroup.scale.setScalar(0.1);
+    this.scene.add(portalGroup);
+
+    // Individual vertical neon tractor beams on every hero!
+    const beams = [];
+    const savedPos = [];
+    this.playerVisuals.forEach((pv) => {
+      if (!pv) return;
+      savedPos.push({ pv, y: pv.group.position.y, rotY: pv.group.rotation.y });
+      pv.poseMode = 'celebrate';
+      const bMat = new THREE.MeshBasicMaterial({
+        color: pv.color || accent,
+        transparent: true,
+        opacity: 0.34,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.35, 22, 16, 1, true), bMat);
+      beam.position.set(pv.group.position.x, pv.group.position.y + 11, pv.group.position.z);
+      this.scene.add(beam);
+      beams.push({ beam, mat: bMat });
+      this._spawnBurstAt(pv.group.position.clone().add(new THREE.Vector3(0, 1.2, 0)), pv.color || 0xffe600, 14);
+    });
+
+    this.cinematicFocus = {
+      pos: new THREE.Vector3(hub.x, hub.y + 4.8, hub.z),
+      startTime: performance.now(),
+      endTime: performance.now() + dur,
+      startYaw: this.userYaw,
+      dist: 17.5,
+      height: 7.5,
+      orbitRange: 1.35
+    };
+
+    await new Promise((resolve) => {
+      this.activeAnimations.push({
+        startTime: performance.now(),
+        duration: dur,
+        update: (t) => {
+          const portalEase = Math.min(1, t * 2.2);
+          portalGroup.scale.setScalar(0.1 + 0.9 * (1 - Math.pow(1 - portalEase, 3)));
+          outerRing.rotation.z = t * 8;
+          innerRing.rotation.z = -t * 12;
+
+          // At t > 0.35, all 4 heroes spin & rocket straight up into the Showdown Warp Portal!
+          const lift = t > 0.35 ? Math.pow((t - 0.35) / 0.65, 2.1) : 0;
+          savedPos.forEach(({ pv, y }) => {
+            pv.group.position.y = y + Math.sin(Math.min(1, t * 2.8) * Math.PI) * 1.1 + lift * 18;
+            pv.group.rotation.y += 0.22 + lift * 0.45;
+            const sc = Math.max(0.25, 1 - lift * 0.65);
+            pv.chassis.scale.set(sc, 1 + lift * 0.85, sc);
+          });
+          beams.forEach(({ mat }) => {
+            mat.opacity = 0.36 * (1 - t * 0.55);
+          });
+        },
+        done: () => {
+          this.scene.remove(portalGroup);
+          beams.forEach(({ beam, mat }) => {
+            this.scene.remove(beam);
+            beam.geometry.dispose();
+            mat.dispose();
+          });
+          savedPos.forEach(({ pv, y, rotY }) => {
+            pv.group.position.y = y;
+            pv.group.rotation.y = rotY;
+            pv.chassis.scale.setScalar(1);
+            pv.poseMode = 'idle';
+          });
+          this.hideHostPip();
+          resolve();
+        }
+      });
+    });
+  }
+
+  // ==================== 3D CUTSCENE: MINI-GAME WINNER SPOTLIGHT STAGE ====================
+  async playMinigameWinnerCutscene(winnerIdx = 0, hexColor = '#ffe600', pace = 1.0) {
+    const pv = this.playerVisuals[winnerIdx];
+    if (!pv) return;
+    const dur = Math.max(700, Math.round(2350 / pace));
+    const accent = new THREE.Color(hexColor);
+
+    // Freeze hero movement & clear combat tools so the winner shines cleanly on stage!
+    this.clearHeroGear();
+    this.playerVisuals.forEach((v, i) => {
+      if (!v) return;
+      v.runSpeed = 0;
+      v.airborne = false;
+      v.actionAnim = null;
+      v.poseMode = i === winnerIdx ? 'celebrate' : 'idle';
+    });
+
+    const stagePos = pv.group.position.clone();
+    const baseY = stagePos.y;
+
+    // Sculpted 3D Golden Winner Pedestal + Spotlight Pillar + Floating Spinning Trophy Cup!
+    const stageGrp = new THREE.Group();
+    stageGrp.position.set(stagePos.x, baseY, stagePos.z);
+
+    const pedMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffd700,
+      emissive: 0xff8800,
+      emissiveIntensity: 0.3,
+      metalness: 0.82,
+      roughness: 0.16,
+      clearcoat: 0.9
+    });
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.75, 0.9, 24), pedMat);
+    ped.position.y = 0.45;
+    const pedRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.62, 0.08, 10, 32),
+      new THREE.MeshBasicMaterial({ color: accent })
+    );
+    pedRing.rotation.x = Math.PI / 2;
+    pedRing.position.y = 0.92;
+
+    const spotMat = new THREE.MeshBasicMaterial({
+      color: 0xffe600,
+      transparent: true,
+      opacity: 0.22,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.4, 18, 22, 1, true), spotMat);
+    beam.position.y = 9;
+
+    // Miniature Spinning 3D Golden Trophy above the Winner
+    const cup = new THREE.Group();
+    const cupBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.22, 0.55, 16), pedMat);
+    const cupStem = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 0.28, 12), pedMat);
+    cupStem.position.y = -0.36;
+    const cupBase = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 0.12, 14), pedMat);
+    cupBase.position.y = -0.52;
+    cup.add(cupBowl, cupStem, cupBase);
+    cup.position.set(0, 3.65, 0);
+
+    stageGrp.add(ped, pedRing, beam, cup);
+    this.scene.add(stageGrp);
+
+    // 3D Host Pip swoops right beside the Champion cheering with the golden mic!
+    this.showHostPipAt(new THREE.Vector3(stagePos.x + 2.35, baseY + 2.0, stagePos.z + 0.9), 'win', true);
+
+    this.cinematicFocus = {
+      pos: new THREE.Vector3(stagePos.x + 0.55, baseY + 1.9, stagePos.z),
+      startTime: performance.now(),
+      endTime: performance.now() + dur,
+      startYaw: -0.35,
+      dist: 8.8,
+      height: 3.4,
+      orbitRange: 1.25
+    };
+
+    const fwColors = [0xffe600, 0x00e5ff, 0xff2a54, 0x00ff9d, 0xbd00ff];
+    let lastWave = -1;
+
+    await new Promise((resolve) => {
+      this.activeAnimations.push({
+        startTime: performance.now(),
+        duration: dur,
+        update: (t) => {
+          const rise = Math.min(1, t * 4);
+          stageGrp.scale.set(1, 0.05 + 0.95 * rise, 1);
+          const hop = Math.abs(Math.sin(t * Math.PI * 3.0)) * 1.15;
+          pv.group.position.y = baseY + 0.92 * rise + hop;
+          pv.group.rotation.y = t * Math.PI * 4;
+          cup.rotation.y = t * Math.PI * 6;
+          cup.position.y = 3.5 + Math.sin(t * Math.PI * 4) * 0.25;
+          spotMat.opacity = 0.25 * (1 - t * 0.35);
+
+          const wave = Math.floor(t * 4);
+          if (wave > lastWave) {
+            lastWave = wave;
+            this._spawnBurstAt(
+              new THREE.Vector3(
+                stagePos.x + (Math.random() - 0.5) * 4.2,
+                baseY + 3.2 + Math.random() * 1.6,
+                stagePos.z + (Math.random() - 0.5) * 4.2
+              ),
+              fwColors[wave % fwColors.length],
+              24
+            );
+          }
+        },
+        done: () => {
+          this.scene.remove(stageGrp);
+          pv.group.position.y = baseY;
+          pv.poseMode = 'idle';
+          this.hideHostPip();
+          resolve();
+        }
+      });
+    });
+  }
+
+  // ==================== 3D CUTSCENE: WORLD EVENT / VOLCANO / OVERDRIVE ====================
+  async playWorldEventCutscene({ focusTileId = 0, hexColor = '#00e5ff', mood = 'hype', pace = 1.0, secondStarTileId = null } = {}) {
+    const dur = Math.max(550, Math.round(1750 / pace));
+    const targetTile = this.board.tiles[secondStarTileId ?? focusTileId] || this.board.tiles[0] || { x: 0, y: 0, z: 0 };
+    const colHex = new THREE.Color(hexColor).getHex();
+
+    this.showHostPipAt(new THREE.Vector3(targetTile.x + 2.4, targetTile.y + 3.6, targetTile.z + 1.4), mood, true);
+    this.spawn3DShockwave({ x: targetTile.x, y: targetTile.y + 0.3, z: targetTile.z }, hexColor);
+    this._spawnBurstAt(new THREE.Vector3(targetTile.x, targetTile.y + 2.6, targetTile.z), colHex, 34);
+    if (mood === 'drama') this.triggerShake(0.5, 0.4);
+
+    if (secondStarTileId != null && this.starGroup2) {
+      this.setSecondStarTile(secondStarTileId, false);
+      this.starGroup2.position.set(targetTile.x, targetTile.y + 15, targetTile.z);
+    }
+
+    this.cinematicFocus = {
+      pos: new THREE.Vector3(targetTile.x, targetTile.y + 2.2, targetTile.z),
+      startTime: performance.now(),
+      endTime: performance.now() + dur,
+      startYaw: this.userYaw - 0.45,
+      dist: 15.5,
+      height: 7.2,
+      orbitRange: 1.2
+    };
+
+    let burst2Done = false;
+    await new Promise((resolve) => {
+      this.activeAnimations.push({
+        startTime: performance.now(),
+        duration: dur,
+        update: (t) => {
+          if (secondStarTileId != null && this.starGroup2) {
+            const ease = 1 - Math.pow(1 - t, 3);
+            this.starGroup2.position.set(targetTile.x, targetTile.y + (1 - ease) * 15, targetTile.z);
+          }
+          if (!burst2Done && t > 0.55) {
+            burst2Done = true;
+            this.spawn3DShockwave({ x: targetTile.x, y: targetTile.y + 0.4, z: targetTile.z }, hexColor);
+            this._spawnBurstAt(new THREE.Vector3(targetTile.x, targetTile.y + 3.0, targetTile.z), colHex, 28);
+          }
+        },
+        done: () => {
+          if (secondStarTileId != null && this.starGroup2) {
+            this.starGroup2.position.set(targetTile.x, targetTile.y, targetTile.z);
+          }
+          this.hideHostPip();
+          resolve();
+        }
+      });
+    });
+  }
+
+  // ==================== 3D CUTSCENE: OMNIBYTE BOSS DESCENT ====================
+  async playBossIntroCutscene(hexColor = '#ff2a54', pace = 1.0) {
+    const dur = Math.max(600, Math.round(1850 / pace));
+    if (this.bossGroup) {
+      this.bossGroup.visible = true;
+      this.bossGroup.position.set(0, 26, 0);
+    }
+    this.showHostPipAt(new THREE.Vector3(4.2, 8.2, 4.2), 'drama', true);
+    this.triggerShake(0.7, 0.55);
+    this.spawn3DShockwave({ x: 0, y: 0.6, z: 0 }, hexColor);
+
+    this.cinematicFocus = {
+      pos: new THREE.Vector3(0, 9.5, 0),
+      startTime: performance.now(),
+      endTime: performance.now() + dur,
+      startYaw: this.userYaw,
+      dist: 16.5,
+      height: 4.5,
+      orbitRange: 1.35
+    };
+
+    let slamDone = false;
+    await new Promise((resolve) => {
+      this.activeAnimations.push({
+        startTime: performance.now(),
+        duration: dur,
+        update: (t) => {
+          if (this.bossGroup) {
+            const ease = 1 - Math.pow(1 - Math.min(1, t * 1.4), 3);
+            this.bossGroup.position.y = 26 - ease * 15.4;
+          }
+          if (!slamDone && t > 0.65) {
+            slamDone = true;
+            this._spawnBurstAt(new THREE.Vector3(0, 10.6, 0), 0xff2a54, 44);
+            this.spawn3DShockwave({ x: 0, y: 1.2, z: 0 }, '#ff2a54');
+            this.triggerShake(0.6, 0.35);
+          }
+        },
+        done: () => {
+          if (this.bossGroup) this.bossGroup.position.y = 10.6;
+          this.hideHostPip();
+          resolve();
+        }
+      });
+    });
+  }
+
+  // ==================== 3D CUTSCENE: CHANCE TIME SPOTLIGHT ====================
+  async playChanceTimeIntroCutscene(pace = 1.0) {
+    const dur = Math.max(500, Math.round(1350 / pace));
+    const hub = this.board.tiles[0] || { x: 0, y: 0, z: 0 };
+    this.showHostPipAt(new THREE.Vector3(hub.x, hub.y + 3.4, hub.z), 'drama', true);
+    this.spawn3DShockwave({ x: hub.x, y: hub.y + 0.4, z: hub.z }, '#ffe600');
+    this._spawnBurstAt(new THREE.Vector3(hub.x, hub.y + 3.0, hub.z), 0xffe600, 36);
+    this._spawnBurstAt(new THREE.Vector3(hub.x, hub.y + 3.4, hub.z), 0xff00c8, 28);
+
+    this.cinematicFocus = {
+      pos: new THREE.Vector3(hub.x, hub.y + 2.6, hub.z),
+      startTime: performance.now(),
+      endTime: performance.now() + dur,
+      startYaw: this.userYaw,
+      dist: 10.5,
+      height: 4.0,
+      orbitRange: 1.4
+    };
+
+    await new Promise((resolve) => {
+      this.activeAnimations.push({
+        startTime: performance.now(),
+        duration: dur,
+        update: () => {},
+        done: () => {
+          this.hideHostPip();
           resolve();
         }
       });
@@ -5076,10 +5606,51 @@ export class ChaosScene {
     });
 
     if (this.bossGroup && this.bossGroup.visible) {
-      this.bossGroup.position.y = 10.6 + Math.sin(elapsed * 2.6) * 0.55;
+      if (this.bossGroup.position.y < 12.5) {
+        this.bossGroup.position.y = 10.6 + Math.sin(elapsed * 2.6) * 0.55;
+      }
       this.bossGroup.rotation.y = elapsed * 0.75;
       this.bossRingA.rotation.x = elapsed * 2.1;
       this.bossRingB.rotation.z = -elapsed * 1.8;
+    }
+
+    // Animate 3D Floating Show Host ("Host Pip") during live 3D Cutscenes!
+    if (this.hostPipGroup && this.hostPipGroup.visible) {
+      const bobY = Math.sin(elapsed * 4.8) * 0.24;
+      const tgt = this.hostPipTargetPos;
+      this.hostPipGroup.position.x = THREE.MathUtils.lerp(this.hostPipGroup.position.x, tgt.x, Math.min(1, dt * 6.5));
+      this.hostPipGroup.position.y = THREE.MathUtils.lerp(this.hostPipGroup.position.y, tgt.y + bobY, Math.min(1, dt * 6.5));
+      this.hostPipGroup.position.z = THREE.MathUtils.lerp(this.hostPipGroup.position.z, tgt.z, Math.min(1, dt * 6.5));
+      const sc = THREE.MathUtils.lerp(this.hostPipGroup.scale.x, 1.35, Math.min(1, dt * 9.0));
+      this.hostPipGroup.scale.setScalar(sc);
+
+      // Face camera warmly so Pip is always presenting directly to the TV audience!
+      const dx = this.camera.position.x - this.hostPipGroup.position.x;
+      const dz = this.camera.position.z - this.hostPipGroup.position.z;
+      this.hostPipGroup.rotation.y = Math.atan2(dx, dz);
+      this.hostPipGroup.rotation.z = Math.sin(elapsed * 3.6) * 0.08;
+
+      if (this.hostPipHalo) this.hostPipHalo.rotation.z = elapsed * 2.8;
+      if (this.hostPipThruster) {
+        const pulse = 0.92 + Math.sin(elapsed * 16) * 0.12;
+        this.hostPipThruster.scale.setScalar(pulse);
+      }
+      if (this.hostPipMicArm) {
+        this.hostPipMicArm.rotation.z = Math.sin(elapsed * (this.hostPipMood === 'win' ? 12 : 8.5)) * 0.38;
+        this.hostPipMicArm.rotation.x = -0.25 + Math.cos(elapsed * 7.5) * 0.2;
+      }
+      if (this.hostPipLeftArm) {
+        this.hostPipLeftArm.rotation.z = -Math.sin(elapsed * 7.2) * 0.34;
+      }
+      if (this.hostPipMouth) {
+        const talkH = this.hostPipTalking ? 0.65 + Math.abs(Math.sin(elapsed * 18)) * 1.7 : 0.7;
+        this.hostPipMouth.scale.set(this.hostPipMood === 'drama' ? 0.62 : 1.05, talkH, 1);
+      }
+      if (this.hostPipEyeL && this.hostPipEyeR) {
+        const blink = (elapsed % 3.4) > 3.28 ? 0.15 : (this.hostPipMood === 'drama' ? 1.32 : 1.0);
+        this.hostPipEyeL.scale.y = blink;
+        this.hostPipEyeR.scale.y = blink;
+      }
     }
 
     for (let i = this.shockwaves.length - 1; i >= 0; i--) {
@@ -5245,18 +5816,22 @@ export class ChaosScene {
     let targetLook = new THREE.Vector3(0, 0.5, 0);
     let desiredCam = new THREE.Vector3(0, 22, 34);
 
-    if (this.minigameActive && this.minigameCamera) {
-      desiredCam.copy(this.minigameCamera.pos);
-      targetLook.copy(this.minigameCamera.look);
-    } else if (this.cinematicFocus && now < this.cinematicFocus.endTime) {
-      const progress = (now - this.cinematicFocus.startTime) / (this.cinematicFocus.endTime - this.cinematicFocus.startTime);
-      const orbitYaw = this.cinematicFocus.startYaw + progress * 1.15;
+    if (this.cinematicFocus && now < this.cinematicFocus.endTime) {
+      const span = Math.max(1, this.cinematicFocus.endTime - this.cinematicFocus.startTime);
+      const progress = Math.max(0, Math.min(1, (now - this.cinematicFocus.startTime) / span));
+      const orbitYaw = this.cinematicFocus.startYaw + progress * (this.cinematicFocus.orbitRange ?? 1.15);
+      const cDist = this.cinematicFocus.dist ?? 11.5;
+      const cHeight = this.cinematicFocus.height ?? 5.8;
       targetLook.copy(this.cinematicFocus.pos);
       desiredCam.set(
-        targetLook.x + Math.sin(orbitYaw) * 11.5,
-        targetLook.y + 5.8,
-        targetLook.z + Math.cos(orbitYaw) * 11.5
+        targetLook.x + Math.sin(orbitYaw) * cDist,
+        targetLook.y + cHeight,
+        targetLook.z + Math.cos(orbitYaw) * cDist
       );
+    } else if (this.minigameActive && this.minigameCamera) {
+      this.cinematicFocus = null;
+      desiredCam.copy(this.minigameCamera.pos);
+      targetLook.copy(this.minigameCamera.look);
     } else {
       this.cinematicFocus = null;
       const camScale = this.board?.worldScale || 1.0;

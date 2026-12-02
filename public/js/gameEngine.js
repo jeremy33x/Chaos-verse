@@ -90,6 +90,7 @@ export class GameEngine {
       chaosFrenzy: false
     };
     this.currentBranchOptions = [];
+    this.currentShopStock = [];
 
     this.tileMines = new Map();
     this.fluxCaches = new Set();
@@ -264,6 +265,108 @@ export class GameEngine {
     return base + midnightBonus;
   }
 
+  getShopEconomy() {
+    let mult = 1.0;
+    const tags = [];
+    if (this.mutators?.highRoller) {
+      mult *= 1.45;
+      tags.push('High Roller');
+    }
+    if (this.overdriveActive) {
+      mult *= 1.25;
+      tags.push('2× Overdrive');
+    }
+    if (this.mutators?.alwaysDual) {
+      mult *= 1.15;
+      tags.push('2× Pace');
+    }
+    if (this.maxRounds <= 5) {
+      mult *= 1.12;
+      tags.push('Blitz');
+    } else if (this.maxRounds >= 15) {
+      mult *= 1.1;
+    }
+    if (this.board?.quirks?.sugarMarket && this.worldState?.candyMarket === 'SUGAR_RUSH') {
+      mult *= 1.2;
+      tags.push('Sugar Rush');
+    }
+    if (this.mutators?.cheapStars) {
+      mult *= 0.92;
+    }
+    const discount = this._getShopDiscount();
+    if (discount > 0) tags.push(`-${discount}⚡ Discount`);
+    return {
+      mult,
+      discount,
+      label: tags.length > 0 ? tags.join(' · ') : 'Standard Market'
+    };
+  }
+
+  getItemPrice(itemOrId) {
+    const item = typeof itemOrId === 'string' ? ITEMS[itemOrId] : itemOrId;
+    if (!item) return 99;
+    const econ = this.getShopEconomy();
+    const scaled = Math.round(item.cost * econ.mult) - econ.discount;
+    if (item.id === 'PHANTOM_CLAW') {
+      const starCost = this._getBaseStarCost();
+      const minHeist = this.mutators?.cheapStars ? Math.max(22, Math.round(starCost * 2.2)) : Math.max(26, Math.round(starCost * 1.55));
+      return Math.max(minHeist, scaled);
+    }
+    return Math.max(3, scaled);
+  }
+
+  _pickRandomDropItem() {
+    const pool = ITEM_LIST.filter((it) => it.tier !== 'legendary');
+    return pool[Math.floor(this.rand() * pool.length)] || ITEMS.DUAL_DICE;
+  }
+
+  _findPrevTile(tileId) {
+    const incoming = this.board.tiles.filter((t) => Array.isArray(t.next) && t.next.includes(tileId));
+    if (incoming.length > 0) return incoming[0].id;
+    return tileId > 0 ? tileId - 1 : 0;
+  }
+
+  _rollShopInventory(player) {
+    const pickFrom = (arr, usedIds) => {
+      const pool = arr.filter((it) => it && !usedIds.has(it.id));
+      if (pool.length === 0) return null;
+      const chosen = pool[Math.floor(this.rand() * pool.length)];
+      usedIds.add(chosen.id);
+      return chosen;
+    };
+
+    const used = new Set();
+    const commons = ITEM_LIST.filter((it) => it.tier === 'common');
+    const weapons = ITEM_LIST.filter((it) => it.tier === 'weapon');
+    const tacticals = ITEM_LIST.filter((it) => it.tier === 'tactical');
+    const rares = ITEM_LIST.filter((it) => it.tier === 'rare');
+
+    const stock = [];
+    const s1 = pickFrom(commons, used);
+    if (s1) stock.push(s1);
+    const s2 = pickFrom(weapons, used);
+    if (s2) stock.push(s2);
+    const s3 = pickFrom([...tacticals, ...commons], used);
+    if (s3) stock.push(s3);
+
+    // Slot 4 (Featured Rare): Legendary Star Siphon ONLY appears rarely (~15%), Round 3+, when a rival holds a Star!
+    const rivalHasStar = this.players.some(
+      (p) => p.id !== player.id && !this._areTeammates(player, p) && p.stars > 0
+    );
+    if (this.round >= 3 && rivalHasStar && this.rand() < 0.15) {
+      stock.push(ITEMS.PHANTOM_CLAW);
+      used.add('PHANTOM_CLAW');
+    } else {
+      const s4 = pickFrom([...rares, ...tacticals, ...weapons], used);
+      if (s4) stock.push(s4);
+    }
+
+    return stock.map((it) => ({
+      ...it,
+      price: this.getItemPrice(it)
+    }));
+  }
+
   _getStarCost(player) {
     const base = this._getBaseStarCost();
     return player?.starDiscount ? Math.min(base, DISCOUNT_STAR_COST) : base;
@@ -360,6 +463,7 @@ export class GameEngine {
       [this.minigameOrder[i], this.minigameOrder[j]] = [this.minigameOrder[j], this.minigameOrder[i]];
     }
     this.currentBranchOptions = [];
+    this.currentShopStock = [];
     this.tileMines = new Map();
     this.fluxCaches = new Set();
     this.usedHiddenTiles = new Set();
@@ -377,7 +481,7 @@ export class GameEngine {
 
     this.players = players.map((p, idx) => {
       const startItems = this.mutators.highRoller
-        ? ['DUAL_DICE', ITEM_LIST[Math.floor(this.rand() * ITEM_LIST.length)].id]
+        ? ['DUAL_DICE', this._pickRandomDropItem().id]
         : ['DUAL_DICE'];
       return {
         id: idx,
@@ -402,6 +506,7 @@ export class GameEngine {
         stars: 0,
         hasShield: p.shape === 'sentinel',
         starDiscount: false,
+        frozenTurns: 0,
         items: startItems,
         stats: {
           totalFluxEarned: startFlux,
@@ -430,7 +535,7 @@ export class GameEngine {
     this.scene.initPlayers(this.players);
     this.scene.setStarTile(this.starTileId, true);
     this.scene.setCameraMode('follow');
-    this.scene.playMatchIntro?.(this.starTileId, 2500);
+    this.scene.playMatchIntro?.(this.starTileId, 2900);
     this.scene.highlightBranches([]);
     sfx.setBiome(this.board.biome);
     sfx.setMusicMode('board');
@@ -439,11 +544,15 @@ export class GameEngine {
     this.ui.clearLog();
     const modeTag = this.teamMode ? '2v2 TEAM BATTLE' : 'MATCH LIVE';
     this.ui.showBanner(`${this.board.name} — ${modeTag}!`, this.board.accent || '#ffe600');
+    this.ui.setCutsceneMode?.(true, `🎬 ${this.board.name.toUpperCase()}`, this.board.accent || '#ffe600');
     this.ui.hostSpeak?.(
       `Welcome to ${this.board.name}! ${this.teamMode ? 'Team Alpha vs. Team Omega — ' : ''}Grab those Golden Stars and watch out for traps — let's roll!`,
       'hype',
-      4200
+      3800
     );
+    setTimeout(() => {
+      if (this.sessionId === sid) this.ui.setCutsceneMode?.(false);
+    }, 2850);
     sfx.announce(`Welcome to ${this.board.shortName || this.board.name}! ${this.teamMode ? '2 versus 2 Team Battle!' : 'Let the chaos begin!'}`);
     this.ui.log(`Arena: ${this.board.name} (${maxRounds} rounds${this.teamMode ? ' · 2v2 Teams' : ''}).`, '#00e5ff');
     this.ui.log(`Gimmick: ${this.board.gimmick}`, '#00ffea');
@@ -542,6 +651,7 @@ export class GameEngine {
     if (this.minigameOrder.length === 0) this.minigameOrder = [...MINIGAME_ROSTER];
 
     this.currentBranchOptions = [];
+    this.currentShopStock = [];
     this.tileMines = new Map(Array.isArray(save.tileMines) ? save.tileMines : []);
     this.fluxCaches = new Set(Array.isArray(save.fluxCaches) ? save.fluxCaches : []);
     this.usedHiddenTiles = new Set();
@@ -1018,20 +1128,38 @@ export class GameEngine {
 
       const precIdx = bot.items.indexOf('PRECISION_DIE');
       const dualIdx = bot.items.indexOf('DUAL_DICE');
+      const tripleIdx = bot.items.indexOf('TRIPLE_TURBO');
+      const shieldIdx = bot.items.indexOf('NEON_SHIELD');
       const mineIdx = bot.items.indexOf('EMP_MINE');
       const siphonIdx = bot.items.indexOf('FLUX_SIPHON');
+      const magnetIdx = bot.items.indexOf('VAULT_MAGNET');
+      const cryoIdx = bot.items.indexOf('CRYO_SHACKLE');
+      const cannonIdx = bot.items.indexOf('PLASMA_CANNON');
+      const starWarpIdx = bot.items.indexOf('STAR_WARP');
       const swapIdx = bot.items.indexOf('WARP_SWAP');
       const clawIdx = bot.items.indexOf('PHANTOM_CLAW');
       const rivalHasStar = this.players.some((p) => p.id !== bot.id && !this._areTeammates(bot, p) && p.stars > 0);
 
       if (clawIdx !== -1 && rivalHasStar) {
         await this._executeUseItem(clawIdx, null, sid);
+      } else if (starWarpIdx !== -1 && distToStar > 6 && bot.flux >= starCost - 3) {
+        await this._executeUseItem(starWarpIdx, null, sid);
       } else if (precIdx !== -1 && distToStar >= 1 && distToStar <= 6 && bot.flux >= starCost) {
         await this._executeUseItem(precIdx, distToStar, sid);
+      } else if (cannonIdx !== -1 && this.rand() < 0.78) {
+        await this._executeUseItem(cannonIdx, null, sid);
+      } else if (cryoIdx !== -1 && this.rand() < 0.72) {
+        await this._executeUseItem(cryoIdx, null, sid);
+      } else if (magnetIdx !== -1) {
+        await this._executeUseItem(magnetIdx, null, sid);
+      } else if (shieldIdx !== -1 && !bot.hasShield) {
+        await this._executeUseItem(shieldIdx, null, sid);
       } else if (siphonIdx !== -1 && bot.flux < starCost) {
         await this._executeUseItem(siphonIdx, null, sid);
       } else if (swapIdx !== -1 && distToStar > 9) {
         await this._executeUseItem(swapIdx, null, sid);
+      } else if (tripleIdx !== -1 && distToStar >= 8) {
+        await this._executeUseItem(tripleIdx, null, sid);
       } else if (mineIdx !== -1 && this.board.tiles[bot.tileId].type !== 'NEXUS' && !this.tileMines.has(bot.tileId)) {
         await this._executeUseItem(mineIdx, null, sid);
       } else if (dualIdx !== -1 && distToStar >= 6 && this.rand() < 0.7) {
@@ -1064,6 +1192,31 @@ export class GameEngine {
         this.ui.log(`${player.name} armed Dual Dice (2d6 roll)!`, '#00e5ff');
         break;
 
+      case 'TRIPLE_TURBO':
+        this.activeRollMod = { type: 'TRIPLE' };
+        this.scene.setWaitingDice?.(player.id, true, true);
+        sfx.boost();
+        this.scene.spawnBurst(player.tileId, 0x00ffea, 24);
+        this.scene.spawnFloatingText(player.tileId, '🚀 3× ROCKET DICE!', '#00ffea', player.id);
+        this.ui.showBanner(`${player.name}: TRIPLE ROCKET (3d6)!`, '#00ffea');
+        this.ui.log(`🚀 ${player.name} ignited Triple Rocket (3d6 — 3 to 18 spaces)!`, '#00ffea');
+        break;
+
+      case 'NEON_SHIELD':
+        if (player.hasShield) {
+          this._addFlux(player, 5, player.tileId);
+          this.ui.log(`🛡️ ${player.name} already had a Shield — overcharged for +5⚡ Flux!`, '#38bdf8');
+        } else {
+          player.hasShield = true;
+          this.scene.updateShields(this.players);
+          sfx.bonus();
+          this.scene.spawnBurst(player.tileId, 0x38bdf8, 22);
+          this.scene.spawnFloatingText(player.tileId, '🛡️ SHIELD UP!', '#38bdf8', player.id);
+          this.ui.showBanner(`🛡️ ${player.name}: AEGIS SHIELD ACTIVATED!`, '#38bdf8');
+          this.ui.log(`🛡️ ${player.name} raised an Aegis Shield (blocks Traps, Mines, Weapons & Star Heists)!`, '#38bdf8');
+        }
+        break;
+
       case 'PRECISION_DIE': {
         const val = Math.max(1, Math.min(6, Number(precisionValue) || 6));
         this.activeRollMod = { type: 'PRECISION', value: val };
@@ -1082,6 +1235,28 @@ export class GameEngine {
         this.ui.log(`${player.name} planted a 3D EMP Mine on tile #${player.tileId}!`, '#ff2a54');
         break;
 
+      case 'VAULT_MAGNET': {
+        const amt = this.overdriveActive || this.mutators?.highRoller ? 4 : 3;
+        let total = 0;
+        this.players.forEach((other) => {
+          if (other.id === player.id || this._areTeammates(player, other)) return;
+          if (other.hasShield) {
+            other.hasShield = false;
+            this.scene.updateShields(this.players);
+            this.scene.spawnFloatingText(other.tileId, '🛡️ BLOCKED!', '#00e5ff', other.id);
+          } else {
+            total += this._addFlux(other, -amt, other.tileId);
+          }
+        });
+        if (total > 0) this._addFlux(player, total, player.tileId);
+        sfx.bonus();
+        this.scene.spawnFluxOrbs?.(player.tileId, Math.min(14, Math.max(6, total)));
+        this.scene.spawnShockwave(player.tileId, '#facc15');
+        this.ui.showBanner(`💰 VAULT MAGNET: ${player.name} PULLED +${total}⚡!`, '#facc15');
+        this.ui.log(`💰 ${player.name} activated Vault Magnet and drained ${total}⚡ total from rivals!`, '#facc15');
+        break;
+      }
+
       case 'FLUX_SIPHON': {
         const rivals = this.players
           .filter((p) => p.id !== player.id && !this._areTeammates(player, p))
@@ -1095,13 +1270,96 @@ export class GameEngine {
           this.scene.spawnFloatingText(target.tileId, '🛡️ BLOCKED!', '#00e5ff', target.id);
           this.ui.log(`${target.name}'s Shield blocked ${player.name}'s Flux Siphon!`, '#00e5ff');
         } else {
-          const stolen = this._addFlux(target, -5, target.tileId);
+          const stolen = this._addFlux(target, -6, target.tileId);
           if (stolen > 0) this._addFlux(player, stolen, player.tileId);
           this.scene.triggerShake(0.32, 0.25);
           this.ui.log(`${player.name} siphoned ${stolen}⚡ Flux from ${target.name}!`, '#00ff9d');
           await this.scene.playSiphonBeamCutscene?.(target.id, player.id, '#00ff9d', false, this.hostFastForward ? 3.2 : 1.0);
           if (sid !== this.sessionId) return;
         }
+        break;
+      }
+
+      case 'CRYO_SHACKLE': {
+        const rivals = this.players
+          .filter((p) => p.id !== player.id && !this._areTeammates(player, p))
+          .sort(
+            (a, b) =>
+              shortestDistance(this.board, a.tileId, this.starTileId) -
+              shortestDistance(this.board, b.tileId, this.starTileId)
+          );
+        const target = rivals[0];
+        if (!target) break;
+        if (target.hasShield) {
+          target.hasShield = false;
+          this.scene.updateShields(this.players);
+          sfx.shieldBlock();
+          this.scene.spawnFloatingText(target.tileId, '🛡️ ICE BLOCKED!', '#00e5ff', target.id);
+          this.ui.log(`🛡️ ${target.name}'s Shield blocked ${player.name}'s Cryo Shackle!`, '#00e5ff');
+        } else {
+          target.frozenTurns = 1;
+          sfx.trap();
+          this.scene.spawnBurst(target.tileId, 0x7dd3fc, 28);
+          this.scene.spawnShockwave(target.tileId, '#7dd3fc');
+          this.scene.spawnFloatingText(target.tileId, '❄️ FROZEN (MAX 3)!', '#7dd3fc', target.id);
+          this.ui.showBanner(`❄️ ${player.name} FROZE ${target.name}'S NEXT ROLL!`, '#7dd3fc');
+          this.ui.log(`❄️ CRYO SHACKLE: ${player.name} froze ${target.name} — their next roll is halved (max 3)!`, '#7dd3fc');
+          await this.scene.playSiphonBeamCutscene?.(player.id, target.id, '#7dd3fc', false, this.hostFastForward ? 3.2 : 1.0);
+          if (sid !== this.sessionId) return;
+        }
+        break;
+      }
+
+      case 'PLASMA_CANNON': {
+        const rivals = this.players
+          .filter((p) => p.id !== player.id && !this._areTeammates(player, p))
+          .sort((a, b) => b.stars - a.stars || b.flux - a.flux);
+        const target = rivals[0];
+        if (!target) break;
+        if (target.hasShield) {
+          target.hasShield = false;
+          this.scene.updateShields(this.players);
+          sfx.shieldBlock();
+          this.scene.spawnBurst(target.tileId, 0x00e5ff, 26);
+          this.scene.spawnFloatingText(target.tileId, '🛡️ BLAST BLOCKED!', '#00e5ff', target.id);
+          this.ui.showBanner(`🛡️ ${target.name}'S SHIELD DEFLECTED PLASMA CANNON!`, '#00e5ff');
+          this.ui.log(`🛡️ ${target.name}'s Shield deflected ${player.name}'s Plasma Cannon!`, '#00e5ff');
+        } else {
+          const loss = this._addFlux(target, -8, target.tileId);
+          target.tileId = this._findPrevTile(this._findPrevTile(target.tileId));
+          sfx.mineExplode();
+          this.scene.triggerShake(0.6, 0.42);
+          this.scene.spawnBurst(target.tileId, 0xff5e00, 34);
+          this.scene.spawnShockwave(target.tileId, '#ff5e00');
+          this.scene.spawnFloatingText(target.tileId, `🔫 -${loss}⚡ & -2 TILES!`, '#ff5e00', target.id);
+          this.ui.showBanner(`🔫 PLASMA CANNON BLASTED ${target.name} (-${loss}⚡ & -2 SPACES)!`, '#ff5e00');
+          this.ui.log(`🔫 PLASMA CANNON: ${player.name} blasted ${target.name} for -${loss}⚡ Flux & knocked them back 2 tiles!`, '#ff5e00');
+          await this.scene.playSiphonBeamCutscene?.(player.id, target.id, '#ff5e00', false, this.hostFastForward ? 3.2 : 1.0);
+          if (sid !== this.sessionId) return;
+          this.scene.syncAllPositions(this.players);
+        }
+        break;
+      }
+
+      case 'STAR_WARP': {
+        let targetTile = 0;
+        let bestScore = Infinity;
+        this.board.tiles.forEach((t) => {
+          const d = shortestDistance(this.board, t.id, this.starTileId);
+          if (d >= 2 && d <= 4 && d < bestScore) {
+            bestScore = d;
+            targetTile = t.id;
+          }
+        });
+        player.tileId = targetTile;
+        sfx.portal();
+        this.scene.triggerShake(0.35, 0.28);
+        this.ui.showBanner(`🌟 ${player.name} WARPED RIGHT BEHIND THE STAR!`, '#ffe600');
+        this.ui.log(`🌟 STAR WARP PIPE: ${player.name} warped ${bestScore} space(s) behind the Chaos Star!`, '#ffe600');
+        await this.scene.teleportPlayer(player.id, targetTile);
+        if (sid !== this.sessionId) return;
+        this.scene.syncAllPositions(this.players);
+        this.scene.spawnShockwave(targetTile, '#ffe600');
         break;
       }
 
@@ -1121,7 +1379,7 @@ export class GameEngine {
         sfx.portal();
         this.scene.triggerShake(0.35, 0.3);
         this.ui.showBanner(`🌀 WARP SWAP WITH ${target.name}!`, '#bd00ff');
-        this.ui.log(`${player.name} used Warp Core to swap spots with ${target.name}!`, '#bd00ff');
+        this.ui.log(`${player.name} used Warp Swap to trade spots with ${target.name}!`, '#bd00ff');
         await Promise.all([
           this.scene.teleportPlayer(player.id, player.tileId),
           this.scene.teleportPlayer(target.id, target.tileId)
@@ -1159,6 +1417,11 @@ export class GameEngine {
           this.scene.spawnFloatingText(player.tileId, '+1 ★ HEIST!', '#ffe600', player.id);
           this.scene.updateLeaderCrown?.(this.players);
           this.ui.showBanner(`🪝 STAR HEIST! ${player.name} STOLE ★ FROM ${target.name}!`, '#ff00c8');
+          this.ui.hostSpeak?.(
+            `STOP THE PRESSES! ${player.name} just pulled off a LEGENDARY STAR HEIST straight off ${target.name}!`,
+            'drama',
+            3800
+          );
           this.ui.log(`🪝 STAR SIPHON: ${player.name} stole 1 ★ Chaos Star from ${target.name}!`, '#ff00c8');
           await this.scene.playSiphonBeamCutscene?.(target.id, player.id, '#ff00c8', true, this.hostFastForward ? 3.2 : 1.0);
           if (sid !== this.sessionId) return;
@@ -1179,20 +1442,37 @@ export class GameEngine {
     let diceValues;
     if (this.activeRollMod?.type === 'PRECISION') {
       diceValues = [this.activeRollMod.value];
+    } else if (this.activeRollMod?.type === 'TRIPLE') {
+      diceValues = [
+        1 + Math.floor(this.rand() * 6),
+        1 + Math.floor(this.rand() * 6),
+        1 + Math.floor(this.rand() * 6)
+      ];
     } else if (this.activeRollMod?.type === 'DUAL' || this.mutators?.alwaysDual) {
       diceValues = [1 + Math.floor(this.rand() * 6), 1 + Math.floor(this.rand() * 6)];
     } else {
       diceValues = [1 + Math.floor(this.rand() * 6)];
     }
 
-    const totalRoll = diceValues.reduce((a, b) => a + b, 0);
+    let totalRoll = diceValues.reduce((a, b) => a + b, 0);
+    const wasFrozen = (player.frozenTurns || 0) > 0;
+    if (wasFrozen) {
+      player.frozenTurns = 0;
+      totalRoll = Math.max(1, Math.min(3, Math.ceil(totalRoll / 2)));
+      diceValues = [totalRoll];
+    }
     this.activeRollMod = null;
 
     const dicePace = this._getAnimPace(player.isBot ? 'ai' : 'move');
     const dice3DPromise = this.scene.rollDice3D(diceValues, player.id, Math.round(1080 / dicePace));
 
     for (let i = 0; i < 8; i++) {
-      const preview = diceValues.length === 2 ? 2 + Math.floor(Math.random() * 11) : 1 + Math.floor(Math.random() * 6);
+      const preview =
+        diceValues.length === 3
+          ? 3 + Math.floor(Math.random() * 16)
+          : diceValues.length === 2
+          ? 2 + Math.floor(Math.random() * 11)
+          : 1 + Math.floor(Math.random() * 6);
       this.ui.showDiceValue(preview, true);
       sfx.diceTick();
       if (!(await this._sleep(100, sid, player.isBot ? 'ai' : 'move'))) return;
@@ -1201,13 +1481,18 @@ export class GameEngine {
     await dice3DPromise;
     if (sid !== this.sessionId) return;
 
+    if (wasFrozen) {
+      this.scene.spawnFloatingText(player.tileId, `❄️ FROZEN → ${totalRoll}`, '#7dd3fc', player.id);
+      this.ui.log(`❄️ ${player.name}'s Cryo Shackle halved their roll to ${totalRoll}!`, '#7dd3fc');
+    }
+
     this.lastDiceValue = totalRoll;
     player.stats.totalDiceSum += totalRoll;
     player.stats.rollsCount += 1;
     this.ui.showDiceValue(totalRoll, false);
     sfx.diceLand(Math.min(6, totalRoll));
 
-    const rollText = diceValues.length === 2 ? `${diceValues[0]} + ${diceValues[1]} = ${totalRoll}` : `${totalRoll}`;
+    const rollText = diceValues.length > 1 ? `${diceValues.join(' + ')} = ${totalRoll}` : `${totalRoll}`;
     this.ui.log(`${player.name} rolled ${rollText}!`, player.hex);
 
     // FROST SUMMIT Quirk: Snowball Boost (+2 extra spaces on low 1–2 rolls!) & Blizzard Glide (+1 on all rolls!)
@@ -1312,6 +1597,7 @@ export class GameEngine {
 
     if (sid !== this.sessionId) return null;
     this.currentBranchOptions = [];
+    this.currentShopStock = [];
     this.scene.highlightBranches([]);
     const picked = branchOptions.find((o) => o.targetId === chosenTileId);
     this.ui.log(`${player.name} locked onto ${picked?.label || 'the circuit'}.`, picked?.color || '#00e5ff');
@@ -1379,7 +1665,9 @@ export class GameEngine {
 
       if (!isSecondStar && this.scene.playStarCelebrationCutscene) {
         const pace = this.hostFastForward ? 3.2 : 1.0;
+        this.ui.setCutsceneMode?.(true, `★ ${player.name} CAPTURED A GOLDEN STAR!`, '#ffe600');
         await this.scene.playStarCelebrationCutscene(player.id, oldStarTileId, nextStar, pace);
+        this.ui.setCutsceneMode?.(false);
       } else {
         if (!isSecondStar) this.scene.setStarTile(this.starTileId, true);
         await this._sleep(1600, sid, 'transition');
@@ -1390,10 +1678,16 @@ export class GameEngine {
   }
 
   async _promptCyberShop(player, sid) {
-    const discount = this._getShopDiscount();
-    const minCost = Math.max(1, 6 - discount);
-    if (player.items.length >= MAX_ITEMS || player.flux < minCost) return;
+    if (player.items.length >= MAX_ITEMS) return;
+    const stock = this._rollShopInventory(player);
+    const cheapest = Math.min(...stock.map((s) => s.price));
+    if (player.flux < cheapest) {
+      this.scene.spawnFloatingText(player.tileId, `SHOP (NEED ${cheapest}⚡)`, '#94a3b8', player.id);
+      return;
+    }
 
+    this.currentShopStock = stock;
+    const econ = this.getShopEconomy();
     this.phase = 'WAIT_SHOP';
     sfx.shopOpen();
     this.scene.focusShopTile?.(player.tileId);
@@ -1402,12 +1696,12 @@ export class GameEngine {
     let boughtId = null;
     if (player.isBot) {
       if (!(await this._sleep(820, sid, 'ai'))) return;
-      const affordable = ITEM_LIST.filter((it) => player.flux >= Math.max(1, it.cost - discount) + 7);
+      const affordable = stock.filter((it) => player.flux >= it.price + 6);
       if (affordable.length > 0 && this.rand() < 0.72) {
         boughtId = affordable[Math.floor(this.rand() * affordable.length)].id;
       }
     } else {
-      this.ui.showShopModal(player, this.canLocalControl(player), discount);
+      this.ui.showShopModal(player, this.canLocalControl(player), econ.discount, stock, econ);
       boughtId = await new Promise((resolve) => {
         this._pendingShopResolver = resolve;
       });
@@ -1415,11 +1709,13 @@ export class GameEngine {
       this.ui.hideShopModal();
     }
 
+    const stockedEntry = stock.find((s) => s.id === boughtId);
+    this.currentShopStock = [];
     if (sid !== this.sessionId) return;
 
-    if (boughtId && ITEMS[boughtId] && player.items.length < MAX_ITEMS) {
+    if (stockedEntry && ITEMS[boughtId] && player.items.length < MAX_ITEMS) {
       const it = ITEMS[boughtId];
-      const finalCost = Math.max(1, it.cost - discount);
+      const finalCost = stockedEntry.price;
       if (player.flux >= finalCost) {
         player.flux -= finalCost;
         player.items.push(it.id);
@@ -1453,7 +1749,7 @@ export class GameEngine {
       sfx.mineExplode();
       this.scene.triggerShake(0.65, 0.45);
       this.scene.spawnBurst(tileId, 0xff2a54, 38);
-      const loss = this._addFlux(player, -5, tileId);
+      const loss = this._addFlux(player, -6, tileId);
       player.stats.trapsHit += 1;
       this.ui.showBanner(`💥 EMP MINE DETONATED! -${loss}⚡`, '#ff2a54');
       this.ui.log(`${player.name} triggered ${owner?.name || 'an'} EMP Mine (-${loss}⚡)!`, '#ff2a54');
@@ -1810,7 +2106,7 @@ export class GameEngine {
 
           // CLASSIC v1.0 Quirk: Warp Portals drop a FREE tactical item!
           if (this.board.quirks?.portalItemDrop && player.items.length < MAX_ITEMS) {
-            const drop = ITEM_LIST[Math.floor(this.rand() * ITEM_LIST.length)];
+            const drop = this._pickRandomDropItem();
             player.items.push(drop.id);
             this.scene.spawnFloatingText(tile.id, `+${drop.icon} LOOT!`, drop.color, player.id);
             this.ui.log(`💠 PORTAL LOOT: ${player.name} picked up a free ${drop.icon} ${drop.name}!`, drop.color);
@@ -1956,7 +2252,7 @@ export class GameEngine {
         break;
 
       case 'FREE_ITEM_DROP': {
-        const drop = ITEM_LIST[Math.floor(this.rand() * ITEM_LIST.length)];
+        const drop = this._pickRandomDropItem();
         if (player.items.length < MAX_ITEMS) {
           player.items.push(drop.id);
           outcomeText = `${player.name} received a free ${drop.icon} ${drop.name}!`;
@@ -1997,11 +2293,20 @@ export class GameEngine {
     this.scene.triggerShake(0.42, 0.32);
     this.scene.focusChaosTile?.(initiator.tileId);
     this.scene.spawnBurst(initiator.tileId, 0xff00c8, 36);
+    this.ui.setCutsceneMode?.(true, '🎰 CHANCE TIME!', '#ff00c8');
     this.ui.hostSpeak?.(
       `OH NO YOU DIDN'T! ${initiator.name} just triggered CHANCE TIME — friendships are officially on the line!`,
       'drama',
       3800
     );
+    if (this.scene.playChanceTimeIntroCutscene) {
+      await this.scene.playChanceTimeIntroCutscene(this.hostFastForward ? 3.2 : 1.0);
+      if (sid !== this.sessionId) {
+        this.ui.setCutsceneMode?.(false);
+        return;
+      }
+    }
+    this.ui.setCutsceneMode?.(false);
 
     const leftIdx = Math.floor(this.rand() * this.players.length);
     const left = this.players[leftIdx];
@@ -2103,9 +2408,20 @@ export class GameEngine {
     // Live Per-World Dynamic Board Mechanic (All 8 Worlds have unique round-boundary world events!)
     await this._processWorldRoundEvent(sid);
     if (sid !== this.sessionId) return;
-    const wb = this._getWorldEventBadge?.();
-    if (wb?.text) {
-      this.ui.hostSpeak?.(`WORLD UPDATE on ${this.board.shortName || this.board.name}: ${wb.text} — stay sharp, heroes!`, 'hype', 3400);
+    const wm = this.getWorldEventMeta?.();
+    if (wm?.badge) {
+      this.ui.setCutsceneMode?.(true, `🌍 ${wm.badge}`, wm.color || '#00e5ff');
+      this.ui.hostSpeak?.(`WORLD EVENT on ${this.board.shortName || this.board.name}: ${wm.badge} — stay sharp, heroes!`, 'hype', 3400);
+      if (this.scene.playWorldEventCutscene) {
+        await this.scene.playWorldEventCutscene({
+          focusTileId: 0,
+          hexColor: wm.color || '#00e5ff',
+          mood: 'hype',
+          pace: this.hostFastForward ? 3.2 : 1.0
+        });
+      }
+      this.ui.setCutsceneMode?.(false);
+      if (sid !== this.sessionId) return;
     }
 
     // Trigger OMNIBYTE Boss World Event on Round 4 & Round 8 (or Round 3 on 5-round Blitz)!
@@ -2145,14 +2461,29 @@ export class GameEngine {
       }
 
       this.ui.showBanner('⚡ CHAOS OVERDRIVE — 2× FLUX & DOUBLE STARS! ⚡', '#ff2a54');
-      // Mario Party Final-Stretch Climax: Spawn a 2nd Golden Star on the board!
+      // Mario Party Final-Stretch Climax: Spawn a 2nd Golden Star on the board with a full 3D cutscene!
       this.secondStarTileId = this._pickNextStarTile(this.starTileId);
       this.scene.setSecondStarTile?.(this.secondStarTileId, true);
+      this.ui.setCutsceneMode?.(true, '🔥 FINAL OVERDRIVE — DOUBLE STARS!', '#ff2a54');
       this.ui.hostSpeak?.(
         `FINAL STRETCH! We're dropping a SECOND Golden Star onto ${this.board.name} AND doubling every Flux payout — pure mayhem!`,
         'drama',
         4400
       );
+      if (this.scene.playWorldEventCutscene) {
+        await this.scene.playWorldEventCutscene({
+          focusTileId: this.secondStarTileId,
+          hexColor: '#ff2a54',
+          mood: 'drama',
+          pace: this.hostFastForward ? 3.2 : 1.0,
+          secondStarTileId: this.secondStarTileId
+        });
+        if (sid !== this.sessionId) {
+          this.ui.setCutsceneMode?.(false);
+          return;
+        }
+      }
+      this.ui.setCutsceneMode?.(false);
       this.ui.showChaosCard(
         { name: 'OVERDRIVE' },
         { icon: '🔥', title: 'FINAL OVERDRIVE — DOUBLE STARS!', color: '#ff2a54' },
@@ -2399,7 +2730,7 @@ export class GameEngine {
         let lootMsg = '';
         if (underdog) {
           if (underdog.items.length < MAX_ITEMS) {
-            const drop = ITEM_LIST[Math.floor(this.rand() * ITEM_LIST.length)];
+            const drop = this._pickRandomDropItem();
             underdog.items.push(drop.id);
             lootMsg = `${underdog.name} caught a FREE ${drop.icon} ${drop.name}!`;
             this.scene.spawnFloatingText(underdog.tileId, `🌀 +${drop.icon}!`, '#ff2a54', underdog.id);
@@ -2427,11 +2758,21 @@ export class GameEngine {
 
   async _triggerBossEvent(sid) {
     this.phase = 'SHOW_CHAOS';
-    this.ui.hostSpeak?.(`RED ALERT! OMNIBYTE just warped onto the board — brace for a Boss World Event!`, 'drama', 3600);
     const ev = BOSS_EVENTS[Math.floor(this.rand() * BOSS_EVENTS.length)];
     sfx.bossAlarm();
     sfx.announce(`Warning! Omnibyte Alert! ${ev.title}!`);
-    this.scene.showBossDrone(true);
+    this.ui.setCutsceneMode?.(true, `👾 OMNIBYTE ALERT: ${ev.title}!`, ev.color || '#ff2a54');
+    this.ui.hostSpeak?.(`RED ALERT! OMNIBYTE just warped onto the board — brace for ${ev.title}!`, 'drama', 3800);
+    if (this.scene.playBossIntroCutscene) {
+      await this.scene.playBossIntroCutscene(ev.color || '#ff2a54', this.hostFastForward ? 3.2 : 1.0);
+      if (sid !== this.sessionId) {
+        this.ui.setCutsceneMode?.(false);
+        return;
+      }
+    } else {
+      this.scene.showBossDrone(true);
+    }
+    this.ui.setCutsceneMode?.(false);
     this.ui.showBanner(`⚠️ OMNIBYTE ALERT: ${ev.title}!`, ev.color);
     this.ui.showChaosCard({ name: 'OMNIBYTE' }, ev, ev.desc, 'BOSS WORLD EVENT');
     this.ui.log(`⚠️ OMNIBYTE BOSS EVENT [${ev.title}]: ${ev.desc}`, ev.color);
@@ -2504,11 +2845,20 @@ export class GameEngine {
     sfx.setMusicMode('showdown');
     this.ui.renderState(this.getSnapshot());
     this.ui.log(`🎮 ROUND ${this.round} SHOWDOWN: ${game.title}!`, game.color);
+    this.ui.setCutsceneMode?.(true, `⚡ WARP TO SHOWDOWN!`, game.color);
     this.ui.hostSpeak?.(
-      `Board turns are wrapped — warp engines hot! Everybody onto the stage for ${game.icon} ${game.title}!`,
+      `Board turns are wrapped — warp engines hot! Everybody blast off to the stage for ${game.icon} ${game.title}!`,
       'hype',
       3400
     );
+    if (this.scene.playBoardToMinigameCutscene) {
+      await this.scene.playBoardToMinigameCutscene(game.color, this.hostFastForward ? 3.2 : 1.0);
+      if (sid !== this.sessionId) {
+        this.ui.setCutsceneMode?.(false);
+        return;
+      }
+    }
+    this.ui.setCutsceneMode?.(false);
     this.ui.playTransitionWipe?.(`⚡ SHOWDOWN: ${game.shortName || game.title}`, game.color);
 
     const localHumans = this.players.filter((p) => this.canLocalControl(p));
@@ -2596,15 +2946,24 @@ export class GameEngine {
     }
 
     sfx.bonus();
-    this.ui.showMinigameResults(ranking, teamSummary);
     const champ = ranking[0]?.player;
     const last = ranking[ranking.length - 1]?.player;
     if (champ) {
       const quip = teamSummary
         ? `WHAT A CLASH! ${teamSummary.winName} takes the 2v2 Showdown (${teamSummary.alphaSum} vs ${teamSummary.omegaSum}) — +${teamSummary.synBonus}⚡ Team Synergy!`
         : `WHAT A FINISH! ${champ.name} takes 1st place (+${ranking[0].bonus}⚡)${last && last.id !== champ.id ? ` — somebody check on ${last.name}!` : '!'} Back to the board!`;
-      this.ui.hostSpeak?.(quip, 'win', 3800);
+      this.ui.setCutsceneMode?.(true, `🏆 ${champ.name} WINS THE SHOWDOWN!`, champ.hex || '#ffe600');
+      this.ui.hostSpeak?.(quip, 'win', 4000);
+      if (this.scene.playMinigameWinnerCutscene) {
+        await this.scene.playMinigameWinnerCutscene(champ.id, champ.hex || '#ffe600', this.hostFastForward ? 3.2 : 1.0);
+        if (sid !== this.sessionId) {
+          this.ui.setCutsceneMode?.(false);
+          return;
+        }
+      }
+      this.ui.setCutsceneMode?.(false);
     }
+    this.ui.showMinigameResults(ranking, teamSummary);
     this.ui.onOutcome?.({ kind: 'SHOWDOWN_WIN', winnerId: ranking[0].player.id, winnerName: ranking[0].player.name });
     this.ui.log(
       `Showdown Winner: ${ranking[0].player.name} (${ranking[0].score} pts, +${ranking[0].bonus}⚡)!`,
@@ -2612,7 +2971,7 @@ export class GameEngine {
     );
     this.ui.renderState(this.getSnapshot());
 
-    if (!(await this._sleep(3800, sid, 'transition'))) return;
+    if (!(await this._sleep(3200, sid, 'transition'))) return;
     this.ui.playTransitionWipe?.('🗺️ BACK TO THE BOARD!', '#00e5ff');
     this.ui.hideMinigame();
     this._pendingMinigameScores = null;

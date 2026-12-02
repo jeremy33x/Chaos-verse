@@ -2225,7 +2225,68 @@ body {
   min-height: 40px;
 }
 
-/* ==================== BROADCAST HOST PIP, SCENE WIPE & SETTINGS ==================== */
+/* ==================== 3D CUTSCENE LETTERBOX BARS, BROADCAST HOST PIP, SCENE WIPE & SETTINGS ==================== */
+.cinema-bars {
+  position: fixed;
+  inset: 0;
+  z-index: 58;
+  pointer-events: none;
+}
+.cinema-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  background: linear-gradient(180deg, rgba(4, 7, 18, 0.96), rgba(8, 12, 26, 0.9));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+}
+.cinema-bar.top {
+  top: 0;
+  height: 62px;
+  border-bottom: 2px solid rgba(255, 230, 0, 0.42);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+  animation: cinemaTopIn 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.cinema-bar.bottom {
+  bottom: 0;
+  height: 76px;
+  border-top: 2px solid rgba(0, 229, 255, 0.35);
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.65);
+  animation: cinemaBottomIn 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes cinemaTopIn {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(0); }
+}
+@keyframes cinemaBottomIn {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+.cinema-title-pill {
+  padding: 6px 22px;
+  border-radius: 999px;
+  font-size: clamp(13px, 1.8vw, 18px);
+  font-weight: 900;
+  letter-spacing: 2.2px;
+  text-transform: uppercase;
+  color: #fff;
+  background: rgba(255, 230, 0, 0.16);
+  border: 2px solid var(--gold);
+  box-shadow: 0 0 24px rgba(255, 230, 0, 0.4);
+}
+body.cutscene-active #game-hud {
+  opacity: 0.08;
+  transition: opacity 0.25s ease;
+}
+body.cutscene-active .host-broadcast-bar {
+  bottom: 12px;
+  z-index: 64;
+  padding: 9px 16px;
+  width: min(680px, 94vw);
+}
+
 .host-broadcast-bar {
   position: fixed;
   left: 50%;
