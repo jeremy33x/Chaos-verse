@@ -11,7 +11,7 @@
 
 import * as THREE from 'three';
 import { sfx } from './audio.js';
-import { createSheep3D } from './minigameModels.js';
+import { createSheep3D, createKey3D, createCog3D, createFishingTarget3D, createStar3D } from './minigameModels.js';
 
 export const GAMES_GROUP_H = {
   // ==================== 57. 3D MOVING ARCHERY RANGE (Mario Party / LEGO / Pummel Archery!) ====================
@@ -582,11 +582,8 @@ export const GAMES_GROUP_H = {
     ];
     const spawnKey = () => {
       const sp = KEY_SPOTS[Math.floor(Math.random() * KEY_SPOTS.length)];
-      const m = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.75, 0),
-        new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffaa00, emissiveIntensity: 1.5 })
-      );
-      m.position.set(sp.x, 1.0, sp.z);
+      const m = createKey3D(1.2);
+      m.position.set(sp.x, 1.15, sp.z);
       ctrl.scene.minigameGroup.add(m);
       keys.push({ x: sp.x, z: sp.z, mesh: m });
     };
@@ -866,10 +863,21 @@ export const GAMES_GROUP_H = {
       const hx = (Math.random() - 0.5) * (W - 3.0);
       const hy = 2.0 + Math.random() * (H - 3.0);
       const col = isMine ? 0xff2a54 : isGold ? 0xffe600 : 0x00e5ff;
-      const mesh = new THREE.Mesh(
-        isMine ? new THREE.DodecahedronGeometry(0.95, 0) : new THREE.TorusGeometry(1.35, 0.18, 8, 22),
-        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.3 })
-      );
+      let mesh;
+      if (isMine) {
+        mesh = createFishingTarget3D('mine', 1);
+      } else {
+        mesh = new THREE.Group();
+        const hoopRing = new THREE.Mesh(
+          new THREE.TorusGeometry(1.35, 0.18, 10, 24),
+          new THREE.MeshPhysicalMaterial({ color: col, emissive: col, emissiveIntensity: 0.75, metalness: 0.55, roughness: 0.18, clearcoat: 0.9 })
+        );
+        mesh.add(hoopRing);
+        if (isGold) {
+          const starBadge = createStar3D(0xffe600, 0.72);
+          mesh.add(starBadge);
+        }
+      }
       mesh.position.set(hx, hy, -15.0);
       ctrl.scene.minigameGroup.add(mesh);
       hoops.push({ isMine, isGold, col, x: hx, y: hy, z: -15.0, hitBy: new Set(), mesh });
@@ -1169,11 +1177,8 @@ export const GAMES_GROUP_H = {
       const dist = Math.random() * (g.r - 1.4);
       const cx = g.x + Math.cos(a) * dist;
       const cz = g.z + Math.sin(a) * dist;
-      const m = new THREE.Mesh(
-        new THREE.TorusGeometry(0.62, 0.16, 8, 12),
-        new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffaa00, emissiveIntensity: 1.5 })
-      );
-      m.position.set(cx, 1.0, cz);
+      const m = createCog3D(1.1);
+      m.position.set(cx, 1.05, cz);
       ctrl.scene.minigameGroup.add(m);
       cogs.push({ x: cx, z: cz, mesh: m });
     };

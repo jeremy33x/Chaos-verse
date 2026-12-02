@@ -1,6 +1,7 @@
 // Chaos Verse — 8 Brand-New High-Variety 3D Party Mini-Games (Group B)
 import * as THREE from 'three';
 import { sfx } from './audio.js';
+import { createStar3D } from './minigameModels.js';
 
 export const GAMES_GROUP_B = {
   // ==================== 9. 3D LASER JUMP ROPE ====================
@@ -1607,11 +1608,8 @@ export const GAMES_GROUP_B = {
     }
 
     const summit = platforms[platforms.length - 1];
-    const crown = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.95, 0),
-      new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffaa00, emissiveIntensity: 1.6 })
-    );
-    crown.position.set(summit.x, summit.y + 1.5, summit.z);
+    const crown = createStar3D(0xffe600, 1.45);
+    crown.position.set(summit.x, summit.y + 1.55, summit.z);
     ctrl.scene.minigameGroup.add(crown);
 
     const racers = ctrl.allPilots.map((p, i) => ({
@@ -1807,11 +1805,21 @@ export const GAMES_GROUP_B = {
 
     duelists.forEach((d) => ctrl._syncDropShadow(d.shadow, d.x, 0, 0));
 
-    // Animated 3D Decoy Bird + Spaghetti-Western Rolling Tumbleweed!
-    const decoyBird = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.65, 0),
-      new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffaa00, emissiveIntensity: 1.5 })
-    );
+    // Animated 3D Sculpted Golden Decoy Bird + Spaghetti-Western Rolling Tumbleweed!
+    const decoyBird = new THREE.Group();
+    const birdMat = new THREE.MeshPhysicalMaterial({ color: 0xffe600, emissive: 0xf59e0b, emissiveIntensity: 0.35, roughness: 0.22, clearcoat: 0.85 });
+    const birdBody = new THREE.Mesh(new THREE.SphereGeometry(0.45, 14, 12), birdMat);
+    birdBody.scale.set(1.25, 0.9, 0.9);
+    const birdWingL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.85), birdMat);
+    birdWingL.position.set(0, 0.14, -0.52);
+    birdWingL.rotation.x = 0.28;
+    const birdWingR = birdWingL.clone();
+    birdWingR.position.z = 0.52;
+    birdWingR.rotation.x = -0.28;
+    const birdBeak = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.36, 8), new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.3 }));
+    birdBeak.rotation.z = -Math.PI / 2;
+    birdBeak.position.set(0.65, 0.04, 0);
+    decoyBird.add(birdBody, birdWingL, birdWingR, birdBeak);
     decoyBird.visible = false;
     const tumbleweed = new THREE.Mesh(
       new THREE.IcosahedronGeometry(0.62, 0),

@@ -8,6 +8,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { getBoard, TILE_TYPES } from './boardData.js';
 import { gamepad } from './gamepad.js';
 import { getPBRTextures } from './minigameTextures.js';
+import { createGem3D } from './minigameModels.js';
 
 // ==================== PROCEDURAL TEXTURES ====================
 function createTileLabelTexture(text, hexColor, bgHex = '#0d1226') {
@@ -2534,12 +2535,9 @@ export class ChaosScene {
       const tile = this.board.tiles[tileId];
       if (!tile) continue;
       const g = new THREE.Group();
-      const gem = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.46, 0),
-        new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffaa00, emissiveIntensity: 1.9, metalness: 0.4, roughness: 0.1 })
-      );
+      const gem = createGem3D(0xffe600, 0.88);
       const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(0.65, 0.045, 8, 24),
+        new THREE.TorusGeometry(0.68, 0.05, 8, 24),
         new THREE.MeshBasicMaterial({ color: 0x00ff9d })
       );
       ring.rotation.x = Math.PI / 2;

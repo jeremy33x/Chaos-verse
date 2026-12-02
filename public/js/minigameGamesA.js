@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { sfx } from './audio.js';
 import { TRIVIA_BANK } from './minigameData.js';
-import { createBomb3D, createFishingTarget3D } from './minigameModels.js';
+import { createBomb3D, createFishingTarget3D, createGem3D, createStar3D, createCoin3D, createPaintCan3D } from './minigameModels.js';
 
 export const GAMES_GROUP_A = {
   // ==================== 1. 3D BUMPER BALLS KNOCKOUT ====================
@@ -103,12 +103,9 @@ export const GAMES_GROUP_A = {
 
     ctrl.scene.minigameGroup.add(islandGroup);
 
-    // Center Turbo Knockback Orb
-    const powerOrb = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.82, 0),
-      new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffaa00, emissiveIntensity: 1.4, metalness: 0.4, roughness: 0.2 })
-    );
-    powerOrb.position.set(0, 1.15, 0);
+    // Center Turbo Knockback Golden Star
+    const powerOrb = createStar3D(0xffe600, 1.15);
+    powerOrb.position.set(0, 1.25, 0);
     powerOrb.visible = false;
     ctrl.scene.minigameGroup.add(powerOrb);
     let orbActive = false;
@@ -436,16 +433,13 @@ export const GAMES_GROUP_A = {
     const halfW = ((COLS - 1) * STEP + SIZE) / 2;
     const halfD = ((ROWS - 1) * STEP + SIZE) / 2;
 
-    // Bonus floating Gold Gems to reward daring jumps!
+    // Bonus floating Faceted Gold Gems to reward daring jumps!
     const gems = [];
     const spawnGem = () => {
       const solid = cells.filter((c) => c.state === 'solid');
       if (!solid.length) return;
       const cell = solid[Math.floor(Math.random() * solid.length)];
-      const mesh = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.55, 0),
-        new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffaa00, emissiveIntensity: 1.25 })
-      );
+      const mesh = createGem3D(0xffe600, 1.05);
       mesh.position.set(cell.x, 1.35, cell.z);
       ctrl.scene.minigameGroup.add(mesh);
       gems.push({ x: cell.x, z: cell.z, mesh, life: 5.5 });
@@ -767,11 +761,8 @@ export const GAMES_GROUP_A = {
     const spawnPickup = () => {
       const px = (Math.random() - 0.5) * (W - 3.5);
       const pz = (Math.random() - 0.5) * (D - 3.5);
-      const star = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.62, 0),
-        new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffaa00, emissiveIntensity: 1.25 })
-      );
-      star.position.set(px, 1.05, pz);
+      const star = createStar3D(0xffe600, 1.0);
+      star.position.set(px, 1.1, pz);
       ctrl.scene.minigameGroup.add(star);
       pickups.push({ x: px, z: pz, mesh: star });
     };
@@ -1021,11 +1012,7 @@ export const GAMES_GROUP_A = {
         mesh = createBomb3D(0.95);
         val = -12;
       } else {
-        mesh = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.55, 0.55, 0.2, 16),
-          new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffaa00, emissiveIntensity: 0.9, metalness: 0.7, roughness: 0.2 })
-        );
-        mesh.rotation.x = Math.PI / 2;
+        mesh = createCoin3D(1.05);
         val = 6;
       }
       mesh.position.set(x, 0.9, z);
@@ -1307,14 +1294,11 @@ export const GAMES_GROUP_A = {
       });
     };
 
-    // Paint Bomb Pickups (explode 3×3 radius in your color!)
+    // Paint Bomb Canister Pickups (explode 3×3 radius in your color!)
     const bombs = [];
     const spawnPaintBomb = () => {
       const t = tiles[Math.floor(Math.random() * tiles.length)];
-      const mesh = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.7, 0),
-        new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x00ffea, emissiveIntensity: 1.3 })
-      );
+      const mesh = createPaintCan3D(0x00ffea);
       mesh.position.set(t.x, 1.0, t.z);
       ctrl.scene.minigameGroup.add(mesh);
       bombs.push({ x: t.x, z: t.z, mesh });
@@ -1743,14 +1727,11 @@ export const GAMES_GROUP_A = {
       ctrl.scene.minigameGroup.add(pad);
     });
 
-    // Floating 3D Pulsing Chaos Bomb + Danger Ring
+    // Floating 3D Sculpted Pulsing Chaos Bomb + Spark Star + Danger Ring
     const bombGroup = new THREE.Group();
-    const bombBody = new THREE.Mesh(
-      new THREE.SphereGeometry(0.76, 16, 14),
-      new THREE.MeshStandardMaterial({ color: 0x111827, emissive: 0xff0033, emissiveIntensity: 1.5, metalness: 0.7, roughness: 0.2 })
-    );
-    const fuseTip = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), new THREE.MeshBasicMaterial({ color: 0xffe600 }));
-    fuseTip.position.y = 0.92;
+    const bombBody = createBomb3D(1.1);
+    const fuseTip = createStar3D(0xffe600, 0.34);
+    fuseTip.position.set(0.16, 1.12, 0);
     const dangerRing = new THREE.Mesh(
       new THREE.RingGeometry(1.3, 1.72, 28),
       new THREE.MeshBasicMaterial({ color: 0xff2a54, transparent: true, opacity: 0.75, side: THREE.DoubleSide })

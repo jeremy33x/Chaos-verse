@@ -11,7 +11,7 @@
 
 import * as THREE from 'three';
 import { sfx } from './audio.js';
-import { createBowlingPin3D } from './minigameModels.js';
+import { createBowlingPin3D, createGoldBar3D, createGem3D, createStar3D, createBomb3D, createBriefcase3D, createClamPearl3D, createFishingTarget3D } from './minigameModels.js';
 
 export const GAMES_GROUP_F = {
   // ==================== 41. NEON TRICK HALFPIPE (Mario Party / LEGO Party Skate Halfpipe!) ====================
@@ -58,7 +58,7 @@ export const GAMES_GROUP_F = {
       return 0.2 + (ax - 3.8) * 0.62;
     };
 
-    // Floating 3D Trick Rings high along both halfpipe lips + center air!
+    // Floating 3D Trick Stars & Faceted Gems high along both halfpipe lips + center air!
     const rings = [];
     const spawnRing = () => {
       const side = Math.random() < 0.42 ? -7.2 : Math.random() < 0.72 ? 7.2 : 0;
@@ -67,10 +67,7 @@ export const GAMES_GROUP_F = {
       const rz = (Math.random() - 0.5) * (D - 3.2);
       const ry = surfaceY(rx) + (isGold ? 2.2 : 1.1);
       const col = isGold ? 0xffe600 : 0x00e5ff;
-      const mesh = new THREE.Mesh(
-        new THREE.TorusGeometry(0.95, 0.16, 8, 22),
-        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.4 })
-      );
+      const mesh = isGold ? createStar3D(0xffe600, 1.15) : createGem3D(0x00e5ff, 1.05);
       mesh.position.set(rx, ry, rz);
       ctrl.scene.minigameGroup.add(mesh);
       rings.push({ x: rx, y: ry, z: rz, val: isGold ? 22 : 10, col, mesh });
@@ -621,12 +618,8 @@ export const GAMES_GROUP_F = {
     const spawnItem = () => {
       const isMine = Math.random() < 0.42;
       const ix = (Math.random() - 0.5) * (W - 2.6);
-      const col = isMine ? 0xff2a54 : 0xffe600;
-      const mesh = new THREE.Mesh(
-        isMine ? new THREE.DodecahedronGeometry(0.85, 0) : new THREE.OctahedronGeometry(0.68, 0),
-        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.2 })
-      );
-      mesh.position.set(ix, 0.85, -D / 2 - 1.5);
+      const mesh = isMine ? createFishingTarget3D('mine', 1) : createClamPearl3D(1.05);
+      mesh.position.set(ix, isMine ? 0.9 : 0.75, -D / 2 - 1.5);
       ctrl.scene.minigameGroup.add(mesh);
       items.push({ isMine, x: ix, z: -D / 2 - 1.5, speed: 9.5 + Math.random() * 3.5, mesh });
     };
@@ -984,14 +977,14 @@ export const GAMES_GROUP_F = {
     const spawnLoot = () => {
       const r = Math.random();
       const kind = r < 0.28 ? 'gold' : r < 0.45 ? 'bomb' : 'gem';
-      const col = kind === 'gold' ? 0xffe600 : kind === 'bomb' ? 0xff2a54 : 0x00ff9d;
       const lx = (Math.random() - 0.5) * (W - 3.0);
       const lz = (Math.random() - 0.5) * (D - 3.0);
-      const mesh = new THREE.Mesh(
-        kind === 'gold' ? new THREE.BoxGeometry(1.15, 0.65, 0.75) : kind === 'bomb' ? new THREE.SphereGeometry(0.65, 10, 8) : new THREE.OctahedronGeometry(0.68, 0),
-        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.1 })
-      );
-      mesh.position.set(lx, 0.55, lz);
+      const mesh = kind === 'gold'
+        ? createGoldBar3D(1.05)
+        : kind === 'bomb'
+          ? createBomb3D(0.92)
+          : createGem3D(0x00ff9d, 1.05);
+      mesh.position.set(lx, kind === 'gold' ? 0.45 : 0.72, lz);
       ctrl.scene.minigameGroup.add(mesh);
       loot.push({ kind, x: lx, z: lz, val: kind === 'gold' ? 24 : kind === 'bomb' ? -12 : 12, mesh });
     };
@@ -1086,13 +1079,21 @@ export const GAMES_GROUP_F = {
     ctrl._buildArenaFloor(W, D, pal, 'checker');
     ctrl._buildStadiumBackdrop(15.5, pal);
 
-    // Glowing Diamond Pedestal at back (-6.2) and Safe Deposit Zone at front (+6.2)!
-    const diamond = new THREE.Mesh(
-      new THREE.OctahedronGeometry(1.1, 0),
-      new THREE.MeshStandardMaterial({ color: 0x00e5ff, emissive: 0x00e5ff, emissiveIntensity: 1.7 })
+    // Sculpted Velvet Vault Pedestal + Brilliant-Cut Giant Diamond Core at back (-6.2)!
+    const ped = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.95, 1.15, 0.72, 16),
+      new THREE.MeshPhysicalMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.45, clearcoat: 0.5 })
     );
-    diamond.position.set(0, 1.3, -6.2);
-    ctrl.scene.minigameGroup.add(diamond);
+    ped.position.set(0, 0.36, -6.2);
+    const pedRim = new THREE.Mesh(
+      new THREE.TorusGeometry(0.96, 0.08, 8, 20),
+      new THREE.MeshPhysicalMaterial({ color: 0xfacc15, metalness: 0.85, roughness: 0.18 })
+    );
+    pedRim.rotation.x = Math.PI / 2;
+    pedRim.position.set(0, 0.72, -6.2);
+    const diamond = createGem3D(0x00e5ff, 1.75);
+    diamond.position.set(0, 1.85, -6.2);
+    ctrl.scene.minigameGroup.add(ped, pedRim, diamond);
 
     // 3 Sweeping Horizontal Red Security Lasers (jump over them!)
     const lasers = [-3.0, 0.0, 3.0].map((lz, idx) => {
@@ -1276,10 +1277,7 @@ export const GAMES_GROUP_F = {
     };
     const spawnCase = () => {
       const cx = (Math.random() - 0.5) * (CAR_W - 2.4);
-      const m = new THREE.Mesh(
-        new THREE.BoxGeometry(0.95, 0.7, 0.6),
-        new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffaa00, emissiveIntensity: 1.3 })
-      );
+      const m = createBriefcase3D(1.1);
       m.position.set(cx, 0.65, -13.5);
       ctrl.scene.minigameGroup.add(m);
       cases.push({ x: cx, z: -13.5, mesh: m });

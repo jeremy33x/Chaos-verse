@@ -1,7 +1,7 @@
 // Chaos Verse — 8 Iconic Big-3 (Mario Party × LEGO Party × Pummel Party) 3D Mini-Games (Group C)
 import * as THREE from 'three';
 import { sfx } from './audio.js';
-import { createAnvil3D } from './minigameModels.js';
+import { createAnvil3D, createGem3D, createStar3D, createGoldIdol3D } from './minigameModels.js';
 
 export const GAMES_GROUP_C = {
   // ==================== 17. AVALANCHE BOULDER DODGE (Mario Party Snowball Summit / Pushy Penguins) ====================
@@ -51,11 +51,8 @@ export const GAMES_GROUP_C = {
     const spawnFlag = () => {
       const fx = (Math.random() - 0.5) * (W - 3.0);
       const fz = (Math.random() - 0.5) * (D - 4.0) + 0.5;
-      const mesh = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.62, 0),
-        new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffaa00, emissiveIntensity: 1.4 })
-      );
-      mesh.position.set(fx, 1.0, fz);
+      const mesh = createGem3D(0xffe600, 1.05);
+      mesh.position.set(fx, 1.05, fz);
       ctrl.scene.minigameGroup.add(mesh);
       flags.push({ x: fx, z: fz, mesh });
     };
@@ -870,10 +867,7 @@ export const GAMES_GROUP_C = {
       traps.push({ x: tx, z, mesh: tMesh });
 
       const ix = -tx * 0.75;
-      const iMesh = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.65, 0),
-        new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffaa00, emissiveIntensity: 1.4 })
-      );
+      const iMesh = createGoldIdol3D(1.05);
       iMesh.position.set(ix, 1.05, z - 4.5);
       ctrl.scene.minigameGroup.add(iMesh);
       idols.push({ x: ix, z: z - 4.5, taken: false, mesh: iMesh });
@@ -1406,11 +1400,10 @@ export const GAMES_GROUP_C = {
       let mesh;
       if (kind === 'anvil') {
         mesh = createAnvil3D();
+      } else if (kind === 'diamond') {
+        mesh = createGem3D(0x00e5ff, 1.25);
       } else {
-        mesh = new THREE.Mesh(
-          new THREE.OctahedronGeometry(kind === 'diamond' ? 0.78 : 0.62, 0),
-          new THREE.MeshStandardMaterial({ color: shadowCol, emissive: shadowCol, emissiveIntensity: 1.45, metalness: 0.4, roughness: 0.15 })
-        );
+        mesh = createStar3D(0xffe600, 1.05);
       }
       mesh.position.set(x, 14.5, z);
       ctrl.scene.minigameGroup.add(ring, mesh);

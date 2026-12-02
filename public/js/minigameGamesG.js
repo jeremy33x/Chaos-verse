@@ -11,6 +11,7 @@
 
 import * as THREE from 'three';
 import { sfx } from './audio.js';
+import { createToyTruck3D, createStar3D, createRocket3D } from './minigameModels.js';
 
 export const GAMES_GROUP_G = {
   // ==================== 49. 3D NEON MINI-GOLF PUTT (Mario Party / LEGO Party / Pummel Golf!) ====================
@@ -964,11 +965,8 @@ export const GAMES_GROUP_G = {
     LANES.forEach((ln) => {
       for (let i = 0; i < 3; i++) {
         const cx = -W / 2 + i * 7.2 + Math.random() * 2.0;
-        const m = new THREE.Mesh(
-          new THREE.BoxGeometry(2.6, 1.1, 1.5),
-          new THREE.MeshStandardMaterial({ color: ln.col, emissive: ln.col, emissiveIntensity: 0.75, roughness: 0.25 })
-        );
-        m.position.set(cx, 0.58, ln.z);
+        const m = createToyTruck3D(ln.col, ln.dir);
+        m.position.set(cx, 0.0, ln.z);
         ctrl.scene.minigameGroup.add(m);
         cars.push({ x: cx, z: ln.z, vx: ln.dir * ln.spd, mesh: m });
       }
@@ -1128,10 +1126,9 @@ export const GAMES_GROUP_G = {
       const kind = r < 0.25 ? 'gold' : r < 0.44 ? 'dud' : 'neon';
       const col = kind === 'gold' ? 0xffe600 : kind === 'dud' ? 0x64748b : [0x00e5ff, 0xff2a54, 0x00ff9d, 0xbd00ff][Math.floor(Math.random() * 4)];
       const rx = (Math.random() - 0.5) * (W - 2.4);
-      const mesh = new THREE.Mesh(
-        kind === 'gold' ? new THREE.OctahedronGeometry(0.85, 0) : new THREE.ConeGeometry(0.55, 1.45, 10),
-        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: kind === 'dud' ? 0.2 : 1.4 })
-      );
+      const mesh = kind === 'gold'
+        ? createStar3D(0xffe600, 1.18)
+        : createRocket3D(col, kind === 'dud');
       mesh.position.set(rx, 0.2, 0);
       ctrl.scene.minigameGroup.add(mesh);
       rockets.push({ kind, col, x: rx, y: 0.2, vy: 4.2 + Math.random() * 3.4, val: kind === 'gold' ? 24 : kind === 'dud' ? -10 : 12, mesh });
