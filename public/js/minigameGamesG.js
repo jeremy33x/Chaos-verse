@@ -725,33 +725,83 @@ export const GAMES_GROUP_G = {
     }, syncStart);
   },
 
-  // ==================== 53. LEGO SKY-STACK TOWER DROP (LEGO Party Precision Stacker!) ====================
+  // ==================== 53. LEGO SKY-STACK TOWER DROP (LEGO Party Precision Stacker w/ Rising Cam & Physics!) ====================
   BRICK_TOWER(ctrl) {
-    const DURATION = 20.0;
+    const DURATION = 22.0;
+    const BRICK_H = 0.78;
+    const BASE_W = 2.4;
+    const SWING_AMP = 2.65;
     const pal = ctrl._mats();
 
-    ctrl.scene.enterMinigameStage({ x: 0, y: 10.5, z: 18.2 }, { x: 0, y: 4.2, z: 0 }, ctrl.allPilots);
-    ctrl._buildArenaFloor(19.0, 10.0, pal, 'rings');
-    ctrl._buildStadiumBackdrop(15.5, pal);
+    ctrl.scene.enterMinigameStage({ x: 0, y: 9.4, z: 22.8 }, { x: 0, y: 3.4, z: -1.5 }, ctrl.allPilots);
+    ctrl._buildArenaFloor(25.0, 11.0, { ...pal, deck: 0x334155, deckAlt: 0x1e293b, rim: 0xfacc15 }, 'rings');
+    ctrl._buildStadiumBackdrop(19.5, pal);
+
+    // Helper: Build a Glossy Clearcoat 3D LEGO Brick with raised cylindrical top studs!
+    const studGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.14, 10);
+    const makeLegoBrick = (width, colorHex, glow = 0.28) => {
+      const g = new THREE.Group();
+      const mat = new THREE.MeshPhysicalMaterial({
+        color: colorHex,
+        emissive: colorHex,
+        emissiveIntensity: glow,
+        roughness: 0.18,
+        metalness: 0.12,
+        clearcoat: 0.95,
+        clearcoatRoughness: 0.08
+      });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(width, BRICK_H, 1.85), mat);
+      body.castShadow = true;
+      body.receiveShadow = true;
+      g.add(body);
+      const cols = Math.max(1, Math.min(4, Math.round(width / 0.62)));
+      for (let c = 0; c < cols; c++) {
+        const sx = cols === 1 ? 0 : -width * 0.34 + (c / (cols - 1)) * (width * 0.68);
+        for (const sz of [-0.46, 0.46]) {
+          const st = new THREE.Mesh(studGeo, mat);
+          st.position.set(sx, BRICK_H * 0.5 + 0.07, sz);
+          g.add(st);
+        }
+      }
+      g.userData.width = width;
+      return g;
+    };
+
+    const cableMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.85, roughness: 0.25 });
+    const hookMat = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, metalness: 0.72, roughness: 0.2, clearcoat: 0.9 });
+    const padMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4, metalness: 0.35 });
+    const fallingPieces = [];
 
     const stackers = ctrl.allPilots.map((p, i) => {
-      const bx = (i - 1.5) * 4.2;
-      const base = new THREE.Mesh(
-        new THREE.BoxGeometry(2.4, 0.7, 2.0),
-        new THREE.MeshStandardMaterial({ color: p.color, emissive: p.color, emissiveIntensity: 0.35 })
-      );
-      base.position.set(bx, 0.35, -1.5);
-      const swayer = new THREE.Mesh(
-        new THREE.BoxGeometry(2.2, 0.7, 1.9),
-        new THREE.MeshStandardMaterial({ color: p.color, emissive: p.color, emissiveIntensity: 0.95 })
-      );
-      swayer.position.set(bx, 1.8, -1.5);
-      ctrl.scene.minigameGroup.add(base, swayer);
+      const bx = (i - 1.5) * 5.8;
+      // Construction baseplate under each tower
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.16, 2.5), padMat);
+      pad.position.set(bx, 0.08, -1.5);
+      ctrl.scene.minigameGroup.add(pad);
+
+      // Tower container pivots from the foundation so real overhang torque visibly wobbles the whole stack!
+      const towerGroup = new THREE.Group();
+      towerGroup.position.set(bx, 0.16, -1.5);
+      const base = makeLegoBrick(BASE_W, p.color, 0.22);
+      base.position.set(0, BRICK_H * 0.5, 0);
+      towerGroup.add(base);
+      ctrl.scene.minigameGroup.add(towerGroup);
+
+      // Overhead swinging crane assembly (cable + yellow spreader hook + current brick)
+      const craneGroup = new THREE.Group();
+      const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 6.2, 8), cableMat);
+      cable.position.y = 3.55;
+      const hook = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.22, 0.45), hookMat);
+      hook.position.y = BRICK_H * 0.5 + 0.22;
+      const swayerBrick = makeLegoBrick(BASE_W, p.color, 0.65);
+      craneGroup.add(cable, hook, swayerBrick);
+      craneGroup.position.set(bx, BRICK_H * 2.4, -1.5);
+      ctrl.scene.minigameGroup.add(craneGroup);
 
       const pv = ctrl.scene.playerVisuals[p.id];
       if (pv) {
         pv.group.visible = true;
-        pv.group.position.set(bx, 0.25, 2.4);
+        pv.group.position.set(bx, 0.25, 2.7);
         pv.group.rotation.set(0, Math.PI, 0);
       }
 
@@ -759,14 +809,34 @@ export const GAMES_GROUP_G = {
         pilot: p,
         seatIdx: ctrl._humanSeatOf(p.id),
         baseX: bx,
-        topX: bx,
+        topLocalX: 0,
+        curWidth: BASE_W,
         level: 1,
+        combo: 0,
+        wobble: 0,
+        wobblePhase: i * 1.1,
+        swayClock: i * 1.4,
         dropCd: 0.35,
-        phase: i * 1.4,
         pts: 0,
-        swayer
+        towerGroup,
+        layers: [base],
+        craneGroup,
+        swayerBrick
       };
     });
+
+    const rebuildSwayerBrick = (s) => {
+      s.craneGroup.remove(s.swayerBrick);
+      s.swayerBrick = makeLegoBrick(s.curWidth, s.pilot.color, 0.65);
+      s.craneGroup.add(s.swayerBrick);
+    };
+
+    const spawnFallingBrick = (x, y, z, width, colorHex, vx, rotZ) => {
+      const m = makeLegoBrick(Math.max(0.32, width), colorHex, 0.35);
+      m.position.set(x, y, z);
+      ctrl.scene.minigameGroup.add(m);
+      fallingPieces.push({ mesh: m, vx, vy: 1.4, vz: (Math.random() - 0.5) * 1.8, rotZ, life: 2.2 });
+    };
 
     let elapsed = 0;
     const syncStart = () => {
@@ -777,47 +847,150 @@ export const GAMES_GROUP_G = {
       if (!ctrl.active) return;
       elapsed += dt;
 
+      // Update physically tumbling missed bricks & sheared overhang shards
+      for (let fi = fallingPieces.length - 1; fi >= 0; fi--) {
+        const f = fallingPieces[fi];
+        f.life -= dt;
+        f.vy -= 26 * dt;
+        f.mesh.position.x += f.vx * dt;
+        f.mesh.position.y += f.vy * dt;
+        f.mesh.position.z += f.vz * dt;
+        f.mesh.rotation.z += f.rotZ * dt;
+        f.mesh.rotation.x += f.rotZ * 0.45 * dt;
+        if (f.life <= 0 || f.mesh.position.y < -8) {
+          ctrl.scene.minigameGroup.remove(f.mesh);
+          fallingPieces.splice(fi, 1);
+        }
+      }
+
+      let maxTopY = 1.6;
       stackers.forEach((s) => {
         if (s.dropCd > 0) s.dropCd -= dt;
-        const spd = 2.6 + s.level * 0.16;
-        const curX = s.baseX + Math.sin(elapsed * spd + s.phase) * 1.85;
-        const curY = s.level * 0.72 + 1.35;
-        s.swayer.position.set(curX, curY, -1.5);
+        const spd = 2.5 + Math.min(2.6, s.level * 0.17);
+        s.swayClock += dt * spd;
+        // Swing extends well PAST both edges of the top brick (±2.65 units) so timing truly matters!
+        const topWorldX = s.baseX + s.topLocalX;
+        const curX = topWorldX + Math.sin(s.swayClock) * SWING_AMP;
+        const targetY = 0.16 + s.level * BRICK_H + 1.45;
+        s.craneGroup.position.set(curX, targetY, -1.5);
+        // Subtle pendulum tilt on the swinging crane brick
+        s.craneGroup.rotation.z = -Math.cos(s.swayClock) * 0.12;
+
+        // Real tower wobble physics driven by accumulated off-center overhang torque!
+        s.wobblePhase += dt * (2.8 + Math.min(2.4, Math.abs(s.wobble) * 1.6));
+        const swayLean = Math.sin(s.wobblePhase) * Math.min(0.18, Math.abs(s.wobble) * 0.095) + s.wobble * 0.04;
+        s.towerGroup.rotation.z = THREE.MathUtils.lerp(s.towerGroup.rotation.z, -swayLean, Math.min(1, dt * 8));
+
+        const topY = 0.16 + s.level * BRICK_H;
+        if (topY > maxTopY) maxTopY = topY;
 
         let wantDrop = false;
         if (s.seatIdx !== -1) {
           wantDrop = ctrl._consumeDash(s.pilot.id);
-        } else if (s.dropCd <= 0 && Math.abs(curX - s.topX) < 0.32 && Math.random() < 0.32) {
+        } else if (s.dropCd <= 0 && Math.abs(curX - topWorldX) < 0.46 && Math.random() < 0.24) {
           wantDrop = true;
         }
 
         if (wantDrop && s.dropCd <= 0) {
-          s.dropCd = 0.45;
-          const err = Math.abs(curX - s.topX);
-          if (err < 1.35) {
-            const perfect = err < 0.35;
-            const gain = perfect ? 20 : 10;
-            s.pts += gain;
-            s.topX = perfect ? s.topX : curX;
-            const placed = new THREE.Mesh(
-              new THREE.BoxGeometry(Math.max(1.2, 2.2 - err * 0.4), 0.7, 1.9),
-              new THREE.MeshStandardMaterial({ color: perfect ? 0xffe600 : s.pilot.color, emissive: perfect ? 0xffaa00 : s.pilot.color, emissiveIntensity: 0.5 })
-            );
-            placed.position.set(s.topX, s.level * 0.72 + 0.35, -1.5);
-            ctrl.scene.minigameGroup.add(placed);
-            s.level += 1;
-            if (perfect) sfx.star();
-            else sfx.coin();
-            ctrl.scene.spawn3DBurst({ x: s.topX, y: s.level * 0.72, z: -1.5 }, perfect ? 0xffe600 : s.pilot.color, 12);
-            ctrl._spawnPopup(s.topX, s.level * 0.72 + 1.6, -1.2, perfect ? '🧱 PERFECT +20!' : '🧱 +10!', perfect ? '#ffe600' : s.pilot.hex);
-          } else {
+          s.dropCd = 0.42;
+          const signedErr = curX - topWorldX;
+          const absErr = Math.abs(signedErr);
+          const maxAllowed = s.curWidth * 0.92;
+
+          if (absErr >= maxAllowed) {
+            // COMPLETE MISS! Brick plummets past the edge with spin & gravity!
+            s.combo = 0;
             sfx.trap();
-            ctrl._spawnPopup(curX, curY + 1.0, -1.2, '💥 MISS!', '#ff2a54');
+            ctrl.scene.triggerShake(0.32, 0.18);
+            spawnFallingBrick(curX, targetY, -1.5, s.curWidth, s.pilot.color, Math.sign(signedErr || 1) * 2.4, -Math.sign(signedErr || 1) * 5.2);
+            ctrl._spawnPopup(curX, targetY + 0.9, -1.1, '💥 MISSED EDGE!', '#ff2a54');
+          } else {
+            const perfect = absErr < 0.24;
+            let newWidth = s.curWidth;
+            let newLocalX = s.topLocalX;
+
+            if (perfect) {
+              s.combo += 1;
+              // Perfect drop snaps cleanly, steadies wobble, and slightly widens on a 3x streak!
+              s.wobble *= 0.55;
+              if (s.combo >= 3) newWidth = Math.min(BASE_W, s.curWidth + 0.16);
+              const gain = 22 + Math.min(18, (s.combo - 1) * 5);
+              s.pts += gain;
+              sfx.star();
+              ctrl._spawnPopup(topWorldX, topY + 1.5, -1.1, s.combo >= 2 ? `🎯 PERFECT x${s.combo} +${gain}!` : `🎯 PERFECT +${gain}!`, '#ffe600');
+            } else {
+              // Real overhang trim + torque wobble physics!
+              s.combo = 0;
+              const overlap = Math.max(0.56, s.curWidth - absErr);
+              const overhang = Math.max(0.25, s.curWidth - overlap);
+              newLocalX = s.topLocalX + signedErr * 0.5;
+              newWidth = overlap;
+              s.wobble += signedErr * 0.42;
+
+              // Shear off the overhanging chunk so players SEE the excess slice tumble down!
+              const shardX = curX + Math.sign(signedErr) * (overlap * 0.5 + overhang * 0.35);
+              spawnFallingBrick(shardX, topY + BRICK_H * 0.5, -1.5, overhang, s.pilot.color, Math.sign(signedErr) * 3.1, -Math.sign(signedErr) * 6.5);
+
+              const gain = 10;
+              s.pts += gain;
+              sfx.coin();
+              const warn = Math.abs(s.wobble) > 1.05 ? ' ⚠️ WOBBLY!' : '';
+              ctrl._spawnPopup(s.baseX + newLocalX, topY + 1.5, -1.1, `🧱 +${gain}${warn}`, warn ? '#f97316' : s.pilot.hex);
+            }
+
+            // Place the sculpted LEGO brick onto the tower!
+            const placed = makeLegoBrick(newWidth, perfect ? 0xffe600 : s.pilot.color, perfect ? 0.55 : 0.28);
+            placed.position.set(newLocalX, s.level * BRICK_H + BRICK_H * 0.5, 0);
+            s.towerGroup.add(placed);
+            s.layers.push(placed);
+            s.topLocalX = newLocalX;
+            s.curWidth = newWidth;
+            s.level += 1;
+            ctrl.scene.spawn3DBurst({ x: s.baseX + newLocalX, y: topY + BRICK_H, z: -1.5 }, perfect ? 0xffe600 : s.pilot.color, perfect ? 18 : 10);
+
+            // Check Tipping / Collapse Physics if accumulated off-center wobble goes past critical!
+            if (Math.abs(s.wobble) > 1.55 && s.layers.length > 3) {
+              const dropCount = Math.min(3, s.layers.length - 1);
+              const tipDir = Math.sign(s.wobble || 1);
+              for (let k = 0; k < dropCount; k++) {
+                const popped = s.layers.pop();
+                if (!popped) break;
+                const wy = 0.16 + popped.position.y;
+                const wx = s.baseX + popped.position.x;
+                s.towerGroup.remove(popped);
+                spawnFallingBrick(wx, wy, -1.5, popped.userData.width || 1.4, s.pilot.color, tipDir * (2.6 + k * 1.1), -tipDir * (5.5 + k));
+                s.level = Math.max(1, s.level - 1);
+              }
+              const newTop = s.layers[s.layers.length - 1];
+              s.topLocalX = newTop ? newTop.position.x : 0;
+              s.curWidth = newTop ? (newTop.userData.width || BASE_W) : BASE_W;
+              s.wobble *= 0.22;
+              s.pts = Math.max(0, s.pts - 18);
+              sfx.trap();
+              ctrl.scene.triggerShake(0.6, 0.3);
+              ctrl._spawnPopup(s.baseX + s.topLocalX, 0.16 + s.level * BRICK_H + 1.8, -1.0, '💥 TOWER TOPPLED! -18!', '#ff2a54');
+            }
+            rebuildSwayerBrick(s);
           }
         }
       });
 
-      ctrl._updateLiveHUD(DURATION - elapsed, stackers.map((s) => ({ name: s.pilot.name, hex: s.pilot.hex, val: `🧱 ${s.pts}` })));
+      // Smoothly elevate the 3D camera as the tallest tower climbs skyward so the crane brick NEVER leaves the screen!
+      if (ctrl.scene.minigameCamera) {
+        const wantCamY = Math.max(9.4, maxTopY + 5.8);
+        const wantLookY = Math.max(3.4, maxTopY + 0.5);
+        ctrl.scene.minigameCamera.pos.y = THREE.MathUtils.lerp(ctrl.scene.minigameCamera.pos.y, wantCamY, Math.min(1, dt * 4.2));
+        ctrl.scene.minigameCamera.look.y = THREE.MathUtils.lerp(ctrl.scene.minigameCamera.look.y, wantLookY, Math.min(1, dt * 4.2));
+      }
+
+      ctrl._updateLiveHUD(
+        DURATION - elapsed,
+        stackers.map((s) => ({
+          name: s.pilot.name,
+          hex: s.pilot.hex,
+          val: `🧱 F${s.level} · ${s.pts}`
+        }))
+      );
 
       if (elapsed >= DURATION) {
         const maxP = Math.max(15, ...stackers.map((s) => s.pts));

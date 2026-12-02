@@ -1529,7 +1529,7 @@ export class ArcadeMinigameController {
       tickFn(dt, elapsed);
 
       // Subtle Dynamic Mario Party Action Camera (gentle centroid tracking on non-scrolling arenas!)
-      const isChaseCam = ['HOVER_RACE', 'BOULDER_RUN', 'BRIDGE_BALANCE', 'LAVA_CLIMB'].includes(this.gameMeta?.id);
+      const isChaseCam = ['HOVER_RACE', 'BOULDER_RUN', 'BRIDGE_BALANCE', 'LAVA_CLIMB', 'BRICK_TOWER'].includes(this.gameMeta?.id);
       if (!isChaseCam && targetCamPos && this.scene.minigameCamera && this.allPilots.length > 0) {
         let sumX = 0;
         let sumZ = 0;
