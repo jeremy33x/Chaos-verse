@@ -613,6 +613,9 @@ const uiCallbacks = {
     });
     $('btn-shop-skip').disabled = !canControl;
     $('shop-modal').classList.remove('hidden');
+    if (canControl && gamepad.connected) {
+      gpFocusReset('#shop-grid .shop-card:not(:disabled)');
+    }
   },
 
   hideShopModal() {
@@ -2421,6 +2424,25 @@ window.addEventListener('keydown', (e) => {
 });
 
 // ==================== XBOX / STANDARD GAMEPAD CONTROLS ====================
+let gpShopIdx = 0;
+let gpTargetIdx = 0;
+let gpPrecIdx = 4; // Default highlight on "5"
+let gpItemIdx = 0;
+
+function gpHighlightList(selector, idx) {
+  const els = Array.from(document.querySelectorAll(selector));
+  if (!els.length) return -1;
+  const safeIdx = ((idx % els.length) + els.length) % els.length;
+  els.forEach((el, i) => el.classList.toggle('gp-focus', i === safeIdx));
+  return safeIdx;
+}
+
+function gpFocusReset(selector) {
+  gpShopIdx = 0;
+  gpTargetIdx = 0;
+  gpHighlightList(selector, 0);
+}
+
 gamepad.onEvent((evt) => {
   if (evt.type === 'status') {
     const count = evt.count || (evt.connected ? 1 : 0);
@@ -2454,6 +2476,42 @@ gamepad.onEvent((evt) => {
     return;
   }
   if (minigameUI.active) return;
+
+  // Interactive Rival Target Picker Modal (D-Pad/Stick browse, A confirm, B cancel)
+  if (!$('target-modal')?.classList.contains('hidden')) {
+    const cards = Array.from(document.querySelectorAll('#target-grid .shop-card'));
+    if (evt.button === 'B') {
+      $('btn-target-cancel')?.click();
+    } else if (['LEFT', 'UP', 'LB'].includes(evt.button) && cards.length) {
+      sfx.click();
+      gpTargetIdx = gpHighlightList('#target-grid .shop-card', gpTargetIdx - 1);
+    } else if (['RIGHT', 'DOWN', 'RB'].includes(evt.button) && cards.length) {
+      sfx.click();
+      gpTargetIdx = gpHighlightList('#target-grid .shop-card', gpTargetIdx + 1);
+    } else if (evt.button === 'A' && cards.length) {
+      const safe = ((gpTargetIdx % cards.length) + cards.length) % cards.length;
+      cards[safe]?.click();
+    }
+    return;
+  }
+
+  // Interactive Precision Rig (1–6) Modal (D-Pad/Stick browse, A confirm, B cancel)
+  if (!$('precision-modal')?.classList.contains('hidden')) {
+    const nums = Array.from(document.querySelectorAll('#precision-grid .precision-num-btn'));
+    if (evt.button === 'B') {
+      $('btn-precision-cancel')?.click();
+    } else if (['LEFT', 'UP', 'LB'].includes(evt.button) && nums.length) {
+      sfx.click();
+      gpPrecIdx = gpHighlightList('#precision-grid .precision-num-btn', gpPrecIdx - 1);
+    } else if (['RIGHT', 'DOWN', 'RB'].includes(evt.button) && nums.length) {
+      sfx.click();
+      gpPrecIdx = gpHighlightList('#precision-grid .precision-num-btn', gpPrecIdx + 1);
+    } else if (evt.button === 'A' && nums.length) {
+      const safe = ((gpPrecIdx % nums.length) + nums.length) % nums.length;
+      nums[safe]?.click();
+    }
+    return;
+  }
 
   // Lobby quick controls: LB/RB cycle 8 Worlds, VIEW rerolls Map Layout, LT/RT cycle Map Size, X toggles 2v2, Y cycles Rounds, Menu launches!
   if (engine.phase === 'IDLE') {
@@ -2500,9 +2558,10 @@ gamepad.onEvent((evt) => {
     return;
   }
 
-  // Victory screen quick replay/lobby (Board Match or 5-Game Party Cup!)
+  // Victory screen quick replay / Next World / lobby (Board Match or 5-Game Party Cup!)
   if (engine.phase === 'GAME_OVER' || !$('victory-modal')?.classList.contains('hidden')) {
     if (evt.button === 'A' && (engine.mode === 'local' || lastVictoryWasCup)) $('btn-play-again').click();
+    else if (evt.button === 'Y' && engine.mode === 'local' && !lastVictoryWasCup) $('btn-play-random-world')?.click();
     else if (evt.button === 'B') returnToLobby();
     return;
   }
@@ -2526,16 +2585,29 @@ gamepad.onEvent((evt) => {
       const active = engine.getActivePlayer();
       if (active?.ultCharge >= 100) engine.requestUseUltimate();
       else $('btn-cam-toggle').click();
+    } else if (evt.button === 'LEFT' || evt.button === 'RIGHT') {
+      const chips = Array.from(document.querySelectorAll('#item-bar .item-chip'));
+      if (chips.length > 0) {
+        sfx.click();
+        gpItemIdx = gpHighlightList('#item-bar .item-chip', gpItemIdx + (evt.button === 'RIGHT' ? 1 : -1));
+      }
     } else if (evt.button === 'X') {
-      // Quick-use first non-precision item with X button!
+      // Use currently focused held item (opens Precision Rig or Rival Target Picker when needed!)
       const active = engine.getActivePlayer();
       if (active?.items.length > 0 && !engine.usedItemThisTurn) {
-        const id = active.items[0];
+        const idx = ((gpItemIdx % active.items.length) + active.items.length) % active.items.length;
+        const id = active.items[idx];
+        const TARGETED = new Set(['FLUX_SIPHON', 'CRYO_SHACKLE', 'PLASMA_CANNON', 'WARP_SWAP', 'PHANTOM_CLAW']);
         if (id === 'PRECISION_DIE') {
-          pendingPrecisionItemIdx = 0;
+          sfx.click();
+          pendingPrecisionItemIdx = idx;
           $('precision-modal').classList.remove('hidden');
+          gpPrecIdx = gpHighlightList('#precision-grid .precision-num-btn', 4);
+        } else if (TARGETED.has(id)) {
+          openTargetPicker(idx, id);
+          gpTargetIdx = gpHighlightList('#target-grid .shop-card', 0);
         } else {
-          engine.requestUseItem(0);
+          engine.requestUseItem(idx);
         }
       }
     } else if (evt.button === 'LB') {
@@ -2550,13 +2622,22 @@ gamepad.onEvent((evt) => {
     if (evt.button === 'A') engine.requestStarDecision(true);
     else if (evt.button === 'B') engine.requestStarDecision(false);
   } else if (engine.phase === 'WAIT_SHOP') {
+    const buyBtns = Array.from(document.querySelectorAll('#shop-grid .shop-card:not(:disabled)'));
     if (evt.button === 'B') {
       engine.requestShopDecision(null);
+    } else if (['LEFT', 'UP', 'LB'].includes(evt.button) && buyBtns.length) {
+      sfx.click();
+      gpShopIdx = gpHighlightList('#shop-grid .shop-card:not(:disabled)', gpShopIdx - 1);
+    } else if (['RIGHT', 'DOWN', 'RB'].includes(evt.button) && buyBtns.length) {
+      sfx.click();
+      gpShopIdx = gpHighlightList('#shop-grid .shop-card:not(:disabled)', gpShopIdx + 1);
     } else if (evt.button === 'A') {
-      const active = engine.getActivePlayer();
-      const stock = engine.currentShopStock?.length ? engine.currentShopStock : [];
-      const firstAffordable = stock.find((it) => active.flux >= (it.price ?? it.cost));
-      engine.requestShopDecision(firstAffordable ? firstAffordable.id : null);
+      if (buyBtns.length) {
+        const safe = ((gpShopIdx % buyBtns.length) + buyBtns.length) % buyBtns.length;
+        buyBtns[safe]?.click();
+      } else {
+        engine.requestShopDecision(null);
+      }
     }
   }
 });

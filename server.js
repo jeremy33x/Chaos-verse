@@ -106,6 +106,7 @@ const CROWD_COSTS = {
   HYPE: 5,
   BLESS: 20,
   MINE: 25,
+  VAULT: 25,
   CACHE: 30,
   HEX: 35
 };

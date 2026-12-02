@@ -905,6 +905,18 @@ export class GameEngine {
       this.scene.spawnFloatingText(aheadId, '💣 CROWD MINE!', '#ff2a54');
       this.ui.showBanner(`💣 ${spectatorName} DROPPED AN EMP MINE!`, '#ff2a54');
       this.ui.log(`💣 [CROWD] ${spectatorName} planted an EMP Mine ahead of ${target.name} (tile #${aheadId})!`, '#ff2a54');
+    } else if (power === 'VAULT') {
+      this.bankJackpot = (this.bankJackpot || 6) + 9;
+      this.scene.updateBankJackpot?.(this.bankJackpot);
+      const bankTile = this.board.tiles.find((t) => t.type === 'BANK') || this.board.tiles[0];
+      sfx.bankDeposit?.();
+      if (bankTile) {
+        this.scene.spawnBurst(bankTile.id, 0xfacc15, 34);
+        this.scene.spawnShockwave(bankTile.id, '#facc15');
+        this.scene.spawnFloatingText(bankTile.id, `🏦 +9⚡ SURGE (POT ${this.bankJackpot}⚡)!`, '#facc15');
+      }
+      this.ui.showBanner(`🏦 ${spectatorName} PUMPED THE VAULT TO ${this.bankJackpot}⚡!`, '#facc15');
+      this.ui.log(`🏦 [CROWD] ${spectatorName} triggered a Vault Surge (+9⚡ → Jackpot ${this.bankJackpot}⚡)!`, '#f59e0b');
     } else if (power === 'CACHE') {
       const pool = this.board.tiles.filter((t) => t.type !== 'NEXUS' && !this.fluxCaches.has(t.id));
       if (pool.length > 0) {
