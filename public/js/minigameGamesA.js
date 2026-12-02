@@ -677,6 +677,23 @@ export const GAMES_GROUP_A = {
     ctrl._buildArenaFloor(W, D, pal, 'checker');
     ctrl._buildStadiumBackdrop(14.5, pal);
 
+    // Sunlit Ancient Golden Temple Colonnade Archway behind the courtyard!
+    const templeStone = new THREE.MeshStandardMaterial({ color: 0xd9c29c, roughness: 0.78 });
+    const templeGold = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, roughness: 0.24, metalness: 0.65, clearcoat: 0.8 });
+    [-7.5, -3.2, 3.2, 7.5].forEach((px) => {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.62, 5.2, 10), templeStone);
+      col.position.set(px, 2.5, -D / 2 - 1.35);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.45, 1.5), templeGold);
+      cap.position.set(px, 5.2, -D / 2 - 1.35);
+      ctrl.scene.minigameGroup.add(col, cap);
+    });
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(17.4, 0.85, 1.4), templeStone);
+    lintel.position.set(0, 5.8, -D / 2 - 1.35);
+    const sunDisc = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 0.35, 18), templeGold);
+    sunDisc.rotation.x = Math.PI / 2;
+    sunDisc.position.set(0, 6.2, -D / 2 - 0.62);
+    ctrl.scene.minigameGroup.add(lintel, sunDisc);
+
     // Central rotating low laser sweeper (can be jumped over!)
     const hub = new THREE.Mesh(
       new THREE.CylinderGeometry(0.9, 1.2, 1.4, 16),
@@ -948,6 +965,23 @@ export const GAMES_GROUP_A = {
     ctrl.scene.enterMinigameStage({ x: 0, y: 18.5, z: 18.5 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
     ctrl._buildArenaFloor(W, D, pal, 'checker');
     ctrl._buildStadiumBackdrop(14.5, pal);
+
+    // Sunlit Ancient Golden Temple Colonnade Archway behind the courtyard!
+    const templeStone = new THREE.MeshStandardMaterial({ color: 0xd9c29c, roughness: 0.78 });
+    const templeGold = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, roughness: 0.24, metalness: 0.65, clearcoat: 0.8 });
+    [-7.5, -3.2, 3.2, 7.5].forEach((px) => {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.62, 5.2, 10), templeStone);
+      col.position.set(px, 2.5, -D / 2 - 1.35);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.45, 1.5), templeGold);
+      cap.position.set(px, 5.2, -D / 2 - 1.35);
+      ctrl.scene.minigameGroup.add(col, cap);
+    });
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(17.4, 0.85, 1.4), templeStone);
+    lintel.position.set(0, 5.8, -D / 2 - 1.35);
+    const sunDisc = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.3, 0.35, 18), templeGold);
+    sunDisc.rotation.x = Math.PI / 2;
+    sunDisc.position.set(0, 6.2, -D / 2 - 0.62);
+    ctrl.scene.minigameGroup.add(lintel, sunDisc);
 
     const racers = ctrl.allPilots.map((p, i) => ({
       pilot: p,
@@ -1491,16 +1525,25 @@ export const GAMES_GROUP_A = {
     archGroup.add(finishStrip, p1, p2, topBar);
     ctrl.scene.minigameGroup.add(archGroup);
 
-    // Giant Floating 3D Chaos Guardian
+    // Giant Sculpted 3D Mechanical Signal Guardian Statue (swivels & scans racers on RED LIGHT!)
     const guardian = new THREE.Group();
-    guardian.position.set(FINISH_X + 2.4, 4.0, 0);
-    const gHead = new THREE.Mesh(
-      new THREE.OctahedronGeometry(1.55, 1),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.25, metalness: 0.75 })
-    );
+    guardian.position.set(FINISH_X + 2.5, 3.8, 0);
+    const gBodyMat = new THREE.MeshPhysicalMaterial({ color: 0x1e293b, roughness: 0.26, metalness: 0.55, clearcoat: 0.78 });
+    const gTrimMat = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, roughness: 0.22, metalness: 0.65, clearcoat: 0.85 });
+    const gTorso = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.55, 3.2, 16), gBodyMat);
+    gTorso.position.y = -2.2;
+    const gHead = new THREE.Mesh(new THREE.SphereGeometry(1.52, 22, 16), gBodyMat);
+    gHead.scale.set(1.05, 0.95, 1.15);
+    const gCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.85, 0.75, 14), gTrimMat);
+    gCrown.position.y = 1.65;
+    for (const s of [-1, 1]) {
+      const sh = new THREE.Mesh(new THREE.SphereGeometry(0.75, 14, 12), gTrimMat);
+      sh.position.set(0, -1.1, s * 1.55);
+      guardian.add(sh);
+    }
     const eyeMat = new THREE.MeshStandardMaterial({ color: 0x00ff9d, emissive: 0x00ff9d, emissiveIntensity: 2.0 });
-    const gEye = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.65, 1.9), eyeMat);
-    gEye.position.set(-1.18, 0.1, 0);
+    const gEye = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.65, 2.05), eyeMat);
+    gEye.position.set(-1.22, 0.1, 0);
     const scanBeam = new THREE.Mesh(
       new THREE.ConeGeometry(4.2, 19, 18, 1, true),
       new THREE.MeshBasicMaterial({ color: 0xff2a54, transparent: true, opacity: 0.16, side: THREE.DoubleSide })
@@ -1508,7 +1551,7 @@ export const GAMES_GROUP_A = {
     scanBeam.rotation.z = -Math.PI / 2;
     scanBeam.position.set(-10.5, -1.6, 0);
     scanBeam.visible = false;
-    guardian.add(gHead, gEye, scanBeam);
+    guardian.add(gTorso, gHead, gCrown, gEye, scanBeam);
     ctrl.scene.minigameGroup.add(guardian);
 
     const racers = ctrl.allPilots.map((p, i) => ({

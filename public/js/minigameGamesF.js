@@ -188,8 +188,27 @@ export const GAMES_GROUP_F = {
     const pal = ctrl._mats();
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 18.5, z: 18.5 }, { x: 0, y: 0.4, z: 0 }, ctrl.allPilots);
-    ctrl._buildArenaFloor(W, D, pal, 'checker');
+    ctrl._buildArenaFloor(W, D, pal, 'court');
     ctrl._buildStadiumBackdrop(15.0, pal);
+
+    // Sculpted 3D Brick Wood-Fired Pizza Oven with Glowing Hearth & Chimney at Back Counter!
+    const oven = new THREE.Group();
+    const brickMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.82 });
+    const ovenBase = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.2, 3.0), brickMat);
+    ovenBase.position.y = 1.1;
+    const ovenDome = new THREE.Mesh(new THREE.SphereGeometry(2.25, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), brickMat);
+    ovenDome.position.y = 2.15;
+    const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 2.4, 10), brickMat);
+    chimney.position.set(0, 4.9, -0.3);
+    const hearthFire = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.95, 0.95, 0.2, 14, 1, false, 0, Math.PI),
+      new THREE.MeshBasicMaterial({ color: 0xff6b00 })
+    );
+    hearthFire.rotation.x = Math.PI / 2;
+    hearthFire.position.set(0, 2.25, 1.52);
+    oven.add(ovenBase, ovenDome, chimney, hearthFire);
+    oven.position.set(0, 0, -D / 2 - 2.0);
+    ctrl.scene.minigameGroup.add(oven);
 
     // 4 Corner Ingredient Stations + Center Gold Serving Counter!
     const STATIONS = [
@@ -217,10 +236,24 @@ export const GAMES_GROUP_F = {
 
     const chefs = ctrl.allPilots.map((p, i) => {
       const a = (i / Math.max(1, ctrl.allPilots.length)) * Math.PI * 2;
-      const carryMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(0.85, 0.45, 0.85),
-        new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffe600, emissiveIntensity: 1.2 })
+      // Real Sculpted 3D Golden Crust Pepperoni Pizza carried overhead!
+      const carryMesh = new THREE.Group();
+      const crust = new THREE.Mesh(
+        new THREE.TorusGeometry(0.56, 0.11, 8, 18),
+        new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.72 })
       );
+      crust.rotation.x = Math.PI / 2;
+      const cheeseMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.35, roughness: 0.35 });
+      const cheese = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.54, 0.09, 16), cheeseMat);
+      carryMesh.add(crust, cheese);
+      const pepMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 });
+      for (let pp = 0; pp < 5; pp++) {
+        const pa = (pp / 5) * Math.PI * 2;
+        const pep = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.05, 8), pepMat);
+        pep.position.set(Math.cos(pa) * 0.28, 0.06, Math.sin(pa) * 0.28);
+        carryMesh.add(pep);
+      }
+      carryMesh.material = cheeseMat; // Keep compatibility with carryMesh.material.color.setHex(...)
       carryMesh.visible = false;
       ctrl.scene.minigameGroup.add(carryMesh);
       return {
@@ -353,14 +386,41 @@ export const GAMES_GROUP_F = {
 
     // 4 Parallel Polished Wood Bowling Lanes!
     const LANE_XS = [-6.6, -2.2, 2.2, 6.6];
+    const laneWood = ctrl._makeFloorPBR('court', 0xd99b52, 0xc68840, 0xef4444);
+    const gutterMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.55, metalness: 0.35 });
+    // Sculpted Red & Gold Championship Pinsetter Hood Arch spanning all 4 bowling lanes!
+    const hoodArch = new THREE.Mesh(
+      new THREE.BoxGeometry(18.6, 2.4, 2.2),
+      new THREE.MeshPhysicalMaterial({ color: 0xdc2626, roughness: 0.24, clearcoat: 0.85 })
+    );
+    hoodArch.position.set(0, 2.8, -10.4);
+    const hoodTrim = new THREE.Mesh(
+      new THREE.BoxGeometry(18.8, 0.32, 2.35),
+      new THREE.MeshPhysicalMaterial({ color: 0xfacc15, roughness: 0.2, metalness: 0.65, clearcoat: 0.9 })
+    );
+    hoodTrim.position.set(0, 1.65, -10.4);
+    ctrl.scene.minigameGroup.add(hoodArch, hoodTrim);
+
     const bowlers = ctrl.allPilots.map((p, i) => {
       const lx = LANE_XS[i] ?? 0;
       const lane = new THREE.Mesh(
-        new THREE.BoxGeometry(3.6, 0.6, 20.0),
-        new THREE.MeshStandardMaterial({ color: 0xd99b52, roughness: 0.25, metalness: 0.1 })
+        new THREE.BoxGeometry(3.6, 0.65, 20.0),
+        new THREE.MeshPhysicalMaterial({
+          map: laneWood?.map || null,
+          bumpMap: laneWood?.bumpMap || null,
+          bumpScale: 0.04,
+          color: 0xefd0a5,
+          roughness: 0.16,
+          clearcoat: 0.9
+        })
       );
-      lane.position.set(lx, -0.3, -1.0);
-      ctrl.scene.minigameGroup.add(lane);
+      lane.position.set(lx, -0.325, -1.0);
+      lane.receiveShadow = true;
+      const gL = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.45, 20.0), gutterMat);
+      gL.position.set(lx - 1.98, -0.45, -1.0);
+      const gR = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.45, 20.0), gutterMat);
+      gR.position.set(lx + 1.98, -0.45, -1.0);
+      ctrl.scene.minigameGroup.add(lane, gL, gR);
 
       const pv = ctrl.scene.playerVisuals[p.id];
       if (pv) {

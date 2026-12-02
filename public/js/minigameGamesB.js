@@ -258,13 +258,40 @@ export const GAMES_GROUP_B = {
       new THREE.MeshBasicMaterial({ color: 0xffe600, transparent: true, opacity: 0.11, side: THREE.DoubleSide })
     );
     skyBeam.position.y = 8.0;
-    const crownMesh = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.85, 0),
-      new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffaa00, emissiveIntensity: 1.5, metalness: 0.7, roughness: 0.15 })
-    );
+    // Sculpted 3D Royal Golden Crown Monument + Jeweled Spikes hovering inside the Capture Beam!
+    const crownGold = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.45, metalness: 0.78, roughness: 0.16, clearcoat: 0.95 });
+    const crownMesh = new THREE.Group();
+    const cBand = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.82, 0.55, 16), crownGold);
+    crownMesh.add(cBand);
+    const jewelCols = [0xef4444, 0x3b82f6, 0x22c55e, 0xa855f7, 0xf97316];
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2;
+      const sp = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.72, 5), crownGold);
+      sp.position.set(Math.cos(a) * 0.82, 0.58, Math.sin(a) * 0.82);
+      const gem = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.16, 0),
+        new THREE.MeshPhysicalMaterial({ color: jewelCols[k], emissive: jewelCols[k], emissiveIntensity: 0.55, clearcoat: 1.0 })
+      );
+      gem.position.set(Math.cos(a) * 0.96, 0.04, Math.sin(a) * 0.96);
+      crownMesh.add(sp, gem);
+    }
     crownMesh.position.y = 3.2;
     zoneGroup.add(zoneDisc, zoneRing, skyBeam, crownMesh);
     ctrl.scene.minigameGroup.add(zoneGroup);
+
+    // 4 Royal Red-and-Gold Velvet Banner Standards framing the back edge!
+    const bannerPoleMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.72, roughness: 0.25 });
+    const velvetMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.65, side: THREE.DoubleSide });
+    [-7.6, -2.6, 2.6, 7.6].forEach((bx) => {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 4.8, 8), bannerPoleMat);
+      pole.position.set(bx, 2.4, -D / 2 - 1.15);
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.5, 8), bannerPoleMat);
+      bar.rotation.z = Math.PI / 2;
+      bar.position.set(bx, 4.5, -D / 2 - 1.15);
+      const cloth = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 2.4), velvetMat);
+      cloth.position.set(bx, 3.25, -D / 2 - 1.1);
+      ctrl.scene.minigameGroup.add(pole, bar, cloth);
+    });
 
     const zoneSpots = [
       { x: 0, z: 0 },
@@ -454,27 +481,64 @@ export const GAMES_GROUP_B = {
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 6.2, z: 12.2 }, { x: 0, y: 1.2, z: -14 }, ctrl.allPilots);
 
-    // Long Neon 3D Highway Deck!
-    const roadTex = ctrl._makeFloorTexture('track', pal.deck, pal.deckAlt, pal.rim);
-    if (roadTex) roadTex.repeat.set(2, 24);
+    // Textured Grand Prix Asphalt Speedway with Painted Rumble Curbs + Bump Map!
+    const roadPbr = ctrl._makeFloorPBR('track', pal.deck, pal.deckAlt, pal.rim);
+    if (roadPbr?.map) roadPbr.map.repeat.set(1, 22);
+    if (roadPbr?.bumpMap) roadPbr.bumpMap.repeat.set(1, 22);
     const road = new THREE.Mesh(
-      new THREE.BoxGeometry(TRACK_W, 0.8, TRACK_LEN + 30),
-      new THREE.MeshStandardMaterial({ map: roadTex || null, color: roadTex ? 0xffffff : pal.deck, roughness: 0.35, metalness: 0.18 })
+      new THREE.BoxGeometry(TRACK_W, 0.85, TRACK_LEN + 30),
+      new THREE.MeshStandardMaterial({
+        map: roadPbr?.map || null,
+        bumpMap: roadPbr?.bumpMap || null,
+        bumpScale: 0.07,
+        color: roadPbr?.map ? 0xffffff : pal.deck,
+        roughness: 0.62,
+        metalness: 0.08
+      })
     );
-    road.position.set(0, -0.4, -TRACK_LEN / 2 + 8);
+    road.position.set(0, -0.425, -TRACK_LEN / 2 + 8);
     road.receiveShadow = true;
     ctrl.scene.minigameGroup.add(road);
 
-    // Glowing Side Guardrails + 11 Overhead 3D Neon Speed Arches!
-    const railMat = new THREE.MeshStandardMaterial({ color: pal.rim, emissive: pal.rim, emissiveIntensity: 1.1 });
-    [-TRACK_W / 2 - 0.25, TRACK_W / 2 + 0.25].forEach((rx) => {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.9, TRACK_LEN + 30), railMat);
-      rail.position.set(rx, 0.45, -TRACK_LEN / 2 + 8);
+    // Sculpted Steel Crash Guardrails + Red/White Stacked Tire Barriers + Grand Prix Gantry Arches!
+    const railMat = new THREE.MeshPhysicalMaterial({ color: 0xe2e8f0, roughness: 0.28, metalness: 0.65, clearcoat: 0.5 });
+    [-TRACK_W / 2 - 0.3, TRACK_W / 2 + 0.3].forEach((rx) => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.88, TRACK_LEN + 30), railMat);
+      rail.position.set(rx, 0.44, -TRACK_LEN / 2 + 8);
       ctrl.scene.minigameGroup.add(rail);
     });
-    const speedArchMat = new THREE.MeshStandardMaterial({ color: pal.accent || 0x00e5ff, emissive: pal.accent || 0x00e5ff, emissiveIntensity: 1.3 });
-    for (let az = -15; az > -TRACK_LEN; az -= 19) {
-      const arch = new THREE.Mesh(new THREE.TorusGeometry(TRACK_W / 2 + 0.5, 0.2, 8, 28, Math.PI), speedArchMat);
+
+    // Red/White Grand Prix Tire Wall Stacks lining both sides of the straightaway!
+    const tireRed = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.65 });
+    const tireWhite = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 });
+    const tireGeo = new THREE.TorusGeometry(0.48, 0.22, 8, 14);
+    for (let tz = -4; tz > -TRACK_LEN; tz -= 9.5) {
+      for (const side of [-1, 1]) {
+        const tm = new THREE.Mesh(tireGeo, Math.round(tz) % 2 === 0 ? tireRed : tireWhite);
+        tm.rotation.x = Math.PI / 2;
+        tm.position.set(side * (TRACK_W / 2 + 0.95), 0.32, tz);
+        ctrl.scene.minigameGroup.add(tm);
+      }
+    }
+
+    // 3D Grand Prix Start Light Bridge (Red-Yellow-Green Racing Signals!)
+    const startArchMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.32, metalness: 0.72 });
+    const startBar = new THREE.Mesh(new THREE.BoxGeometry(TRACK_W + 1.4, 1.0, 0.8), startArchMat);
+    startBar.position.set(0, 5.2, -10);
+    ctrl.scene.minigameGroup.add(startBar);
+    [-2.2, 0, 2.2].forEach((lx, li) => {
+      const lCol = li === 0 ? 0xef4444 : li === 1 ? 0xfacc15 : 0x22c55e;
+      const bulb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.36, 12, 10),
+        new THREE.MeshStandardMaterial({ color: lCol, emissive: lCol, emissiveIntensity: 1.8 })
+      );
+      bulb.position.set(lx, 4.9, -9.55);
+      ctrl.scene.minigameGroup.add(bulb);
+    });
+
+    const speedArchMat = new THREE.MeshPhysicalMaterial({ color: pal.accent || 0x00e5ff, emissive: pal.accent || 0x00e5ff, emissiveIntensity: 0.45, roughness: 0.25, clearcoat: 0.8 });
+    for (let az = -24; az > -TRACK_LEN; az -= 22) {
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(TRACK_W / 2 + 0.55, 0.22, 8, 28, Math.PI), speedArchMat);
       arch.position.set(0, 0.4, az);
       ctrl.scene.minigameGroup.add(arch);
     }

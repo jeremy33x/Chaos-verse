@@ -7,6 +7,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { getBoard, TILE_TYPES } from './boardData.js';
 import { gamepad } from './gamepad.js';
+import { getPBRTextures } from './minigameTextures.js';
 
 // ==================== PROCEDURAL TEXTURES ====================
 function createTileLabelTexture(text, hexColor, bgHex = '#0d1226') {
@@ -2136,36 +2137,70 @@ export class ChaosScene {
       }
     });
 
-    // Emit Instanced Deck Slabs / Planks / Cookies / Plates (single GPU draw call!)
+    // Emit Instanced Deck Slabs / Planks / Cookies / Plates (single GPU draw call with real PBR bump grain!)
     if (deckMatrices.length > 0) {
       let deckGeo;
       let deckMat;
+      const woodPbr = biome === 'tropical' ? getPBRTextures('wood') : null;
+      const stonePbr = biome === 'sky' || biome === 'haunted' ? getPBRTextures('stone') : null;
+      const volcPbr = biome === 'volcano' ? getPBRTextures('volcano') : null;
       if (biome === 'tropical') {
         deckGeo = new THREE.BoxGeometry(1.78, 0.14, 0.44);
-        deckMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, metalness: 0.04 });
-      } else if (biome === 'frost') {
-        deckGeo = new THREE.BoxGeometry(1.18, 0.08, 0.36);
         deckMat = new THREE.MeshStandardMaterial({
           color: 0xffffff,
+          bumpMap: woodPbr?.bumpMap || null,
+          bumpScale: 0.06,
+          roughness: 0.78,
+          metalness: 0.04
+        });
+      } else if (biome === 'frost') {
+        deckGeo = new THREE.BoxGeometry(1.18, 0.08, 0.36);
+        deckMat = new THREE.MeshPhysicalMaterial({
+          color: 0xffffff,
           emissive: 0x38bdf8,
-          emissiveIntensity: 0.45,
-          roughness: 0.15
+          emissiveIntensity: 0.35,
+          roughness: 0.1,
+          clearcoat: 0.95
         });
       } else if (biome === 'volcano') {
         deckGeo = new THREE.BoxGeometry(1.86, 0.24, 0.76);
-        deckMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88, metalness: 0.18 });
+        deckMat = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          bumpMap: volcPbr?.bumpMap || null,
+          bumpScale: 0.08,
+          roughness: 0.85,
+          metalness: 0.18
+        });
       } else if (biome === 'sky') {
         deckGeo = new THREE.BoxGeometry(1.64, 0.18, 0.72);
-        deckMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.28, metalness: 0.15 });
+        deckMat = new THREE.MeshPhysicalMaterial({
+          color: 0xffffff,
+          bumpMap: stonePbr?.bumpMap || null,
+          bumpScale: 0.04,
+          roughness: 0.24,
+          metalness: 0.12,
+          clearcoat: 0.65
+        });
       } else if (biome === 'haunted') {
         deckGeo = new THREE.BoxGeometry(1.78, 0.2, 0.72);
-        deckMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0.15 });
+        deckMat = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          bumpMap: stonePbr?.bumpMap || null,
+          bumpScale: 0.07,
+          roughness: 0.82,
+          metalness: 0.15
+        });
       } else if (biome === 'candy') {
         deckGeo = new THREE.BoxGeometry(1.66, 0.16, 0.46);
-        deckMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.26, metalness: 0.08 });
+        deckMat = new THREE.MeshPhysicalMaterial({
+          color: 0xffffff,
+          roughness: 0.2,
+          metalness: 0.05,
+          clearcoat: 0.9
+        });
       } else if (biome === 'cyber') {
         deckGeo = new THREE.BoxGeometry(1.76, 0.26, 0.84);
-        deckMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0.86 });
+        deckMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.28, metalness: 0.86 });
       } else {
         deckGeo = new THREE.BoxGeometry(1.36, 0.07, 0.18);
         deckMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
@@ -2334,16 +2369,55 @@ export class ChaosScene {
     this.starGroup = new THREE.Group();
     this.starGroup.visible = false;
 
-    this.starCore = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.82, 0),
-      new THREE.MeshStandardMaterial({
-        color: 0xffe600,
-        emissive: 0xffaa00,
-        emissiveIntensity: 2.1,
-        metalness: 0.4,
-        roughness: 0.1
-      })
-    );
+    // Iconic 5-Pointed Beveled Mario Party 3D Golden Star with Cute Glossy Eyes on Both Faces!
+    const starShape = new THREE.Shape();
+    const pts = 5;
+    const outerR = 0.98;
+    const innerR = 0.46;
+    for (let i = 0; i < pts * 2; i++) {
+      const a = (i / (pts * 2)) * Math.PI * 2 + Math.PI / 2;
+      const r = i % 2 === 0 ? outerR : innerR;
+      const x = Math.cos(a) * r;
+      const y = Math.sin(a) * r;
+      if (i === 0) starShape.moveTo(x, y);
+      else starShape.lineTo(x, y);
+    }
+    starShape.closePath();
+
+    const starGeo = new THREE.ExtrudeGeometry(starShape, {
+      depth: 0.26,
+      bevelEnabled: true,
+      bevelThickness: 0.16,
+      bevelSize: 0.12,
+      bevelSegments: 4
+    });
+    starGeo.center();
+
+    const starMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffe600,
+      emissive: 0xffaa00,
+      emissiveIntensity: 0.72,
+      metalness: 0.52,
+      roughness: 0.12,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08
+    });
+
+    this.starCore = new THREE.Group();
+    const starMesh = new THREE.Mesh(starGeo, starMat);
+    starMesh.castShadow = true;
+    this.starCore.add(starMesh);
+
+    // Classic Mario Star cute glossy vertical eyes on front & back!
+    const eyeMat = new THREE.MeshPhysicalMaterial({ color: 0x0f172a, roughness: 0.08, clearcoat: 1.0 });
+    const eyeGeo = new THREE.CapsuleGeometry(0.065, 0.17, 6, 10);
+    for (const zSide of [-1, 1]) {
+      for (const xSide of [-1, 1]) {
+        const eye = new THREE.Mesh(eyeGeo, eyeMat);
+        eye.position.set(xSide * 0.18, 0.06, zSide * 0.28);
+        this.starCore.add(eye);
+      }
+    }
     this.starCore.position.y = 2.6;
     this.starGroup.add(this.starCore);
 

@@ -21,21 +21,52 @@ export const GAMES_GROUP_G = {
     const pal = ctrl._mats();
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 18.5, z: 18.5 }, { x: 0, y: 0.4, z: 0 }, ctrl.allPilots);
-    ctrl._buildArenaFloor(W, D, { ...pal, deck: 0x15803d, deckAlt: 0x166534, rim: 0x4ade80 }, 'checker');
+    ctrl._buildArenaFloor(W, D, { ...pal, deck: 0x15803d, deckAlt: 0x166534, rim: 0x4ade80 }, 'pitch');
     ctrl._buildStadiumBackdrop(15.0, pal);
 
-    // 2 Angled Neon Course Bumper Obstacles
+    // Storybook 3D Mini-Golf Red Windmill with Spinning Wooden Sails behind the Green!
+    const windmill = new THREE.Group();
+    const wmTower = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.15, 1.75, 5.2, 8),
+      new THREE.MeshPhysicalMaterial({ color: 0xdc2626, roughness: 0.35, clearcoat: 0.5 })
+    );
+    wmTower.position.y = 2.6;
+    const wmRoof = new THREE.Mesh(
+      new THREE.ConeGeometry(1.55, 1.8, 8),
+      new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 })
+    );
+    wmRoof.position.y = 6.0;
+    const wmHub = new THREE.Group();
+    wmHub.position.set(0, 4.4, 1.35);
+    const bladeMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.55 });
+    for (let bl = 0; bl < 4; bl++) {
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.8, 0.12), bladeMat);
+      const a = (bl / 4) * Math.PI * 2;
+      arm.position.set(Math.cos(a) * 1.35, Math.sin(a) * 1.35, 0);
+      arm.rotation.z = a + Math.PI / 2;
+      wmHub.add(arm);
+    }
+    windmill.add(wmTower, wmRoof, wmHub);
+    windmill.position.set(0, 0, -D / 2 - 2.6);
+    ctrl.scene.minigameGroup.add(windmill);
+
+    // 2 Painted White-and-Red Timber Mini-Golf Course Bumpers
     const bumpers = [
       { x: -3.2, z: -0.6, w: 3.2, d: 0.85 },
       { x: 3.4, z: 1.2, w: 3.2, d: 0.85 }
     ];
     bumpers.forEach((bm) => {
       const m = new THREE.Mesh(
-        new THREE.BoxGeometry(bm.w, 0.9, bm.d),
-        new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.5 })
+        new THREE.BoxGeometry(bm.w, 0.78, bm.d),
+        new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, roughness: 0.25, clearcoat: 0.75 })
       );
-      m.position.set(bm.x, 0.45, bm.z);
-      ctrl.scene.minigameGroup.add(m);
+      m.position.set(bm.x, 0.39, bm.z);
+      const stripe = new THREE.Mesh(
+        new THREE.BoxGeometry(bm.w + 0.06, 0.24, bm.d + 0.06),
+        new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35 })
+      );
+      stripe.position.set(bm.x, 0.52, bm.z);
+      ctrl.scene.minigameGroup.add(m, stripe);
     });
 
     // Moving Gold Flag Cup!
@@ -113,6 +144,7 @@ export const GAMES_GROUP_G = {
     ctrl._startWith3DCountdown((dt) => {
       if (!ctrl.active) return;
       elapsed += dt;
+      wmHub.rotation.z += dt * 1.15;
 
       golfers.forEach((g) => {
         if (g.puttCd > 0) g.puttCd -= dt;
