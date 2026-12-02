@@ -774,6 +774,39 @@ export const MINIGAME_ROSTER = [
     color: '#ffe600',
     controlMode: 'STICK',
     actionLabel: '⚡ STRIKE / DASH'
+  },
+  {
+    id: 'COOP_TANDEM_ROW',
+    title: 'TANDEM RAPIDS RELAY (2v2)',
+    shortName: 'Tandem Rapids',
+    icon: '🚣',
+    subtitle: '2v2 CO-OP! Co-steer your team canoe & tap STROKE in sync with your partner for ⚡ Sync Turbo Surge!',
+    badge: '2v2 · CO-OP',
+    color: '#00e5ff',
+    controlMode: 'STICK',
+    actionLabel: '🚣 STROKE!'
+  },
+  {
+    id: 'COOP_BOMB_PASS',
+    title: 'ALLEY-OOP STREETBALL (2v2)',
+    shortName: 'Alley-Oop 2v2',
+    icon: '🏀',
+    subtitle: '2v2 CO-OP! Pass to your partner for a glowing 2× Golden +4 Alley-Oop Dunk on opposing 3D hoops!',
+    badge: '2v2 · CO-OP',
+    color: '#f97316',
+    controlMode: 'STICK',
+    actionLabel: '🏀 PASS / SHOOT'
+  },
+  {
+    id: 'COOP_SHIELD_CANNON',
+    title: 'AEGIS & CANNON (2v2)',
+    shortName: 'Aegis & Cannon',
+    icon: '🛡️',
+    subtitle: '2v2 CO-OP! Shielder deflects red meteors to Overcharge Partner’s rapid-fire plasma blaster!',
+    badge: '2v2 · CO-OP',
+    color: '#00ffea',
+    controlMode: 'STICK',
+    actionLabel: '⚡ FIRE / SHIELD'
   }
 ];
 

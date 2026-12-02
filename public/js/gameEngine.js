@@ -2910,6 +2910,11 @@ export class GameEngine {
     this._pendingMinigameScores = new Map();
     const deck = this.minigameOrder.length > 0 ? this.minigameOrder : MINIGAME_ROSTER;
     let game = deck[this.minigameCounter % deck.length];
+    // In 2v2 Team Mode, prioritize dedicated 2v2 Co-Op Showdowns ~40% of rounds!
+    if (this.teamMode && this.rand() < 0.4) {
+      const coops = MINIGAME_ROSTER.filter((g) => /2V2|CO-OP/i.test(g.badge || ''));
+      if (coops.length > 0) game = coops[this.minigameCounter % coops.length];
+    }
     this.minigameCounter += 1;
 
     // If Crowd Spectators are connected, let them VOTE on 3 candidate Mini-Games for 5 seconds!
