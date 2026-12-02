@@ -740,7 +740,11 @@ export class GameEngine {
     const p = this.players[playerId];
     if (!p) return;
     sfx.emote();
-    this.scene.spawnFloatingText(p.tileId, emoji, p.hex, playerId);
+    if (this.scene.spawnHeroEmoteBubble) {
+      this.scene.spawnHeroEmoteBubble(playerId, emoji, p.hex);
+    } else {
+      this.scene.spawnFloatingText(p.tileId, emoji, p.hex, playerId);
+    }
   }
 
   // ==================== CROWD CHAOS SPECTATOR INTERVENTION ====================

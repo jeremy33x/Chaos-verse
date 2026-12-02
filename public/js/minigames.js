@@ -571,6 +571,196 @@ export class ArcadeMinigameController {
       pv.ridePropSlot.add(kart);
       if (pv.chassis) pv.chassis.position.y = 1.15;
       return kart;
+    } else if (kind === 'skateboard' && pv.ridePropSlot) {
+      const board = new THREE.Group();
+      const deckMat = new THREE.MeshPhysicalMaterial({ color: 0xf59e0b, roughness: 0.3, clearcoat: 0.85 });
+      const gripMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.9 });
+      const stripeMat = new THREE.MeshPhysicalMaterial({ color: pCol, emissive: pCol, emissiveIntensity: 0.35, clearcoat: 0.9 });
+      const wheelMat = new THREE.MeshPhysicalMaterial({ color: 0x00e5ff, roughness: 0.2, clearcoat: 0.9 });
+      const truckMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.2 });
+
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.1, 1.85), deckMat);
+      deck.position.y = 0.24;
+      const grip = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.03, 1.72), gripMat);
+      grip.position.y = 0.305;
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.04, 1.65), stripeMat);
+      stripe.position.y = 0.312;
+      // Upturned nose & tail kicks!
+      const nose = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.09, 0.38), deckMat);
+      nose.position.set(0, 0.31, 1.04);
+      nose.rotation.x = -0.34;
+      const tail = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.09, 0.38), deckMat);
+      tail.position.set(0, 0.31, -1.04);
+      tail.rotation.x = 0.34;
+      board.add(deck, grip, stripe, nose, tail);
+      const wGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.1, 10);
+      wGeo.rotateZ(Math.PI / 2);
+      for (const sz of [-0.58, 0.58]) {
+        const axle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.62, 8), truckMat);
+        axle.rotation.z = Math.PI / 2;
+        axle.position.set(0, 0.12, sz);
+        const wL = new THREE.Mesh(wGeo, wheelMat); wL.position.set(-0.32, 0.12, sz);
+        const wR = new THREE.Mesh(wGeo, wheelMat); wR.position.set(0.32, 0.12, sz);
+        board.add(axle, wL, wR);
+      }
+      pv.ridePropSlot.add(board);
+      if (pv.chassis) pv.chassis.position.y = 1.2;
+      return board;
+    } else if (kind === 'surfboard' && pv.ridePropSlot) {
+      const surf = new THREE.Group();
+      const surfMat = new THREE.MeshPhysicalMaterial({ color: pCol, emissive: pCol, emissiveIntensity: 0.22, roughness: 0.12, clearcoat: 1.0 });
+      const stripeMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.15, clearcoat: 1.0 });
+      const hull = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 2.35, 16), surfMat);
+      hull.rotation.x = Math.PI / 2;
+      hull.scale.set(1.0, 1.0, 0.22);
+      hull.position.y = 0.16;
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 2.15), stripeMat);
+      stripe.position.y = 0.22;
+      const fin = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.38, 4), stripeMat);
+      fin.rotation.x = Math.PI;
+      fin.position.set(0, 0.02, -0.82);
+      surf.add(hull, stripe, fin);
+      pv.ridePropSlot.add(surf);
+      if (pv.chassis) pv.chassis.position.y = 1.12;
+      return surf;
+    } else if (kind === 'raft' && pv.ridePropSlot) {
+      const raft = new THREE.Group();
+      const tubeMat = new THREE.MeshPhysicalMaterial({ color: pCol, roughness: 0.28, clearcoat: 0.72 });
+      const floorMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.75 });
+      const tube = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.28, 12, 22), tubeMat);
+      tube.rotation.x = Math.PI / 2;
+      tube.scale.set(0.88, 1.22, 1.0);
+      tube.position.y = 0.3;
+      const deck = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.74, 0.12, 16), floorMat);
+      deck.scale.set(0.88, 1, 1.2);
+      deck.position.y = 0.16;
+      raft.add(tube, deck);
+      pv.ridePropSlot.add(raft);
+      if (pv.chassis) pv.chassis.position.y = 1.08;
+      // Also equip a double-bladed kayak paddle in right hand!
+      const paddle = new THREE.Group();
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.75, 8), new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6 }));
+      shaft.rotation.z = Math.PI / 2;
+      const bl1 = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.05, 0.22), new THREE.MeshPhysicalMaterial({ color: 0xfacc15, clearcoat: 0.85 }));
+      bl1.position.x = 0.92;
+      const bl2 = bl1.clone(); bl2.position.x = -0.92;
+      paddle.add(shaft, bl1, bl2);
+      paddle.position.set(0, 0.05, 0.25);
+      pv.handPropSlot.add(paddle);
+      return raft;
+    } else if (kind === 'jetpack' && pv.backPropSlot) {
+      const jp = new THREE.Group();
+      const metal = new THREE.MeshPhysicalMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.18, clearcoat: 0.9 });
+      const accent = new THREE.MeshPhysicalMaterial({ color: pCol, emissive: pCol, emissiveIntensity: 0.35, clearcoat: 0.9 });
+      const flameMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.9 });
+      for (const sx of [-0.22, 0.22]) {
+        const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.68, 12), metal);
+        tank.position.set(sx, 0.08, -0.08);
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), accent);
+        cap.position.set(sx, 0.42, -0.08);
+        const noz = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.44, 10), flameMat);
+        noz.rotation.x = Math.PI;
+        noz.position.set(sx, -0.44, -0.08);
+        jp.add(tank, cap, noz);
+      }
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.18, 0.16), accent);
+      bridge.position.set(0, 0.12, -0.04);
+      jp.add(bridge);
+      pv.backPropSlot.add(jp);
+      return jp;
+    } else if (kind === 'lightcycle' && pv.ridePropSlot) {
+      const bike = new THREE.Group();
+      const bodyMat = new THREE.MeshPhysicalMaterial({ color: 0x0f172a, metalness: 0.78, roughness: 0.16, clearcoat: 1.0 });
+      const neonMat = new THREE.MeshStandardMaterial({ color: pCol, emissive: pCol, emissiveIntensity: 1.25 });
+      const chassisBox = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.52, 2.0), bodyMat);
+      chassisBox.position.y = 0.44;
+      const cowling = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.16, 1.9), neonMat);
+      cowling.position.y = 0.56;
+      const wGeo = new THREE.TorusGeometry(0.36, 0.1, 8, 18);
+      wGeo.rotateY(Math.PI / 2);
+      const wF = new THREE.Mesh(wGeo, neonMat); wF.position.set(0, 0.36, 0.88);
+      const wB = new THREE.Mesh(wGeo, neonMat); wB.position.set(0, 0.36, -0.88);
+      bike.add(chassisBox, cowling, wF, wB);
+      pv.ridePropSlot.add(bike);
+      if (pv.chassis) pv.chassis.position.y = 1.22;
+      return bike;
+    } else if (kind === 'tank' && pv.ridePropSlot) {
+      const tank = new THREE.Group();
+      const hullMat = new THREE.MeshPhysicalMaterial({ color: pCol, roughness: 0.32, metalness: 0.45, clearcoat: 0.65 });
+      const treadMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.48, 1.55), hullMat);
+      hull.position.y = 0.42;
+      for (const sx of [-0.66, 0.66]) {
+        const tread = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.42, 1.72), treadMat);
+        tread.position.set(sx, 0.24, 0);
+        tank.add(tread);
+      }
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 1.35, 10), treadMat);
+      barrel.rotation.x = Math.PI / 2;
+      barrel.position.set(0, 0.64, 1.15);
+      tank.add(hull, barrel);
+      pv.ridePropSlot.add(tank);
+      if (pv.chassis) pv.chassis.position.y = 1.22;
+      return tank;
+    } else if (kind === 'fishing_rod') {
+      const rod = new THREE.Group();
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.045, 2.0, 8), new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.5 }));
+      pole.rotation.x = Math.PI / 2 - 0.35;
+      pole.position.set(0, 0.36, 0.92);
+      const reel = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.12, 10), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.8 }));
+      reel.rotation.z = Math.PI / 2;
+      reel.position.set(0.08, 0.08, 0.22);
+      rod.add(pole, reel);
+      pv.handPropSlot.add(rod);
+      return rod;
+    } else if (kind === 'bow' && pv.leftPropSlot) {
+      const bow = new THREE.Group();
+      const arc = new THREE.Mesh(
+        new THREE.TorusGeometry(0.55, 0.045, 8, 18, Math.PI),
+        new THREE.MeshPhysicalMaterial({ color: 0x92400e, roughness: 0.4, clearcoat: 0.6 })
+      );
+      arc.rotation.z = -Math.PI / 2;
+      arc.rotation.y = Math.PI / 2;
+      arc.position.z = 0.22;
+      const str = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1.1, 6), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
+      str.position.z = 0.22;
+      const arr = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.05, 6), new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xfacc15, emissiveIntensity: 0.5 }));
+      arr.rotation.x = Math.PI / 2;
+      arr.position.z = 0.55;
+      bow.add(arc, str, arr);
+      pv.leftPropSlot.add(bow);
+      return bow;
+    } else if (kind === 'golf_club') {
+      const club = new THREE.Group();
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.25, 8), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.15 }));
+      shaft.rotation.x = 0.42;
+      shaft.position.set(0, -0.32, 0.28);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.14), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.85, roughness: 0.2 }));
+      head.position.set(0.1, -0.84, 0.52);
+      club.add(shaft, head);
+      pv.handPropSlot.add(club);
+      return club;
+    } else if (kind === 'flashlight') {
+      const fl = new THREE.Group();
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.075, 0.58, 10), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.8, roughness: 0.25 }));
+      tube.rotation.x = Math.PI / 2;
+      tube.position.z = 0.22;
+      const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.09, 0.14, 12), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      lens.rotation.x = Math.PI / 2;
+      lens.position.z = 0.54;
+      fl.add(tube, lens);
+      pv.handPropSlot.add(fl);
+      return fl;
+    } else if (kind === 'hockey_stick') {
+      const stk = new THREE.Group();
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 1.38, 8), new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 }));
+      shaft.rotation.x = 0.52;
+      shaft.position.set(0, -0.32, 0.34);
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.09), new THREE.MeshPhysicalMaterial({ color: pCol, emissive: pCol, emissiveIntensity: 0.45, clearcoat: 0.9 }));
+      blade.position.set(0.18, -0.86, 0.72);
+      stk.add(shaft, blade);
+      pv.handPropSlot.add(stk);
+      return stk;
     }
     return null;
   }
@@ -1186,16 +1376,30 @@ export class ArcadeMinigameController {
     // Apply authentic Mario Party / LEGO Party 3D Sky + Animated Shader Environment tailored to THIS mini-game!
     this.scene.setMinigameEnvironment?.(this._getEnvPreset(this.gameMeta.id));
     this.dom.title?.closest?.('.mg-3d-title-card')?.classList?.remove('compact');
-    // Auto-equip signature 3D held gear for iconic melee/vehicle games!
+    // Auto-equip signature 3D held gear, boards & vehicles across all themed mini-games!
     const gid = this.gameMeta.id;
-    if (gid === 'WHACK_A_BOT' || gid === 'CRATE_SMASH' || gid === 'HAMMER_SWING') {
-      this.allPilots.forEach((p) => this._equipHeroGear(p.id, 'mallet'));
-    } else if (gid === 'BOXING_RING') {
-      this.allPilots.forEach((p) => this._equipHeroGear(p.id, 'gloves'));
-    } else if (gid === 'SUMO_BLADE') {
-      this.allPilots.forEach((p) => this._equipHeroGear(p.id, 'sword'));
-    } else if (gid === 'HOVER_RACE') {
-      this.allPilots.forEach((p) => this._equipHeroGear(p.id, 'kart'));
+    const GEAR_BY_GAME = {
+      WHACK_A_BOT: 'mallet',
+      CRATE_SMASH: 'mallet',
+      HAMMER_SWING: 'mallet',
+      BOXING_RING: 'gloves',
+      SUMO_BLADE: 'sword',
+      HOVER_RACE: 'kart',
+      SKATE_HALFPIPE: 'skateboard',
+      TIDAL_SURF: 'surfboard',
+      RIVER_RAFTING: 'raft',
+      JETPACK_HOOPS: 'jetpack',
+      RING_DIVE: 'jetpack',
+      LIGHTNING_SNAKE: 'lightcycle',
+      TANK_ARENA: 'tank',
+      TREASURE_FISHING: 'fishing_rod',
+      ARCHERY_RANGE: 'bow',
+      MINI_GOLF: 'golf_club',
+      GHOST_FLASHLIGHT: 'flashlight',
+      CYBER_HOCKEY: 'hockey_stick'
+    };
+    if (GEAR_BY_GAME[gid]) {
+      this.allPilots.forEach((p) => this._equipHeroGear(p.id, GEAR_BY_GAME[gid]));
     }
     this._enhanceStageShadows();
   }

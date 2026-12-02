@@ -2136,9 +2136,10 @@ function broadcastTvStateToPhones(state) {
           boards: BOARD_LIST.map((b) => ({ id: b.id, shortName: b.shortName || b.name, accent: b.accent })),
           mutatorMeta: RULE_MUTATORS.map((m) => ({ id: m.id, icon: m.icon, name: m.name })),
           chassisOptions: CHASSIS_OPTIONS.map((c) => ({ id: c.id, label: c.label })),
+          hatOptions: HAT_OPTIONS.map((h) => ({ id: h.id, label: h.label })),
           paints: NEON_PAINTS.map((p) => p.hex),
           minigames: MINIGAME_ROSTER.map((g) => ({ id: g.id, icon: g.icon, shortName: g.shortName, color: g.color })),
-          pilots: localConfig.map((p, idx) => ({ id: idx, name: p.name, shape: p.shape, hex: p.hex, isBot: p.isBot }))
+          pilots: localConfig.map((p, idx) => ({ id: idx, name: p.name, shape: p.shape, hat: p.hat || 'NONE', hex: p.hex, isBot: p.isBot }))
         }
       : null,
     shopItems: ITEM_LIST.map((it) => ({
@@ -2276,21 +2277,19 @@ if (socket) {
   });
 
   socket.on('couch:control', (cmd) => {
-    // 1. Universal Emote & Camera & Duel controls
-    if (cmd.action === 'EMOTE') {
-      engine._showEmote(cmd.slot, cmd.emoji);
+    // 1. Live Phone Emote Comic Stickers (works anytime during Lobby or Match!)
+    if (cmd.action === 'EMOTE' && typeof cmd.slot === 'number') {
+      if (engine.phase !== 'IDLE' && engine.players[cmd.slot]) {
+        engine._showEmote(cmd.slot, cmd.emoji);
+      } else {
+        const p = localConfig[cmd.slot];
+        sfx.emote();
+        scene.spawnHeroEmoteBubble?.(cmd.slot, cmd.emoji || '🔥', p?.hex || '#00e5ff');
+      }
       return;
     }
     if (cmd.action === 'DUEL_STRIKE' && duelUI.active) {
       duelUI.strike();
-      return;
-    }
-    // 1. Live Phone Emote Reactions (works anytime during Lobby or Match!)
-    if (cmd.action === 'EMOTE' && typeof cmd.slot === 'number') {
-      const p = engine.players[cmd.slot] || localConfig[cmd.slot];
-      const hex = p?.hex || '#00e5ff';
-      sfx.click();
-      scene.spawnHeroEmoteBubble?.(cmd.slot, cmd.emoji || '🔥', hex);
       return;
     }
 
@@ -2350,6 +2349,17 @@ if (socket) {
         if (match) {
           localConfig[cmd.slot].color = match.color;
           localConfig[cmd.slot].hex = match.hex;
+          sfx.click();
+          renderLocalSetup();
+          refreshLobbyPreview(selectedBoardId, selectedBoardSize);
+          broadcastTvStateToPhones(engine.getSnapshot());
+        }
+        return;
+      }
+      if (cmd.action === 'PILOT_SET_HAT' && localConfig[cmd.slot]) {
+        const validHat = HAT_OPTIONS.some((h) => h.id === cmd.hat);
+        if (validHat) {
+          localConfig[cmd.slot].hat = cmd.hat;
           sfx.click();
           renderLocalSetup();
           refreshLobbyPreview(selectedBoardId, selectedBoardSize);

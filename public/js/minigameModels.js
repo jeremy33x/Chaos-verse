@@ -714,13 +714,13 @@ export function createHeroHat3D(hatId = 'NONE') {
   } else if (hatId === 'SHADES') {
     const frameMat = new THREE.MeshPhysicalMaterial({ color: 0x111827, roughness: 0.12, metalness: 0.7, clearcoat: 1.0 });
     const lensMat = new THREE.MeshPhysicalMaterial({ color: 0x00e5ff, emissive: 0x00e5ff, emissiveIntensity: 0.65, roughness: 0.06, clearcoat: 1.0 });
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.06, 0.08), frameMat);
-    const lL = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.17, 0.09), lensMat);
-    lL.position.set(-0.18, -0.02, 0.02);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.055, 0.07), frameMat);
+    const lL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.15, 0.08), lensMat);
+    lL.position.set(-0.17, -0.015, 0.02);
     const lR = lL.clone();
-    lR.position.x = 0.18;
+    lR.position.x = 0.17;
     g.add(bar, lL, lR);
-    g.position.set(0, -0.26, 0.34);
+    g.position.set(0, 0, 0.34);
   } else if (hatId === 'VIKING') {
     const iron = new THREE.MeshPhysicalMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.24, clearcoat: 0.75 });
     const hornMat = new THREE.MeshPhysicalMaterial({ color: 0xfef3c7, roughness: 0.3, clearcoat: 0.65 });

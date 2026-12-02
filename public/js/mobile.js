@@ -171,7 +171,22 @@ function renderLobbyRemote(state) {
           return `<button class="paint-swatch ${isCur ? 'active' : ''}" style="background:${hex}; --sw-col:${hex}" data-set-paint="${hex}" aria-label="Paint ${hex}"></button>`;
         })
         .join('')}
-    </div>`;
+    </div>
+    ${
+      lobby.hatOptions?.length
+        ? `<div class="field-label" style="color:var(--gold); margin-top:8px;">🎩 YOUR 3D HERO HAT</div>
+           <div class="grid-2" style="margin-bottom:8px;">
+             ${lobby.hatOptions
+               .map(
+                 (h) => `
+                 <button class="ctrl-chip ${(myPilot.hat || 'NONE') === h.id ? 'active' : ''}" style="--chip-col:#ffe600" data-set-hat="${h.id}">
+                   ${h.label}
+                 </button>`
+               )
+               .join('')}
+           </div>`
+        : ''
+    }`;
 
   let hostHtml = '';
   if (isHost) {
@@ -288,6 +303,12 @@ function renderLobbyRemote(state) {
     b.addEventListener('click', () => {
       buzz(15);
       socket.emit('mobile:control', { action: 'PILOT_SET_COLOR', hex: b.dataset.setPaint });
+    });
+  });
+  box.querySelectorAll('[data-set-hat]').forEach((b) => {
+    b.addEventListener('click', () => {
+      buzz(18);
+      socket.emit('mobile:control', { action: 'PILOT_SET_HAT', hat: b.dataset.setHat });
     });
   });
   if (isHost) {

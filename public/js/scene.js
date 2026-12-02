@@ -3092,17 +3092,26 @@ export class ChaosScene {
     nameSprite.visible = false;
     group.add(nameSprite);
 
-    // Selectable 3D Hero Hat / Head Accessory Slot (mounted on chassis so it bounces & leans with every hop!)
+    // Selectable 3D Hero Hat / Head Accessory Slot + Back Prop Slot (snug to actual head skull!)
+    const hatId = player.hat || 'NONE';
+    const isShades = hatId === 'SHADES';
     const hatSlot = new THREE.Group();
-    hatSlot.position.set(0, 1.44, 0);
-    const initialHat = createHeroHat3D(player.hat || 'NONE');
+    hatSlot.position.set(0, isShades ? 0.62 : 0.94, 0);
+    hatSlot.scale.setScalar(isShades ? 0.76 : 0.68);
+    const initialHat = createHeroHat3D(hatId);
     if (initialHat) hatSlot.add(initialHat);
     chassis.add(hatSlot);
+
+    const backPropSlot = new THREE.Group();
+    backPropSlot.position.set(0, 0.08, -0.34);
+    chassis.add(backPropSlot);
 
     return {
       group,
       chassis,
       hatSlot,
+      backPropSlot,
+      hatId,
       wingGroup,
       eyeGroup,
       leftArm,
@@ -3173,14 +3182,26 @@ export class ChaosScene {
         }
       });
 
-      // Hide fallback procedural children & mount sculpted .glb (keep 3D Hat Slot visible & snapped to .glb crown!)
+      // Hide fallback procedural children & mount sculpted .glb
       targetGroup.children.forEach((c) => (c.visible = false));
       targetGroup.add(root);
+      if (vis.backPropSlot) {
+        vis.backPropSlot.visible = true;
+      }
       if (vis.hatSlot) {
+        const nHead = root.getObjectByName('Head');
+        const isShades = vis.hatId === 'SHADES';
         vis.hatSlot.visible = true;
-        const scaledBox = new THREE.Box3().setFromObject(root);
-        if (Number.isFinite(scaledBox.max.y)) {
-          vis.hatSlot.position.set(0, scaledBox.max.y - 0.05, 0);
+        if (nHead) {
+          // Reparent hat directly onto the .glb hero's local Head node so it sits snugly on the helmet skull!
+          nHead.add(vis.hatSlot);
+          vis.hatSlot.position.set(0, isShades ? 0.02 : 0.31, isShades ? 0.04 : 0);
+          vis.hatSlot.scale.setScalar(isShades ? 0.82 : 0.72);
+        } else {
+          // Classic Cube chassis: sit snugly right on the cube top face (local y = 0.56)
+          root.add(vis.hatSlot);
+          vis.hatSlot.position.set(0, isShades ? 0.24 : 0.55, isShades ? 0.08 : 0);
+          vis.hatSlot.scale.setScalar(isShades ? 0.88 : 0.78);
         }
       }
 
@@ -3584,7 +3605,7 @@ export class ChaosScene {
 
   clearHeroGear() {
     this.playerVisuals.forEach((pv) => {
-      [pv.handPropSlot, pv.leftPropSlot, pv.ridePropSlot].forEach((slot) => {
+      [pv.handPropSlot, pv.leftPropSlot, pv.ridePropSlot, pv.backPropSlot].forEach((slot) => {
         if (!slot) return;
         while (slot.children.length > 0) slot.remove(slot.children[0]);
       });
@@ -4177,23 +4198,75 @@ export class ChaosScene {
     const pv = this.playerVisuals[playerIdx];
     if (!pv || typeof document === 'undefined') return;
     const clean = String(emoji || '🔥').slice(0, 4);
+    const STICKER_CAPTIONS = {
+      '🔥': "LET'S GO!",
+      '👑': 'TOO EASY!',
+      '😱': 'NO WAY!',
+      '💀': 'R.I.P.!',
+      '😂': 'HAHAHA!',
+      '🤝': 'GG!',
+      '⚡': 'ZOOM!',
+      '🎯': 'SNIPED!',
+      '😈': 'UH OH!',
+      '🎉': 'WOOHOO!'
+    };
+    const caption = STICKER_CAPTIONS[clean] || 'CHAOS!';
 
-    // Crisp glossy speech-bubble CanvasTexture for the 3D Emote Sprite!
+    // Crisp Mario Party Comic Sticker Speech Bubble CanvasTexture!
     const c = document.createElement('canvas');
-    c.width = 160;
+    c.width = 280;
     c.height = 160;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = 'rgba(11, 16, 36, 0.92)';
+    const r = 34;
+    const bx = 16, by = 14, bw = 248, bh = 104;
+
+    // Drop shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.beginPath();
+    ctx.roundRect(bx + 4, by + 6, bw, bh, r);
+    ctx.fill();
+
+    // Comic Speech Bubble Body + Pointer Tail
+    ctx.fillStyle = '#0f172a';
     ctx.strokeStyle = hexColor;
     ctx.lineWidth = 8;
     ctx.beginPath();
-    ctx.arc(80, 74, 58, 0, Math.PI * 2);
+    ctx.roundRect(bx, by, bw, bh, r);
     ctx.fill();
     ctx.stroke();
-    ctx.font = '72px system-ui, -apple-system, sans-serif';
+
+    // Speech pointer triangle
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.moveTo(122, by + bh - 4);
+    ctx.lineTo(140, by + bh + 28);
+    ctx.lineTo(158, by + bh - 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = hexColor;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(122, by + bh - 1);
+    ctx.lineTo(140, by + bh + 28);
+    ctx.lineTo(158, by + bh - 1);
+    ctx.stroke();
+
+    // Glossy inner highlight strip
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.beginPath();
+    ctx.roundRect(bx + 12, by + 8, bw - 24, 24, 12);
+    ctx.fill();
+
+    // Big Emoji + Bold Comic Caption!
+    ctx.font = '56px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(clean, 80, 78);
+    ctx.fillText(clean, 66, by + bh * 0.54);
+
+    ctx.font = '900 28px system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'left';
+    ctx.fillText(caption, 108, by + bh * 0.54);
 
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -4201,23 +4274,23 @@ export class ChaosScene {
     const sprite = new THREE.Sprite(mat);
     sprite.renderOrder = 32;
     const basePos = pv.group.position.clone();
-    sprite.position.set(basePos.x, basePos.y + 3.1, basePos.z);
+    sprite.position.set(basePos.x, basePos.y + 3.05, basePos.z);
     sprite.scale.set(0.1, 0.1, 1);
     this.scene.add(sprite);
 
-    // Playful mini-hop on the hero + elastic floating emote bubble!
+    // Playful mini-hop on the hero + elastic spring comic sticker pop!
     const startY = pv.group.position.y;
     const prevPose = pv.poseMode;
     if (!this.minigameActive) pv.poseMode = 'celebrate';
     this.activeAnimations.push({
       startTime: performance.now(),
-      duration: 2100,
+      duration: 2200,
       update: (t) => {
         const curP = pv.group.position;
-        const pop = t < 0.14 ? (t / 0.14) * 1.2 : t < 0.24 ? 1.2 - ((t - 0.14) / 0.1) * 0.2 : 1.0;
-        sprite.scale.set(1.85 * pop, 1.85 * pop, 1);
-        sprite.position.set(curP.x + Math.sin(t * 9) * 0.14, curP.y + 3.05 + t * 1.15, curP.z);
-        mat.opacity = t > 0.72 ? Math.max(0, 1 - (t - 0.72) / 0.28) : 1;
+        const pop = t < 0.14 ? (t / 0.14) * 1.22 : t < 0.24 ? 1.22 - ((t - 0.14) / 0.1) * 0.22 : 1.0;
+        sprite.scale.set(2.85 * pop, 1.62 * pop, 1);
+        sprite.position.set(curP.x + Math.sin(t * 8) * 0.12, curP.y + 3.05 + t * 1.05, curP.z);
+        mat.opacity = t > 0.74 ? Math.max(0, 1 - (t - 0.74) / 0.26) : 1;
         if (!this.minigameActive && t < 0.18) {
           pv.group.position.y = startY + Math.sin((t / 0.18) * Math.PI) * 0.55;
         }
