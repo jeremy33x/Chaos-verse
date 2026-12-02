@@ -1,4 +1,4 @@
-// Persistent Pilot Career Profile, XP Rank Tiers & Unlockable 3D Hover-Mech Auras
+// Persistent Pilot Career Profile, XP Rank Tiers, Trophy Room & Unlockable 3D Hover-Mech Auras
 
 const STORAGE_KEY = 'chaos_verse_profile_v1';
 
@@ -28,12 +28,28 @@ export const COSMETIC_AURAS = [
     isUnlocked: (p) => p.wins >= 1
   },
   {
+    id: 'VAULT_GOLD',
+    name: 'Midas Vault Ring',
+    icon: '🏦',
+    color: '#facc15',
+    unlockText: 'Crack 1 Vault Bank or Win a Party Cup',
+    isUnlocked: (p) => (p.vaultsCracked || 0) >= 1 || (p.cupsWon || 0) >= 1
+  },
+  {
     id: 'VOID_PRISM',
     name: 'Prismatic Void Orbit',
     icon: '🌀',
     color: '#bd00ff',
     unlockText: 'Claim 5 Career Chaos Stars',
     isUnlocked: (p) => p.totalStars >= 5
+  },
+  {
+    id: 'FROST_CRYSTAL',
+    name: 'Cryo Prism Halo',
+    icon: '❄️',
+    color: '#7dd3fc',
+    unlockText: 'Earn 8 Arcade Gold Medals or Reach Level 4',
+    isUnlocked: (p) => Object.values(p.arcadeBest || {}).filter((s) => s >= 90).length >= 8 || p.level >= 4
   },
   {
     id: 'LEGEND_AURA',
@@ -69,8 +85,14 @@ export const ACHIEVEMENTS = [
   { id: 'HAT_TRICK', icon: '🏆', title: 'Hat Trick', desc: 'Win 3 matches', check: (p) => p.wins >= 3 },
   { id: 'STAR_HOARDER', icon: '⭐', title: 'Star Collector', desc: 'Claim 10 career Chaos Stars', check: (p) => p.totalStars >= 10 },
   { id: 'FLUX_TYCOON', icon: '⚡', title: 'Flux Tycoon', desc: 'Harvest 250+ career Flux', check: (p) => p.totalFlux >= 250 },
-  { id: 'GOLD_ONE', icon: '🥇', title: 'Arcade Gold', desc: 'Earn a Gold Medal (90+) in any Arcade game', check: (p) => Object.values(p.arcadeBest || {}).some((s) => s >= 90) },
+  { id: 'VAULT_CRACKER', icon: '🏦', title: 'Vault Cracker', desc: 'Crack a 3D Vault Bank Jackpot', check: (p) => (p.vaultsCracked || 0) >= 1 },
+  { id: 'LUCKY_CLOVER', icon: '🍀', title: 'Four-Leaf Legend', desc: 'Spin 3 career Lucky Spaces', check: (p) => (p.luckySpins || 0) >= 3 },
+  { id: 'CUP_CHAMP', icon: '🥇', title: 'Party Cup Champion', desc: 'Win any 5-Game Party Cup', check: (p) => (p.cupsWon || 0) >= 1 },
+  { id: 'BOSS_SLAYER', icon: '👹', title: 'Special Cup Conqueror', desc: 'Win a 1v3 Boss Cup or 2v2 Co-Op Cup', check: (p) => (p.specialCupsWon || 0) >= 1 },
+  { id: 'TEAM_PLAYER', icon: '🤝', title: 'Dynamic Duo', desc: 'Win a 2v2 Team Battle match', check: (p) => (p.teamWins || 0) >= 1 },
+  { id: 'GOLD_ONE', icon: '🎯', title: 'Arcade Gold', desc: 'Earn a Gold Medal (90+) in any Arcade game', check: (p) => Object.values(p.arcadeBest || {}).some((s) => s >= 90) },
   { id: 'GOLD_FOUR', icon: '🎮', title: 'Arcade Ace', desc: 'Earn Gold Medals in 4 different Arcade games', check: (p) => Object.values(p.arcadeBest || {}).filter((s) => s >= 90).length >= 4 },
+  { id: 'GOLD_TEN', icon: '🔥', title: 'Arcade Virtuoso', desc: 'Earn Gold Medals in 10 different Arcade games', check: (p) => Object.values(p.arcadeBest || {}).filter((s) => s >= 90).length >= 10 },
   { id: 'WORLD_HOPPER', icon: '🗺️', title: 'World Traveler', desc: 'Play on 3 different worlds', check: (p) => (p.worldsPlayed || []).length >= 3 },
   { id: 'ALL_WORLDS', icon: '🌍', title: 'Multiverse Explorer', desc: 'Play across all 8 worlds', check: (p) => (p.worldsPlayed || []).length >= 8 },
   { id: 'LVL_FIVE', icon: '💎', title: 'Level 5 Legend', desc: 'Reach Pilot Level 5', check: (p) => p.level >= 5 }
@@ -80,6 +102,11 @@ function defaultProfile() {
   return {
     matchesPlayed: 0,
     wins: 0,
+    teamWins: 0,
+    cupsWon: 0,
+    specialCupsWon: 0,
+    vaultsCracked: 0,
+    luckySpins: 0,
     totalStars: 0,
     totalFlux: 0,
     showdownsWon: 0,
@@ -115,15 +142,17 @@ export function getMedalForScore(score) {
 
 export function recordArcadeHighScore(gameId, score) {
   const profile = loadProfile();
+  const prevUnlocked = new Set(COSMETIC_AURAS.filter((a) => a.isUnlocked(profile)).map((a) => a.id));
   if (!profile.arcadeBest) profile.arcadeBest = {};
   const prev = profile.arcadeBest[gameId] || 0;
   const isNewRecord = score > prev;
   if (isNewRecord) {
     profile.arcadeBest[gameId] = score;
   }
+  const newlyUnlocked = COSMETIC_AURAS.filter((a) => !prevUnlocked.has(a.id) && a.isUnlocked(profile));
   const newAchievements = evaluateAchievements(profile);
-  if (isNewRecord || newAchievements.length > 0) saveProfile(profile);
-  return { best: profile.arcadeBest[gameId] || score, isNewRecord, newAchievements, profile };
+  if (isNewRecord || newAchievements.length > 0 || newlyUnlocked.length > 0) saveProfile(profile);
+  return { best: profile.arcadeBest[gameId] || score, isNewRecord, newlyUnlocked, newAchievements, profile };
 }
 
 export function loadProfile() {
@@ -158,19 +187,51 @@ export function setEquippedAura(auraId) {
   return profile;
 }
 
-export function recordMatchResult({ won, stars, fluxEarned, showdownsWon, boardId }) {
+export function recordMatchResult({ won, stars, fluxEarned, showdownsWon, boardId, vaultsCracked = 0, luckySpins = 0, teamWin = false }) {
   const profile = loadProfile();
   const prevLevel = profile.level;
   const prevUnlocked = new Set(COSMETIC_AURAS.filter((a) => a.isUnlocked(profile)).map((a) => a.id));
 
-  const xpGained = 60 + (won ? 80 : 0) + stars * 25 + showdownsWon * 20;
+  const xpGained = 60 + (won ? 80 : 0) + stars * 25 + showdownsWon * 20 + vaultsCracked * 15;
   profile.matchesPlayed += 1;
   if (won) profile.wins += 1;
+  if (won && teamWin) profile.teamWins = (profile.teamWins || 0) + 1;
+  profile.vaultsCracked = (profile.vaultsCracked || 0) + (vaultsCracked || 0);
+  profile.luckySpins = (profile.luckySpins || 0) + (luckySpins || 0);
   profile.totalStars += stars;
   profile.totalFlux += fluxEarned;
   profile.showdownsWon += showdownsWon;
   if (!Array.isArray(profile.worldsPlayed)) profile.worldsPlayed = [];
   if (boardId && !profile.worldsPlayed.includes(boardId)) profile.worldsPlayed.push(boardId);
+  profile.xp += xpGained;
+  profile.level = computeLevel(profile.xp);
+
+  const newlyUnlocked = COSMETIC_AURAS.filter((a) => !prevUnlocked.has(a.id) && a.isUnlocked(profile));
+  const newAchievements = evaluateAchievements(profile);
+  saveProfile(profile);
+
+  return {
+    profile,
+    xpGained,
+    leveledUp: profile.level > prevLevel,
+    newlyUnlocked,
+    newAchievements
+  };
+}
+
+export function recordPartyCupResult({ won, cupTheme = 'ALL', wins = 0 }) {
+  const profile = loadProfile();
+  const prevLevel = profile.level;
+  const prevUnlocked = new Set(COSMETIC_AURAS.filter((a) => a.isUnlocked(profile)).map((a) => a.id));
+
+  const xpGained = (won ? 120 : 50) + (wins || 0) * 15;
+  if (won) {
+    profile.cupsWon = (profile.cupsWon || 0) + 1;
+    if (cupTheme === 'BOSS' || cupTheme === 'COOP') {
+      profile.specialCupsWon = (profile.specialCupsWon || 0) + 1;
+    }
+  }
+  profile.showdownsWon = (profile.showdownsWon || 0) + (wins || 0);
   profile.xp += xpGained;
   profile.level = computeLevel(profile.xp);
 

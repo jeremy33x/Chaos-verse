@@ -3219,6 +3219,10 @@ export class ChaosScene {
           ? 0xffe600
           : auraId === 'CHAMPION_CROWN'
           ? 0xff2a54
+          : auraId === 'VAULT_GOLD'
+          ? 0xfacc15
+          : auraId === 'FROST_CRYSTAL'
+          ? 0x7dd3fc
           : auraId === 'VOID_PRISM'
           ? 0xbd00ff
           : 0x00ff9d;
@@ -3238,6 +3242,27 @@ export class ChaosScene {
         crownHalo.rotation.x = Math.PI / 2;
         crownHalo.position.y = 0.88;
         auraGroup.add(crownHalo);
+      }
+      if (auraId === 'VAULT_GOLD') {
+        const coinGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.045, 12);
+        const coinMat = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.55, metalness: 0.8, roughness: 0.18 });
+        for (let c = 0; c < 4; c++) {
+          const ang = (c / 4) * Math.PI * 2;
+          const coin = new THREE.Mesh(coinGeo, coinMat);
+          coin.rotation.x = Math.PI / 2;
+          coin.position.set(Math.cos(ang) * 0.9, 0.12, Math.sin(ang) * 0.9);
+          auraGroup.add(coin);
+        }
+      }
+      if (auraId === 'FROST_CRYSTAL') {
+        const shardGeo = new THREE.OctahedronGeometry(0.14, 0);
+        const shardMat = new THREE.MeshPhysicalMaterial({ color: 0xe0f2fe, emissive: 0x38bdf8, emissiveIntensity: 0.75, metalness: 0.25, roughness: 0.1 });
+        for (let c = 0; c < 4; c++) {
+          const ang = (c / 4) * Math.PI * 2 + Math.PI / 4;
+          const shard = new THREE.Mesh(shardGeo, shardMat);
+          shard.position.set(Math.cos(ang) * 0.88, 0.22, Math.sin(ang) * 0.88);
+          auraGroup.add(shard);
+        }
       }
       if (auraId === 'VOID_PRISM' || auraId === 'LEGEND_AURA') {
         const tiltRing = new THREE.Mesh(
@@ -5457,6 +5482,94 @@ export class ChaosScene {
           pvTo.group.position.copy(endPos);
           pvTo.group.rotation.z = 0;
           pvTo.poseMode = 'idle';
+          resolve();
+        }
+      });
+    });
+  }
+
+  // ==================== 3D VAULT BANK JACKPOT CELEBRATION CUTSCENE ====================
+  async playVaultJackpotCutscene(playerIdx, tileId, payout = 12, pace = 1.0) {
+    const pv = this.playerVisuals[playerIdx];
+    const tile = this.board?.tiles?.[tileId];
+    if (!pv || !tile) return;
+
+    const dur = Math.max(700, Math.round(1750 / pace));
+    const origin = new THREE.Vector3(tile.x, tile.y + 0.25, tile.z);
+    const prevPos = pv.group.position.clone();
+    const prevRotY = pv.group.rotation.y;
+
+    this.cinematicFocus = {
+      pos: origin.clone().add(new THREE.Vector3(0, 1.35, 0)),
+      startTime: performance.now(),
+      endTime: performance.now() + dur + 180,
+      startYaw: this.userYaw,
+      dist: 10.6,
+      height: 4.5,
+      orbitRange: 1.05
+    };
+
+    // Pop 3D Host Pip right beside the Vault Bank in celebration mode!
+    this.showHostPipAt(origin.clone().add(new THREE.Vector3(2.15, 2.25, -0.65)), 'win', origin);
+
+    // Fountain of 18 spinning 3D golden coins erupting out of the safe!
+    const coinGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.07, 14);
+    const coinMat = new THREE.MeshPhysicalMaterial({
+      color: 0xfacc15,
+      emissive: 0xd97706,
+      emissiveIntensity: 0.75,
+      metalness: 0.85,
+      roughness: 0.15
+    });
+    const coins = [];
+    for (let i = 0; i < 18; i++) {
+      const mesh = new THREE.Mesh(coinGeo, coinMat);
+      mesh.rotation.x = Math.PI / 2;
+      mesh.position.copy(origin).add(new THREE.Vector3(0, 1.2, 0));
+      const ang = (i / 18) * Math.PI * 2 + (Math.random() - 0.5) * 0.25;
+      const spd = 1.8 + Math.random() * 2.4;
+      const peak = 3.2 + Math.random() * 2.6;
+      const delay = (i % 6) * 0.055;
+      this.scene.add(mesh);
+      coins.push({ mesh, ang, spd, peak, delay, spin: 7 + Math.random() * 6 });
+    }
+
+    pv.poseMode = 'celebrate';
+    this.triggerShake(0.45, 0.34);
+    this._spawnBurstAt(origin.clone().add(new THREE.Vector3(0, 1.5, 0)), 0xffe600, 44);
+    this.spawn3DShockwave(origin, '#facc15');
+    this.spawnFloatingText(tileId, `🏦 JACKPOT +${payout}⚡!`, '#facc15', playerIdx);
+
+    await new Promise((resolve) => {
+      this.activeAnimations.push({
+        startTime: performance.now(),
+        duration: dur,
+        update: (t) => {
+          // Winner joyful jump + victory spin
+          pv.group.position.set(prevPos.x, prevPos.y + Math.abs(Math.sin(t * Math.PI * 4)) * 1.15, prevPos.z);
+          pv.group.rotation.y = prevRotY + t * Math.PI * 4;
+
+          // Parabolic golden coin fountain
+          coins.forEach((c) => {
+            const ct = Math.max(0, Math.min(1, (t - c.delay) / Math.max(0.25, 1 - c.delay)));
+            c.mesh.visible = t >= c.delay;
+            c.mesh.position.set(
+              origin.x + Math.cos(c.ang) * c.spd * ct,
+              origin.y + 1.1 + Math.sin(ct * Math.PI) * c.peak - ct * ct * 0.85,
+              origin.z + Math.sin(c.ang) * c.spd * ct
+            );
+            c.mesh.rotation.z = ct * c.spin;
+            c.mesh.rotation.y = ct * c.spin * 0.7;
+          });
+        },
+        done: () => {
+          coins.forEach((c) => this.scene.remove(c.mesh));
+          coinGeo.dispose();
+          coinMat.dispose();
+          pv.group.position.copy(prevPos);
+          pv.group.rotation.y = prevRotY;
+          pv.poseMode = 'idle';
+          this.hideHostPip();
           resolve();
         }
       });

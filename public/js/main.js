@@ -4,7 +4,7 @@ import { clearSavedMatch, GameEngine, loadSavedMatch } from './gameEngine.js';
 import { ArcadeMinigameController, MINIGAME_ROSTER } from './minigames.js';
 import { TacticalMinimap } from './minimap.js';
 import { drawQRToCanvas } from './qrcode.js';
-import { ACHIEVEMENTS, COSMETIC_AURAS, getMedalForScore, getRankTitle, loadProfile, setEquippedAura } from './profile.js';
+import { ACHIEVEMENTS, COSMETIC_AURAS, getMedalForScore, getRankTitle, loadProfile, recordPartyCupResult, setEquippedAura } from './profile.js';
 import { sfx } from './audio.js';
 import { gamepad } from './gamepad.js';
 
@@ -1603,6 +1603,7 @@ async function startPartyCup(count = 5, theme = 'ALL') {
     roster,
     humans: humans.length > 0 ? humans : [roster[0]],
     games: pickBalancedCupLineup(safeCount, safeTheme),
+    theme: safeTheme,
     themeLabel: CUP_THEME_LABELS[safeTheme],
     index: 0,
     biome: getBoard(selectedBoardId, selectedBoardSize).biome,
@@ -1728,13 +1729,32 @@ function finishPartyCup() {
     }));
 
   const champ = finalStandings[0];
+  const humanWonCup = !champ.isBot;
+  const cupWins = cup.humans.reduce((acc, h) => acc + (h.wins || 0), 0);
+  const cupCareer = recordPartyCupResult({
+    won: humanWonCup,
+    cupTheme: cup.theme || 'ALL',
+    wins: cupWins
+  });
+  renderCareerProfile?.();
+
   sfx.victoryFanfare();
   sfx.setMusicMode('victory');
   scene.enterVictoryPodium(finalStandings);
 
-  $('victory-headline').textContent = `🏆 ${champ.name} WINS THE 5-GAME CUP!`;
+  $('victory-headline').textContent = `🏆 ${champ.name} WINS THE ${cup.themeLabel || '5-GAME CUP'}!`;
   $('victory-headline').style.color = champ.hex;
-  $('victory-xp-banner')?.classList.add('hidden');
+  const xpEl = $('victory-xp-banner');
+  if (xpEl && cupCareer) {
+    const auraTxt = cupCareer.newlyUnlocked?.length
+      ? ` · ✨ NEW AURA: ${cupCareer.newlyUnlocked.map((a) => `${a.icon} ${a.name}`).join(', ')}`
+      : '';
+    const achTxt = cupCareer.newAchievements?.length
+      ? ` · 🏆 TROPHY: ${cupCareer.newAchievements.map((a) => `${a.icon} ${a.title}`).join(', ')}`
+      : '';
+    xpEl.textContent = `+${cupCareer.xpGained} XP · LVL ${cupCareer.profile.level} ${getRankTitle(cupCareer.profile.level).toUpperCase()}${auraTxt}${achTxt}`;
+    xpEl.classList.remove('hidden');
+  }
   $('victory-team-box')?.classList.add('hidden');
   $('victory-superlatives-box')?.classList.add('hidden');
 

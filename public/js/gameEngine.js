@@ -517,6 +517,8 @@ export class GameEngine {
           trapsHit: 0,
           minigameWins: 0,
           duelsWon: 0,
+          vaultsCracked: 0,
+          luckySpins: 0,
           totalDiceSum: 0,
           rollsCount: 0
         }
@@ -684,6 +686,8 @@ export class GameEngine {
         trapsHit: p.stats?.trapsHit ?? 0,
         minigameWins: p.stats?.minigameWins ?? 0,
         duelsWon: p.stats?.duelsWon ?? 0,
+        vaultsCracked: p.stats?.vaultsCracked ?? 0,
+        luckySpins: p.stats?.luckySpins ?? 0,
         totalDiceSum: p.stats?.totalDiceSum ?? 0,
         rollsCount: p.stats?.rollsCount ?? 0
       }
@@ -2046,12 +2050,9 @@ export class GameEngine {
         this.bankJackpot = 3;
         this._addFlux(player, payout, tile.id);
         this._chargeUlt(player, 20);
+        player.stats.vaultsCracked = (player.stats.vaultsCracked || 0) + 1;
         sfx.bankJackpot?.();
         this.scene.updateBankJackpot?.(this.bankJackpot);
-        this.scene.triggerShake(0.42, 0.3);
-        this.scene.spawnBurst(tile.id, 0xffe600, 40);
-        this.scene.spawnFluxOrbs?.(tile.id, 14);
-        this.scene.spawnShockwave(tile.id, '#facc15');
         this.ui.showBanner(`🏦 VAULT JACKPOT! ${player.name} WON +${payout}⚡!`, '#facc15');
         this.ui.hostSpeak?.(
           `KA-CHING!! ${player.name} landed dead-on the Vault Bank and cracked the safe wide open for +${payout}⚡ Flux!`,
@@ -2059,10 +2060,22 @@ export class GameEngine {
           3600
         );
         this.ui.log(`🏦 VAULT JACKPOT! ${player.name} emptied the Vault Bank for +${payout}⚡ Flux!`, '#f59e0b');
+        if (this.scene.playVaultJackpotCutscene) {
+          this.ui.setCutsceneMode?.(true, `🏦 VAULT JACKPOT: +${payout}⚡!`, '#facc15');
+          await this.scene.playVaultJackpotCutscene(player.id, tile.id, payout, this.hostFastForward ? 3.0 : 1.0);
+          this.ui.setCutsceneMode?.(false);
+          if (sid !== this.sessionId) return;
+        } else {
+          this.scene.triggerShake(0.42, 0.3);
+          this.scene.spawnBurst(tile.id, 0xffe600, 40);
+          this.scene.spawnFluxOrbs?.(tile.id, 14);
+          this.scene.spawnShockwave(tile.id, '#facc15');
+        }
         break;
       }
 
       case 'LUCKY': {
+        player.stats.luckySpins = (player.stats.luckySpins || 0) + 1;
         const prizes = [
           { id: 'FLUX', label: `+${8 * mult}⚡ LUCKY WINDFALL!` },
           { id: 'ITEM', label: '🎁 FREE TACTICAL ITEM!' },
@@ -3178,7 +3191,10 @@ export class GameEngine {
       stars: trackedPilot.stars,
       fluxEarned: trackedPilot.stats.totalFluxEarned,
       showdownsWon: trackedPilot.stats.minigameWins,
-      boardId: this.board.id
+      boardId: this.board.id,
+      vaultsCracked: trackedPilot.stats.vaultsCracked || 0,
+      luckySpins: trackedPilot.stats.luckySpins || 0,
+      teamWin: this.teamMode && trackedWon
     });
 
     // Fun post-match Party Superlatives
@@ -3187,6 +3203,10 @@ export class GameEngine {
     if (highRoller && highRoller.stats.rollsCount > 0) {
       const avg = (highRoller.stats.totalDiceSum / highRoller.stats.rollsCount).toFixed(1);
       superlatives.push({ icon: '🎲', label: 'High Roller', winner: highRoller, value: `${avg} avg roll` });
+    }
+    const vaultKing = pickMax((p) => p.stats.vaultsCracked || 0);
+    if (vaultKing && (vaultKing.stats.vaultsCracked || 0) > 0) {
+      superlatives.push({ icon: '🏦', label: 'Vault Cracker', winner: vaultKing, value: `${vaultKing.stats.vaultsCracked} jackpot(s)` });
     }
     const duelChamp = pickMax((p) => p.stats.duelsWon);
     if (duelChamp) {
