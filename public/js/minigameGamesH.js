@@ -21,10 +21,34 @@ export const GAMES_GROUP_H = {
     const pal = ctrl._mats();
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 10.5, z: 18.5 }, { x: 0, y: 3.4, z: -2.0 }, ctrl.allPilots);
-    ctrl._buildArenaFloor(W, 12.0, pal, 'rings');
+    ctrl._buildArenaFloor(W, 12.0, pal, 'pitch');
     ctrl._buildStadiumBackdrop(15.5, pal);
 
-    // 3 Moving Depth Rows of Bullseye Targets!
+    // Medieval Striped Red-and-White Tournament Pavilion Tents along the back ridge!
+    [-6.2, 0, 6.2].forEach((tx, ti) => {
+      const tent = new THREE.Group();
+      const walls = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.85, 2.0, 2.6, 8),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.65 })
+      );
+      walls.position.y = 1.3;
+      const canopy = new THREE.Mesh(
+        new THREE.ConeGeometry(2.35, 2.2, 8),
+        new THREE.MeshStandardMaterial({ color: ti % 2 === 0 ? 0xdc2626 : 0x2563eb, roughness: 0.55 })
+      );
+      canopy.position.y = 3.6;
+      const finial = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 8, 8),
+        new THREE.MeshPhysicalMaterial({ color: 0xfacc15, metalness: 0.75, roughness: 0.2 })
+      );
+      finial.position.y = 4.85;
+      tent.add(walls, canopy, finial);
+      tent.position.set(tx, 0, -9.2);
+      ctrl.scene.minigameGroup.add(tent);
+    });
+
+    // 3 Moving Depth Rows of Painted Bullseye Targets!
+    const bullseyeTex = ctrl._makeBullseyeTexture();
     const targets = [];
     const spawnTarget = (rowIdx) => {
       const z = -2.2 - rowIdx * 2.4;
@@ -35,8 +59,15 @@ export const GAMES_GROUP_H = {
       const dir = rowIdx % 2 === 0 ? 1 : -1;
       const x = dir > 0 ? -W / 2 - 1.2 : W / 2 + 1.2;
       const mesh = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.95, 0.95, 0.28, 18),
-        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 1.0, roughness: 0.25 })
+        new THREE.CylinderGeometry(1.02, 1.02, 0.3, 20),
+        new THREE.MeshPhysicalMaterial({
+          map: !isDecoy ? bullseyeTex : null,
+          color: isGold ? 0xfef08a : isDecoy ? 0xef4444 : 0xffffff,
+          emissive: col,
+          emissiveIntensity: isGold ? 0.45 : 0.22,
+          roughness: 0.28,
+          clearcoat: 0.7
+        })
       );
       mesh.rotation.x = Math.PI / 2;
       mesh.position.set(x, y, z);
@@ -203,8 +234,27 @@ export const GAMES_GROUP_H = {
     const pal = ctrl._mats();
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 18.5, z: 18.5 }, { x: 0, y: 0.4, z: 0 }, ctrl.allPilots);
-    ctrl._buildArenaFloor(W, D, { ...pal, deck: 0x15803d, deckAlt: 0x166534, rim: 0x4ade80 }, 'checker');
+    ctrl._buildArenaFloor(W, D, { ...pal, deck: 0x15803d, deckAlt: 0x166534, rim: 0x4ade80 }, 'pitch');
     ctrl._buildStadiumBackdrop(15.0, pal);
+
+    // Cozy 3D Red Country Barn & Silo behind the Storybook Sheep Meadow!
+    const barn = new THREE.Group();
+    const barnRed = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.72 });
+    const barnWhite = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 });
+    const barnBody = new THREE.Mesh(new THREE.BoxGeometry(6.4, 3.8, 4.2), barnRed);
+    barnBody.position.y = 1.9;
+    const barnRoof = new THREE.Mesh(new THREE.ConeGeometry(4.9, 2.5, 4), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.75 }));
+    barnRoof.rotation.y = Math.PI / 4;
+    barnRoof.position.y = 5.05;
+    const barnDoor = new THREE.Mesh(new THREE.BoxGeometry(2.0, 2.2, 0.16), barnWhite);
+    barnDoor.position.set(0, 1.15, 2.12);
+    const silo = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.25, 5.2, 14), barnWhite);
+    silo.position.set(4.5, 2.6, -0.4);
+    const siloDome = new THREE.Mesh(new THREE.SphereGeometry(1.22, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), barnRed);
+    siloDome.position.set(4.5, 5.15, -0.4);
+    barn.add(barnBody, barnRoof, barnDoor, silo, siloDome);
+    barn.position.set(-1.2, 0, -D / 2 - 3.6);
+    ctrl.scene.minigameGroup.add(barn);
 
     // 4 Corner Corral Pens (one per player!)
     const PEN_POS = [

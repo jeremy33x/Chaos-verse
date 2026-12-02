@@ -3878,9 +3878,45 @@ export class ChaosScene {
       }
     });
 
+    // Sculpted Giant 3D Golden Championship Trophy Chalice rotating behind 1st Place!
+    const trophyGrp = new THREE.Group();
+    const cupPts = [
+      new THREE.Vector2(0.01, 0),
+      new THREE.Vector2(1.15, 0),
+      new THREE.Vector2(1.05, 0.35),
+      new THREE.Vector2(0.32, 0.72),
+      new THREE.Vector2(0.28, 1.45),
+      new THREE.Vector2(0.92, 2.05),
+      new THREE.Vector2(1.38, 3.1),
+      new THREE.Vector2(1.48, 3.45),
+      new THREE.Vector2(1.22, 3.45),
+      new THREE.Vector2(0.82, 2.18),
+      new THREE.Vector2(0.01, 2.05)
+    ];
+    const trophyGold = new THREE.MeshPhysicalMaterial({
+      color: 0xffe600,
+      emissive: 0xd97706,
+      emissiveIntensity: 0.42,
+      metalness: 0.85,
+      roughness: 0.14,
+      clearcoat: 1.0
+    });
+    const chalice = new THREE.Mesh(new THREE.LatheGeometry(cupPts, 24), trophyGold);
+    trophyGrp.add(chalice);
+    for (const s of [-1, 1]) {
+      const handle = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.1, 8, 18, Math.PI * 1.2), trophyGold);
+      handle.position.set(s * 1.32, 2.75, 0);
+      handle.rotation.z = s > 0 ? -Math.PI * 0.55 : Math.PI * 0.55;
+      trophyGrp.add(handle);
+    }
+    trophyGrp.position.set(0, 1.2, -5.2);
+    this.minigameGroup.add(trophyGrp);
+
     let fwTimer = 0.2;
     const fwColors = [0xffe600, 0x00e5ff, 0xff2a54, 0x00ff9d, 0xbd00ff];
     this.onMinigameTick = (dt, elapsed) => {
+      trophyGrp.rotation.y = elapsed * 0.9;
+      trophyGrp.position.y = 1.4 + Math.sin(elapsed * 2.2) * 0.25;
       // Gentle celebratory camera sway + Champion victory jumps + 3D Fireworks!
       this.minigameCamera.pos.x = Math.sin(elapsed * 0.45) * 3.8;
       this.minigameCamera.pos.y = 6.2 + Math.sin(elapsed * 0.7) * 0.45;

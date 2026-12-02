@@ -561,21 +561,36 @@ export const GAMES_GROUP_G = {
     ctrl._buildArenaFloor(19.0, 12.0, pal, 'court');
     ctrl._buildStadiumBackdrop(15.5, pal);
 
-    // 4 Side-by-Side Moving 3D Arcade Hoops!
+    // 4 Side-by-Side Moving 3D Arcade Glass-Backboard Hoops with Steel Stanchions & Mesh Nets!
     const shooters = ctrl.allPilots.map((p, i) => {
       const lx = (i - 1.5) * 4.2;
       const hoop = new THREE.Group();
-      const board = new THREE.Mesh(
-        new THREE.BoxGeometry(2.6, 1.7, 0.22),
-        new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: p.color, emissiveIntensity: 0.35 })
+      const pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.22, 5.2, 10),
+        new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.72 })
       );
+      pole.position.set(0, -2.5, -0.45);
+      const board = new THREE.Mesh(
+        new THREE.BoxGeometry(2.7, 1.8, 0.18),
+        new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, roughness: 0.12, metalness: 0.08, clearcoat: 1.0 })
+      );
+      const sqBorder = new THREE.Mesh(
+        new THREE.BoxGeometry(1.15, 0.85, 0.22),
+        new THREE.MeshStandardMaterial({ color: p.color, emissive: p.color, emissiveIntensity: 0.45 })
+      );
+      sqBorder.position.set(0, -0.18, 0.02);
       const rim = new THREE.Mesh(
-        new THREE.TorusGeometry(0.78, 0.12, 8, 22),
-        new THREE.MeshStandardMaterial({ color: 0xff5500, emissive: 0xff5500, emissiveIntensity: 1.2 })
+        new THREE.TorusGeometry(0.78, 0.11, 10, 22),
+        new THREE.MeshPhysicalMaterial({ color: 0xf97316, roughness: 0.22, metalness: 0.45, clearcoat: 0.85 })
       );
       rim.rotation.x = Math.PI / 2;
-      rim.position.set(0, -0.35, 0.85);
-      hoop.add(board, rim);
+      rim.position.set(0, -0.42, 0.85);
+      const net = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.74, 0.46, 1.15, 12, 3, true),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.8 })
+      );
+      net.position.set(0, -1.0, 0.85);
+      hoop.add(pole, board, sqBorder, rim, net);
       hoop.position.set(lx, 5.2, -4.6);
       ctrl.scene.minigameGroup.add(hoop);
 

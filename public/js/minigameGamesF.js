@@ -24,8 +24,16 @@ export const GAMES_GROUP_F = {
     ctrl.scene.enterMinigameStage({ x: 0, y: 17.5, z: 18.8 }, { x: 0, y: 1.2, z: 0 }, ctrl.allPilots);
     ctrl._buildStadiumBackdrop(15.5, pal);
 
-    // Curved 3D Halfpipe Ramp built from sloped panels!
-    const rampMat = new THREE.MeshStandardMaterial({ color: pal.deck, emissive: pal.rim, emissiveIntensity: 0.16, roughness: 0.35 });
+    // Curved Honey-Oak Plywood Vert Halfpipe Ramp + Gleaming Chrome Coping Pipes!
+    const skateWood = ctrl._makeFloorPBR('court', 0xd9a05b, 0xc88d48, 0xef4444);
+    const rampMat = new THREE.MeshStandardMaterial({
+      map: skateWood?.map || null,
+      bumpMap: skateWood?.bumpMap || null,
+      bumpScale: 0.05,
+      color: 0xeed2ab,
+      roughness: 0.32,
+      metalness: 0.08
+    });
     const flatBase = new THREE.Mesh(new THREE.BoxGeometry(8.0, 0.8, D), rampMat);
     flatBase.position.set(0, -0.4, 0);
     const leftWall = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.7, D), rampMat);
@@ -34,6 +42,14 @@ export const GAMES_GROUP_F = {
     const rightWall = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.7, D), rampMat);
     rightWall.position.set(6.6, 1.35, 0);
     rightWall.rotation.z = 0.58;
+    // Gleaming Chrome Vert Coping Rails along both top lips!
+    const chromeMat = new THREE.MeshPhysicalMaterial({ color: 0xe2e8f0, metalness: 0.92, roughness: 0.12, clearcoat: 1.0 });
+    for (const sx of [-9.15, 9.15]) {
+      const coping = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, D + 0.3, 12), chromeMat);
+      coping.rotation.x = Math.PI / 2;
+      coping.position.set(sx, 3.15, 0);
+      ctrl.scene.minigameGroup.add(coping);
+    }
     ctrl.scene.minigameGroup.add(flatBase, leftWall, rightWall);
 
     const surfaceY = (x) => {
@@ -1211,13 +1227,40 @@ export const GAMES_GROUP_F = {
     ctrl.scene.enterMinigameStage({ x: 0, y: 15.5, z: 16.5 }, { x: 0, y: 1.2, z: -4.0 }, ctrl.allPilots);
     ctrl._buildStadiumBackdrop(16.0, pal);
 
-    // 3 Connected Speeding 3D Bullet-Train Rooftops!
+    // Sculpted Express Steam-Train Rooftop Deck + Leading Locomotive Cab!
+    const roofWood = ctrl._makeFloorPBR('court', 0x475569, 0x334155, 0xfacc15);
     const roof = new THREE.Mesh(
-      new THREE.BoxGeometry(CAR_W, 1.4, 24.0),
-      new THREE.MeshStandardMaterial({ color: 0x334155, emissive: pal.rim, emissiveIntensity: 0.2, roughness: 0.3, metalness: 0.5 })
+      new THREE.BoxGeometry(CAR_W, 1.6, 24.0),
+      new THREE.MeshStandardMaterial({
+        map: roofWood?.map || null,
+        bumpMap: roofWood?.bumpMap || null,
+        bumpScale: 0.06,
+        color: 0x475569,
+        roughness: 0.45,
+        metalness: 0.42
+      })
     );
-    roof.position.set(0, -0.7, -1.0);
+    roof.position.set(0, -0.8, -1.0);
     ctrl.scene.minigameGroup.add(roof);
+
+    // Classic Crimson & Brass 3D Steam Locomotive Engine Cab at front of train (z = -14.8)!
+    const loco = new THREE.Group();
+    const locoRed = new THREE.MeshPhysicalMaterial({ color: 0xb91c1c, roughness: 0.25, clearcoat: 0.85 });
+    const locoBlack = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.72 });
+    const locoBrass = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, roughness: 0.2, metalness: 0.85, clearcoat: 0.9 });
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(CAR_W * 0.82, 3.2, 3.6), locoRed);
+    cab.position.set(0, 0.8, 0);
+    const boiler = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, 4.6, 16), locoBlack);
+    boiler.rotation.x = Math.PI / 2;
+    boiler.position.set(0, 0.2, -3.8);
+    const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.45, 2.2, 12), locoBlack);
+    stack.position.set(0, 2.6, -4.8);
+    const brassRing = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.1, 8, 16), locoBrass);
+    brassRing.rotation.x = Math.PI / 2;
+    brassRing.position.set(0, 3.65, -4.8);
+    loco.add(cab, boiler, stack, brassRing);
+    loco.position.set(0, 0, -14.6);
+    ctrl.scene.minigameGroup.add(loco);
 
     // Low Overhead Tunnel Beams + Golden Rooftop Briefcases rushing down the train!
     const beams = [];

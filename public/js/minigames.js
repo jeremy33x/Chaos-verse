@@ -1188,7 +1188,7 @@ export class ArcadeMinigameController {
     this.dom.title?.closest?.('.mg-3d-title-card')?.classList?.remove('compact');
     // Auto-equip signature 3D held gear for iconic melee/vehicle games!
     const gid = this.gameMeta.id;
-    if (gid === 'WHACK_A_BOT' || gid === 'CRATE_SMASH') {
+    if (gid === 'WHACK_A_BOT' || gid === 'CRATE_SMASH' || gid === 'HAMMER_SWING') {
       this.allPilots.forEach((p) => this._equipHeroGear(p.id, 'mallet'));
     } else if (gid === 'BOXING_RING') {
       this.allPilots.forEach((p) => this._equipHeroGear(p.id, 'gloves'));
