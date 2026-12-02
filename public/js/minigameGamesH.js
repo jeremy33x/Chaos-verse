@@ -16,7 +16,7 @@ import { createSheep3D, createKey3D, createCog3D, createFishingTarget3D, createS
 export const GAMES_GROUP_H = {
   // ==================== 57. 3D MOVING ARCHERY RANGE (Mario Party / LEGO / Pummel Archery!) ====================
   ARCHERY_RANGE(ctrl) {
-    const DURATION = 30.0;
+    const DURATION = 25.0;
     const W = 18.0;
     const pal = ctrl._mats();
 
@@ -228,7 +228,7 @@ export const GAMES_GROUP_H = {
 
   // ==================== 58. ROBO-SHEEP CORRAL RUSH (Mario Party / LEGO Sheep Herding!) ====================
   SHEEP_HERDER(ctrl) {
-    const DURATION = 32.0;
+    const DURATION = 38.0;
     const W = 25.0;
     const D = 19.0;
     const pal = ctrl._mats();
@@ -573,7 +573,7 @@ export const GAMES_GROUP_H = {
 
   // ==================== 60. 3D NEON LABYRINTH KEY-RUN (Mario Party / Pummel Maze Escape!) ====================
   MAZE_ESCAPE(ctrl) {
-    const DURATION = 32.0;
+    const DURATION = 38.0;
     const W = 26.0;
     const D = 20.0;
     const pal = ctrl._mats();
@@ -719,7 +719,7 @@ export const GAMES_GROUP_H = {
 
   // ==================== 61. SPOTLIGHT MUSICAL CHAIRS (Mario Party / LEGO Disco Freeze!) ====================
   DISCO_FREEZE(ctrl) {
-    const DURATION = 32.0;
+    const DURATION = 30.0;
     const W = 18.0;
     const D = 14.0;
     const pal = ctrl._mats();
@@ -1042,7 +1042,7 @@ export const GAMES_GROUP_H = {
 
   // ==================== 63. 3D TRAP-BRIDGE PATH SPRINT (Mario Party / Pummel Bomb-Tile Bridge!) ====================
   MINESWEEPER_DASH(ctrl) {
-    const DURATION = 32.0;
+    const DURATION = 30.0;
     const COLS = 5;
     const ROWS = 5;
     const TILE = 2.6;

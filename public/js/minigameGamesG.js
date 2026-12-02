@@ -16,7 +16,7 @@ import { createToyTruck3D, createStar3D, createRocket3D } from './minigameModels
 export const GAMES_GROUP_G = {
   // ==================== 49. 3D NEON MINI-GOLF PUTT (Mario Party / LEGO Party / Pummel Golf!) ====================
   MINI_GOLF(ctrl) {
-    const DURATION = 32.0;
+    const DURATION = 42.0;
     const W = 18.0;
     const D = 14.0;
     const pal = ctrl._mats();
@@ -589,7 +589,7 @@ export const GAMES_GROUP_G = {
 
   // ==================== 52. 3D ARCADE HOOP SHOOTOUT (Mario Party Basketball / LEGO Hoops!) ====================
   HOOP_SHOOTOUT(ctrl) {
-    const DURATION = 30.0;
+    const DURATION = 25.0;
     const pal = ctrl._mats();
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 11.5, z: 18.2 }, { x: 0, y: 3.4, z: -2.0 }, ctrl.allPilots);
@@ -727,7 +727,7 @@ export const GAMES_GROUP_G = {
 
   // ==================== 53. LEGO SKY-STACK TOWER DROP (LEGO Party Precision Stacker w/ Rising Cam & Physics!) ====================
   BRICK_TOWER(ctrl) {
-    const DURATION = 32.0;
+    const DURATION = 30.0;
     const BRICK_H = 0.78;
     const BASE_W = 2.4;
     const SWING_AMP = 2.65;
@@ -1003,7 +1003,7 @@ export const GAMES_GROUP_G = {
 
   // ==================== 54. GLADIATOR SWORD-SPIN RING (Mario Party / Pummel Melee Ring-Out!) ====================
   SUMO_BLADE(ctrl) {
-    const DURATION = 30.0;
+    const DURATION = 28.0;
     const ARENA_R = 12.6;
     const pal = ctrl._mats();
 
@@ -1152,7 +1152,7 @@ export const GAMES_GROUP_G = {
 
   // ==================== 55. CYBER-FREEWAY CROSSY DASH (Mario Party / LEGO Frogger Crossing!) ====================
   TRAFFIC_FROGGER(ctrl) {
-    const DURATION = 32.0;
+    const DURATION = 30.0;
     const W = 25.0;
     const D = 19.0;
     const pal = ctrl._mats();
@@ -1309,7 +1309,7 @@ export const GAMES_GROUP_G = {
 
   // ==================== 56. 3D SKY-ROCKET DETONATOR (Mario Party / LEGO Fireworks Pop!) ====================
   FIREWORK_POP(ctrl) {
-    const DURATION = 30.0;
+    const DURATION = 24.0;
     const W = 16.0;
     const H = 10.0;
     const pal = ctrl._mats();

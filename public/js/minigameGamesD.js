@@ -242,7 +242,7 @@ export const GAMES_GROUP_D = {
 
   // ==================== 26. HAUNTED FLASHLIGHT GHOST HUNT (Mario Party / Luigi's Mansion!) ====================
   GHOST_FLASHLIGHT(ctrl) {
-    const DURATION = 30.0;
+    const DURATION = 36.0;
     const W = 25.0;
     const D = 19.0;
     const pal = ctrl._mats();
@@ -456,7 +456,7 @@ export const GAMES_GROUP_D = {
 
   // ==================== 27. 4-CORNER NEON AIR-HOCKEY (Mario Party / Pummel Bumper Puck!) ====================
   CYBER_HOCKEY(ctrl) {
-    const DURATION = 32.0;
+    const DURATION = 42.0;
     const SIZE = 21.5;
     const GOAL_HALF = 3.2;
     const pal = ctrl._mats();
@@ -639,8 +639,8 @@ export const GAMES_GROUP_D = {
 
   // ==================== 28. MEGA ROCKET CHARGE MASH (Mario Party Domination / Tug-of-War Mash!) ====================
   TUG_MASH(ctrl) {
-    const DURATION = 32.0;
-    const TARGET_TAPS = 68;
+    const DURATION = 20.0;
+    const TARGET_TAPS = 52;
     const pal = ctrl._mats();
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 8.5, z: 16.5 }, { x: 0, y: 3.4, z: 0 }, ctrl.allPilots);
@@ -750,7 +750,7 @@ export const GAMES_GROUP_D = {
 
   // ==================== 29. GIANT NEON PLINKO DROP (Mario Party Pachinko / LEGO Brick Drop!) ====================
   PLINKO_DROP(ctrl) {
-    const DURATION = 30.0;
+    const DURATION = 24.0;
     const W = 15.0;
     const TOP_Y = 9.5;
     const BOT_Y = 0.5;
@@ -911,7 +911,7 @@ export const GAMES_GROUP_D = {
 
   // ==================== 30. 4-LANE RHYTHM BEAT DROP (Mario Party / LEGO Party Dance-Off!) ====================
   RHYTHM_BEATS(ctrl) {
-    const DURATION = 30.0;
+    const DURATION = 24.0;
     const pal = ctrl._mats();
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 12.5, z: 16.0 }, { x: 0, y: 1.0, z: -2.0 }, ctrl.allPilots);

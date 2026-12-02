@@ -7,7 +7,7 @@ import { createBomb3D, createFishingTarget3D, createGem3D, createStar3D, createC
 export const GAMES_GROUP_A = {
   // ==================== 1. 3D BUMPER BALLS KNOCKOUT ====================
   BUMPER_BRAWL(ctrl) {
-    const DURATION = 30.0;
+    const DURATION = 28.0;
     const START_R = 13.8;
     const END_R = 5.4;
     const pal = ctrl._mats();
@@ -392,7 +392,7 @@ export const GAMES_GROUP_A = {
 
   // ==================== 2. 3D CRUMBLE FLOOR LEAP (WITH REAL 3D JUMP!) ====================
   HEX_COLLAPSE(ctrl) {
-    const DURATION = 30.0;
+    const DURATION = 28.0;
     const COLS = 6;
     const ROWS = 5;
     const SIZE = 2.65;
@@ -1250,7 +1250,7 @@ export const GAMES_GROUP_A = {
 
   // ==================== 5. 3D TURF WAR PAINT BRAWL (OVERHAULED!) ====================
   TURF_TRAIL(ctrl) {
-    const DURATION = 30.0;
+    const DURATION = 36.0;
     const COLS = 10;
     const ROWS = 8;
     const CELL = 1.82;
@@ -1460,7 +1460,7 @@ export const GAMES_GROUP_A = {
 
   // ==================== 6. 3D RED LIGHT, CHAOS LIGHT ====================
   RED_LIGHT_DASH(ctrl) {
-    const DURATION = 34.0;
+    const DURATION = 32.0;
     const START_X = -15.5;
     const FINISH_X = 14.5;
     const pal = ctrl._mats();
@@ -1692,7 +1692,7 @@ export const GAMES_GROUP_A = {
   BOMB_TAG(ctrl) {
     const W = 26.0;
     const D = 20.0;
-    const FUSES = [8.5, 7.5, 6.8, 5.8];
+    const FUSES = [8.0, 7.0, 6.2, 5.4];
     const pal = ctrl._mats();
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 23.0, z: 23.5 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
@@ -1930,7 +1930,7 @@ export const GAMES_GROUP_A = {
 
   // ==================== 8. 3D CHAOS TRIVIA BLITZ (4 ROUNDS, RISING PODIUMS, 48 Qs!) ====================
   TRIVIA_BLITZ(ctrl) {
-    const ROUNDS = 5;
+    const ROUNDS = 4;
     const Q_TIME = 9.0;
     const pal = ctrl._mats();
 

@@ -444,7 +444,7 @@ export const GAMES_GROUP_C = {
 
   // ==================== 19. RICOCHET HOVER-TANKS (Mario Party Shell Shocked / Pummel Tanks!) ====================
   TANK_ARENA(ctrl) {
-    const DURATION = 32.0;
+    const DURATION = 40.0;
     const W = 28.0;
     const D = 21.0;
     const pal = ctrl._mats();
@@ -694,7 +694,7 @@ export const GAMES_GROUP_C = {
 
   // ==================== 20. NEON LIGHT-CYCLES (Tron / Pummel Party Trail Survival!) ====================
   LIGHTNING_SNAKE(ctrl) {
-    const DURATION = 30.0;
+    const DURATION = 28.0;
     const W = 30.0;
     const D = 23.0;
     const pal = ctrl._mats();
@@ -1060,7 +1060,7 @@ export const GAMES_GROUP_C = {
 
   // ==================== 22. CAPTAIN FLAG SIGNAL (Mario Party Shy Guy Says!) ====================
   SHY_FLAG_COPY(ctrl) {
-    const ROUNDS = 8;
+    const ROUNDS = 6;
     const pal = ctrl._mats();
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 6.8, z: 15.2 }, { x: 0, y: 2.2, z: 0 }, ctrl.allPilots);
@@ -1243,7 +1243,7 @@ export const GAMES_GROUP_C = {
 
   // ==================== 23. SKY-RING FREEFALL (Mario Party / LEGO Party Skydivers!) ====================
   RING_DIVE(ctrl) {
-    const DURATION = 30.0;
+    const DURATION = 28.0;
     const W = 16.0;
     const D = 12.0;
     const pal = ctrl._mats();
@@ -1401,7 +1401,7 @@ export const GAMES_GROUP_C = {
 
   // ==================== 24. ANVIL & DIAMOND RAIN (Mario Party / LEGO Party Falling Loot!) ====================
   FRUIT_CATCH(ctrl) {
-    const DURATION = 30.0;
+    const DURATION = 28.0;
     const W = 18.5;
     const D = 14.0;
     const pal = ctrl._mats();
