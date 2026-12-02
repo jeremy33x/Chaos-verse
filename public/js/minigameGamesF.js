@@ -676,20 +676,35 @@ export const GAMES_GROUP_F = {
     const pal = ctrl._mats();
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 17.5, z: 18.2 }, { x: 0, y: 0.6, z: 0 }, ctrl.allPilots);
-    ctrl._buildArenaFloor(SIZE, SIZE, pal, 'court');
+    ctrl._buildArenaFloor(SIZE, SIZE, pal, 'canvas');
     ctrl._buildStadiumBackdrop(14.5, pal);
 
-    // 3 Glowing Championship Ring Ropes around all 4 sides!
-    const ropeCols = [0xff2a54, 0xf8fafc, 0x00e5ff];
+    // Sculpted Championship Boxing Corner Posts + Glossy Red/Blue/White Padded Turnbuckles!
+    const turnbuckleCols = [0xef4444, 0x2563eb, 0xffffff, 0xfacc15];
+    const steelMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.28, metalness: 0.85 });
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz], ci) => {
+      const px = (sx * SIZE) / 2;
+      const pz = (sz * SIZE) / 2;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.3, 2.75, 12), steelMat);
+      post.position.set(px, 1.35, pz);
+      const pad = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.42, 0.42, 2.15, 14),
+        new THREE.MeshPhysicalMaterial({ color: turnbuckleCols[ci], roughness: 0.25, clearcoat: 0.85 })
+      );
+      pad.position.set(px - sx * 0.32, 1.35, pz - sz * 0.32);
+      ctrl.scene.minigameGroup.add(post, pad);
+    });
+
+    // 3 Taut Cylindrical Championship Ring Ropes around all 4 sides!
+    const ropeCols = [0xef4444, 0xf8fafc, 0x2563eb];
     ropeCols.forEach((col, ri) => {
-      const ry = 0.85 + ri * 0.65;
-      const mat = new THREE.MeshBasicMaterial({ color: col });
-      const fb = new THREE.BoxGeometry(SIZE, 0.12, 0.12);
-      const lr = new THREE.BoxGeometry(0.12, 0.12, SIZE);
-      const n = new THREE.Mesh(fb, mat); n.position.set(0, ry, -SIZE / 2);
-      const s = new THREE.Mesh(fb, mat); s.position.set(0, ry, SIZE / 2);
-      const w = new THREE.Mesh(lr, mat); w.position.set(-SIZE / 2, ry, 0);
-      const e = new THREE.Mesh(lr, mat); e.position.set(SIZE / 2, ry, 0);
+      const ry = 0.82 + ri * 0.64;
+      const mat = new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.32, clearcoat: 0.55 });
+      const fb = new THREE.CylinderGeometry(0.085, 0.085, SIZE, 10);
+      const n = new THREE.Mesh(fb, mat); n.rotation.z = Math.PI / 2; n.position.set(0, ry, -SIZE / 2);
+      const s = new THREE.Mesh(fb, mat); s.rotation.z = Math.PI / 2; s.position.set(0, ry, SIZE / 2);
+      const w = new THREE.Mesh(fb, mat); w.rotation.x = Math.PI / 2; w.position.set(-SIZE / 2, ry, 0);
+      const e = new THREE.Mesh(fb, mat); e.rotation.x = Math.PI / 2; e.position.set(SIZE / 2, ry, 0);
       ctrl.scene.minigameGroup.add(n, s, w, e);
     });
 

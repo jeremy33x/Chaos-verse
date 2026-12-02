@@ -101,6 +101,7 @@ export class ArcadeMinigameController {
   _makeFloorPBR(style, colA, colB, accent) {
     const env = this._getEnvPreset();
     if (style === 'pitch') return getPBRTextures('pitch');
+    if (style === 'canvas') return getPBRTextures('canvas');
     if (style === 'court') return getPBRTextures('court', { accent: this._hexStr(accent) });
     if (style === 'track') return getPBRTextures('track');
     if (style === 'rings') {

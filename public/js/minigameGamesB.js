@@ -1226,13 +1226,56 @@ export const GAMES_GROUP_B = {
       ctrl.scene.minigameGroup.add(p1, p2, bar, net, beacon);
     });
 
-    // Giant Bouncy 3D Neon Soccer Ball (with real 3D vertical bounce!)
-    const ballMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x00e5ff, emissiveIntensity: 0.7, roughness: 0.25, metalness: 0.2 });
-    const ballMesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1.05, 1), ballMat);
+    // Classic Black-and-White Paneled Glossy 3D Soccer Ball (with real 3D vertical bounce!)
+    let soccerTex = null;
+    if (typeof document !== 'undefined') {
+      const sc = document.createElement('canvas');
+      sc.width = 256; sc.height = 128;
+      const sctx = sc.getContext('2d');
+      sctx.fillStyle = '#ffffff';
+      sctx.fillRect(0, 0, 256, 128);
+      sctx.fillStyle = '#111827';
+      for (let row = 0; row < 4; row++) {
+        for (let col = 0; col < 6; col++) {
+          const cx = (col + (row % 2) * 0.5) * 44;
+          const cy = row * 34 + 14;
+          sctx.beginPath();
+          for (let v = 0; v < 5; v++) {
+            const a = (v / 5) * Math.PI * 2 - Math.PI / 2;
+            const px = cx + Math.cos(a) * 12;
+            const py = cy + Math.sin(a) * 12;
+            if (v === 0) sctx.moveTo(px, py); else sctx.lineTo(px, py);
+          }
+          sctx.closePath();
+          sctx.fill();
+        }
+      }
+      soccerTex = new THREE.CanvasTexture(sc);
+      soccerTex.colorSpace = THREE.SRGBColorSpace;
+    }
+    const ballMat = new THREE.MeshPhysicalMaterial({
+      map: soccerTex,
+      color: 0xffffff,
+      roughness: 0.24,
+      metalness: 0.06,
+      clearcoat: 0.78
+    });
+    const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(1.05, 22, 18), ballMat);
     ballMesh.position.set(0, 1.05, 0);
     ballMesh.castShadow = true;
     ctrl.scene.minigameGroup.add(ballMesh);
     const ballShadow = ctrl._createDropShadow(1.1);
+
+    // 4 Waving Stadium Corner Flags at Pitch Corners!
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
+    const cFlagMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.45, side: THREE.DoubleSide });
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.2, 8), poleMat);
+      pole.position.set(sx * (W / 2 - 0.55), 1.1, sz * (D / 2 - 0.55));
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.48), cFlagMat);
+      flag.position.set(sx * (W / 2 - 0.55) + 0.38, 1.92, sz * (D / 2 - 0.55));
+      ctrl.scene.minigameGroup.add(pole, flag);
+    });
 
     const ball = { x: 0, y: 1.05, z: 0, vx: 0, vy: 0, vz: 0, lastTouchId: null, golden: false };
     const resetBall = () => {

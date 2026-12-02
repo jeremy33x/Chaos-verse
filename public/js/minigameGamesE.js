@@ -25,13 +25,55 @@ export const GAMES_GROUP_E = {
     ctrl.scene.enterMinigameStage({ x: 0, y: 17.5, z: 18.5 }, { x: 0, y: 0.4, z: -1.5 }, ctrl.allPilots);
     ctrl._buildStadiumBackdrop(15.5, pal);
 
-    // Glossy Frozen Ice Rink
+    // Glossy Scratched-Ice Olympic Curling Rink + Carved Cedar Sideboards & Alpine Chalet!
+    const icePbr = ctrl._makeFloorPBR('checker', 0xbbeeff, 0x99dfff, 0x0284c7);
     const rink = new THREE.Mesh(
-      new THREE.BoxGeometry(LANE_W, 0.8, LANE_D),
-      new THREE.MeshStandardMaterial({ color: 0xbbeeff, emissive: 0x0284c7, emissiveIntensity: 0.25, roughness: 0.12, metalness: 0.2 })
+      new THREE.BoxGeometry(LANE_W, 0.85, LANE_D),
+      new THREE.MeshPhysicalMaterial({
+        map: icePbr?.map || null,
+        bumpMap: icePbr?.bumpMap || null,
+        bumpScale: 0.045,
+        color: 0xe8f8ff,
+        roughness: 0.1,
+        metalness: 0.08,
+        clearcoat: 0.95,
+        clearcoatRoughness: 0.08
+      })
     );
-    rink.position.set(0, -0.4, -0.5);
+    rink.position.set(0, -0.425, -0.5);
+    rink.receiveShadow = true;
     ctrl.scene.minigameGroup.add(rink);
+
+    // Carved Cedar Timber Rink Sideboards & Cushioned Red/Blue Corner Bumpers
+    const cedarMat = new THREE.MeshStandardMaterial({ color: 0x854d27, roughness: 0.72 });
+    const snowTrimMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 });
+    [-LANE_W / 2 - 0.3, LANE_W / 2 + 0.3].forEach((bx) => {
+      const board = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.82, LANE_D + 0.6), cedarMat);
+      board.position.set(bx, 0.22, -0.5);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.18, LANE_D + 0.7), snowTrimMat);
+      cap.position.set(bx, 0.68, -0.5);
+      ctrl.scene.minigameGroup.add(board, cap);
+    });
+    const backBoard = new THREE.Mesh(new THREE.BoxGeometry(LANE_W + 1.2, 0.95, 0.65), cedarMat);
+    backBoard.position.set(0, 0.28, -LANE_D / 2 - 0.8);
+    ctrl.scene.minigameGroup.add(backBoard);
+
+    // Cozy 3D Alpine Ski Chalet Facade behind the back hog-line (z < -13 -> 0% camera occlusion!)
+    const chalet = new THREE.Group();
+    const cabinBody = new THREE.Mesh(new THREE.BoxGeometry(9.6, 4.4, 4.2), new THREE.MeshStandardMaterial({ color: 0x7c4a21, roughness: 0.82 }));
+    cabinBody.position.y = 2.1;
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(7.6, 3.6, 4), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 }));
+    roof.rotation.y = Math.PI / 4;
+    roof.position.y = 6.0;
+    const winMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 1.1 });
+    [-2.4, 0, 2.4].forEach((wx) => {
+      const win = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.4, 0.18), winMat);
+      win.position.set(wx, 2.3, 2.12);
+      chalet.add(win);
+    });
+    chalet.add(cabinBody, roof);
+    chalet.position.set(0, -0.4, -LANE_D / 2 - 4.2);
+    ctrl.scene.minigameGroup.add(chalet);
 
     // 3D Bullseye House Rings at HOUSE_Z!
     [
@@ -584,15 +626,9 @@ export const GAMES_GROUP_E = {
     ctrl.scene.enterMinigameStage({ x: 0, y: 18.0, z: 18.5 }, { x: 0, y: 0.4, z: 0 }, ctrl.allPilots);
     ctrl._buildStadiumBackdrop(15.5, pal);
 
-    // Bubbling Lava Sea below the 7 Hex Pillars!
-    const lava = new THREE.Mesh(
-      new THREE.CylinderGeometry(16.0, 16.0, 0.6, 36),
-      new THREE.MeshBasicMaterial({ color: 0xff3b00 })
-    );
-    lava.position.y = -3.8;
-    ctrl.scene.minigameGroup.add(lava);
+    // Animated bubbling molten magma shader runs directly underneath via setMinigameEnvironment('volcano_caldera')!
 
-    // 7 Iconic Colored Hexagonal Pillars (Tight Honeycomb: 1 Center + 6 Outer Ring — zero gap while raised!)
+    // 7 Sculpted Volcanic Temple Hex Pillars (Carved Obsidian Stone Base + Glossy Clearcoat Enamel Hex Top + Gold Rim!)
     const PILLAR_COLORS = [
       { name: 'GOLD', col: 0xffe600, hex: '#ffe600', x: 0, z: 0 },
       { name: 'CYAN', col: 0x00e5ff, hex: '#00e5ff', x: 0, z: -4.55 },
@@ -603,18 +639,42 @@ export const GAMES_GROUP_E = {
       { name: 'PINK', col: 0xec4899, hex: '#ec4899', x: -3.94, z: -2.28 }
     ];
 
+    const basaltMat = new THREE.MeshStandardMaterial({ color: 0x2c1c19, roughness: 0.85, metalness: 0.18 });
+    const goldRimMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.25, metalness: 0.72 });
     const pillars = PILLAR_COLORS.map((pc) => {
-      const mat = new THREE.MeshStandardMaterial({ color: pc.col, emissive: pc.col, emissiveIntensity: 0.55, roughness: 0.3 });
-      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(2.68, 2.55, 2.2, 6), mat);
-      mesh.position.set(pc.x, -1.1, pc.z);
-      ctrl.scene.minigameGroup.add(mesh);
-      return { ...pc, mesh, mat, yOffset: 0, safe: true };
+      const grp = new THREE.Group();
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(2.58, 2.38, 2.4, 6), basaltMat);
+      shaft.position.y = -0.3;
+      const mat = new THREE.MeshPhysicalMaterial({
+        color: pc.col,
+        emissive: pc.col,
+        emissiveIntensity: 0.35,
+        roughness: 0.2,
+        clearcoat: 0.9,
+        clearcoatRoughness: 0.12
+      });
+      const topPlate = new THREE.Mesh(new THREE.CylinderGeometry(2.68, 2.62, 0.36, 6), mat);
+      topPlate.position.y = 0.92;
+      const goldTrim = new THREE.Mesh(new THREE.TorusGeometry(2.62, 0.11, 8, 6), goldRimMat);
+      goldTrim.rotation.x = Math.PI / 2;
+      goldTrim.rotation.z = Math.PI / 6;
+      goldTrim.position.y = 1.04;
+      grp.add(shaft, topPlate, goldTrim);
+      grp.position.set(pc.x, -1.1, pc.z);
+      ctrl.scene.minigameGroup.add(grp);
+      return { ...pc, mesh: grp, mat, yOffset: 0, safe: true };
     });
 
-    // Giant 3D Overhead Signal Crystal at back center showing the SAFE COLOR!
-    const beaconMat = new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffe600, emissiveIntensity: 1.8 });
+    // Sculpted Volcanic Stone & Gold Color Signal Totem Arch at back center!
+    const totemPed = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 2.2, 5.2, 6), basaltMat);
+    totemPed.position.set(0, 1.4, -9.2);
+    const totemRing = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.22, 10, 24), goldRimMat);
+    totemRing.position.set(0, 6.2, -9.2);
+    ctrl.scene.minigameGroup.add(totemPed, totemRing);
+
+    const beaconMat = new THREE.MeshPhysicalMaterial({ color: 0xffe600, emissive: 0xffe600, emissiveIntensity: 1.5, clearcoat: 0.95 });
     const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(1.75, 0), beaconMat);
-    beacon.position.set(0, 6.2, -8.5);
+    beacon.position.set(0, 6.2, -9.2);
     ctrl.scene.minigameGroup.add(beacon);
 
     const racers = ctrl.allPilots.map((p, i) => {
@@ -1097,6 +1157,32 @@ export const GAMES_GROUP_E = {
     ctrl.scene.enterMinigameStage({ x: 0, y: 18.5, z: 18.5 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
     ctrl._buildArenaFloor(W, D, pal, 'checker');
     ctrl._buildStadiumBackdrop(15.0, pal);
+
+    // Pirate Harbor Dockyard Set-Pieces along the back pier (stacked oak barrels + mooring bollards!)
+    const barrelWood = new THREE.MeshStandardMaterial({ color: 0x854d27, roughness: 0.78 });
+    const ironBand = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.75 });
+    const ropeMat = new THREE.MeshStandardMaterial({ color: 0xd6b078, roughness: 0.9 });
+    [-7.8, -5.2, 5.2, 7.8].forEach((bx, bi) => {
+      const barrel = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.58, 1.35, 12), barrelWood);
+      body.position.y = 0.68;
+      const band1 = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.05, 8, 16), ironBand);
+      band1.rotation.x = Math.PI / 2;
+      band1.position.y = 0.35;
+      const band2 = band1.clone();
+      band2.position.y = 1.02;
+      barrel.add(body, band1, band2);
+      barrel.position.set(bx, 0, -D / 2 - 1.25 - (bi % 2) * 0.4);
+      ctrl.scene.minigameGroup.add(barrel);
+    });
+    [-9.5, 9.5].forEach((px) => {
+      const bollard = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.44, 1.15, 10), ironBand);
+      bollard.position.set(px, 0.55, -D / 2 - 1.1);
+      const coil = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.14, 8, 16), ropeMat);
+      coil.rotation.x = Math.PI / 2;
+      coil.position.set(px, 0.2, -D / 2 - 1.1);
+      ctrl.scene.minigameGroup.add(bollard, coil);
+    });
 
     const crates = [];
     const spawnCrate = () => {

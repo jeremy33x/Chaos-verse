@@ -15,52 +15,90 @@ export const GAMES_GROUP_A = {
     ctrl.scene.enterMinigameStage({ x: 0, y: 18.0, z: 19.2 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
     ctrl._buildStadiumBackdrop(14.5, pal);
 
-    // Textured concentric shrinking 3D stadium island
+    // Sculpted Mario Party Sunlit Tropical Colosseum Island (Sandstone Cliff Base + Flagstone Deck + Timber Collar!)
     const islandGroup = new THREE.Group();
-    const floorTex = ctrl._makeFloorTexture('rings', pal.deck, pal.deckAlt, pal.rim);
+    const floorPbr = ctrl._makeFloorPBR('rings', pal.deck, pal.deckAlt, pal.rim);
     const disc = new THREE.Mesh(
-      new THREE.CylinderGeometry(START_R, START_R * 0.9, 1.3, 48),
-      new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.42, metalness: 0.12 })
+      new THREE.CylinderGeometry(START_R, START_R * 0.96, 1.05, 48),
+      new THREE.MeshStandardMaterial({
+        map: floorPbr?.map || null,
+        bumpMap: floorPbr?.bumpMap || null,
+        bumpScale: 0.08,
+        roughness: 0.45,
+        metalness: 0.08
+      })
     );
-    disc.position.y = -0.65;
+    disc.position.y = -0.525;
     disc.receiveShadow = true;
 
-    const rimMat = new THREE.MeshStandardMaterial({ color: pal.rim, emissive: pal.rim, emissiveIntensity: 1.15 });
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(START_R, 0.28, 14, 56), rimMat);
+    // Tapered chiseled sandstone sea-cliff pedestal plunging into the animated ocean waves!
+    const cliff = new THREE.Mesh(
+      new THREE.CylinderGeometry(START_R * 0.94, START_R * 0.78, 3.6, 18),
+      new THREE.MeshStandardMaterial({ color: 0xc8955c, roughness: 0.82, metalness: 0.04 })
+    );
+    cliff.position.y = -2.8;
+    cliff.receiveShadow = true;
+
+    const rimMat = new THREE.MeshPhysicalMaterial({ color: 0xb45309, roughness: 0.38, metalness: 0.15, clearcoat: 0.45 });
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(START_R, 0.3, 14, 56), rimMat);
     rim.rotation.x = Math.PI / 2;
-    rim.position.y = 0.05;
+    rim.position.y = 0.04;
 
     const dangerRing = new THREE.Mesh(
-      new THREE.RingGeometry(START_R * 0.78, START_R * 0.98, 48),
-      new THREE.MeshBasicMaterial({ color: 0xff2a54, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
+      new THREE.RingGeometry(START_R * 0.78, START_R * 0.97, 48),
+      new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.24, side: THREE.DoubleSide })
     );
     dangerRing.rotation.x = -Math.PI / 2;
     dangerRing.position.y = 0.03;
 
-    islandGroup.add(disc, rim, dangerRing);
+    islandGroup.add(disc, cliff, rim, dangerRing);
 
-    // 4 Neon Pinball Bouncer Bumpers around the mid-ring!
+    // 4 Sculpted Carnival Spring-Bumpers (Brass Base + Red/White Striped Drum + Glossy Clearcoat Gold Cap!)
     const bumpers = [];
     for (let b = 0; b < 4; b++) {
       const ba = (b / 4) * Math.PI * 2;
       const bGrp = new THREE.Group();
+      const base = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.88, 0.96, 0.28, 16),
+        new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.35, metalness: 0.65 })
+      );
+      base.position.y = 0.14;
       const post = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.75, 0.85, 1.05, 14),
-        new THREE.MeshStandardMaterial({ color: 0xff00c8, emissive: 0xff00c8, emissiveIntensity: 1.15, roughness: 0.25, metalness: 0.4 })
+        new THREE.CylinderGeometry(0.76, 0.8, 0.78, 16),
+        new THREE.MeshPhysicalMaterial({ color: 0xef4444, roughness: 0.24, clearcoat: 0.88 })
       );
-      post.position.y = 0.52;
-      const cap = new THREE.Mesh(
-        new THREE.TorusGeometry(0.82, 0.14, 8, 20),
-        new THREE.MeshBasicMaterial({ color: 0xffe600 })
+      post.position.y = 0.62;
+      const stripe = new THREE.Mesh(
+        new THREE.TorusGeometry(0.79, 0.11, 10, 22),
+        new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.2, clearcoat: 0.85 })
       );
-      cap.rotation.x = Math.PI / 2;
-      cap.position.y = 0.82;
-      bGrp.add(post, cap);
+      stripe.rotation.x = Math.PI / 2;
+      stripe.position.y = 0.62;
+      const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(0.76, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.5),
+        new THREE.MeshPhysicalMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.22, roughness: 0.18, clearcoat: 0.95 })
+      );
+      dome.position.y = 0.98;
+      bGrp.add(base, post, stripe, dome);
       const bx = Math.cos(ba) * 4.5;
       const bz = Math.sin(ba) * 4.5;
       bGrp.position.set(bx, 0, bz);
       islandGroup.add(bGrp);
       bumpers.push({ grp: bGrp, baseX: bx, baseZ: bz, pulse: 0 });
+    }
+
+    // 6 Bobbing Red/White Nautical Sea Buoys floating in the sparkling ocean waves around the back/sides!
+    for (let k = 0; k < 6; k++) {
+      const ka = -Math.PI * 0.92 + (k / 5) * (Math.PI * 0.84);
+      const buoy = new THREE.Group();
+      const bBot = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.62, 0.9, 12), new THREE.MeshPhysicalMaterial({ color: 0xef4444, roughness: 0.25, clearcoat: 0.75 }));
+      const bTop = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 0.6, 12), new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.25, clearcoat: 0.75 }));
+      bTop.position.y = 0.72;
+      const bLamp = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xfacc15, emissiveIntensity: 0.9 }));
+      bLamp.position.y = 1.15;
+      buoy.add(bBot, bTop, bLamp);
+      buoy.position.set(Math.cos(ka) * 14.2, -3.15, Math.sin(ka) * 14.2);
+      ctrl.scene.minigameGroup.add(buoy);
     }
 
     ctrl.scene.minigameGroup.add(islandGroup);

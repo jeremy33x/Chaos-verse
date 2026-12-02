@@ -418,7 +418,7 @@ export class ChaosScene {
     try {
       const pmrem = new THREE.PMREMGenerator(this.renderer);
       this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-      this.scene.environmentIntensity = 0.65;
+      this.scene.environmentIntensity = 0.92;
       pmrem.dispose();
     } catch (_) {}
   }
@@ -3052,10 +3052,90 @@ export class ChaosScene {
     };
   }
 
-  // Optional Blender .glb Model Auto-Loader (loads public/models/<name>.glb if present!)
-  _tryAttachBlenderModel(filename, targetGroup, targetHeight = 1.35) {
+  // Articulated Sculpted .glb Hero Model Auto-Loader (re-binds limb pivots, upgrades to glossy vinyl clearcoat & applies custom TeamAccent paint!)
+  _tryAttachBlenderModel(filename, vis, player, targetHeight = 1.48) {
     const url = `/models/${filename}`;
     if (this.glbCache.get(url) === false) return;
+    const targetGroup = vis.chassis;
+    const teamColor = new THREE.Color(player?.color ?? 0x00e5ff);
+
+    const mountGLB = (gltf) => {
+      const root = gltf.scene.clone(true);
+      const box = new THREE.Box3().setFromObject(root);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      const maxDim = Math.max(size.x, size.y, size.z) || 1;
+      const scale = targetHeight / maxDim;
+      root.scale.setScalar(scale);
+
+      // Upgrade glTF PBR materials to glossy Mario/LEGO vinyl-toy Clearcoat + apply player paint to TeamAccent!
+      root.traverse((obj) => {
+        if (!obj.isMesh) return;
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+        const src = obj.material;
+        if (src && src.isMeshStandardMaterial) {
+          const isAccent = src.name === 'TeamAccent';
+          const isVisor = src.name === 'VisorGlass';
+          const isWhite = src.name === 'GlossWhite';
+          const isEye = src.name === 'EyeGlow';
+          const phys = new THREE.MeshPhysicalMaterial({
+            name: src.name,
+            color: isAccent ? teamColor : src.color.clone(),
+            emissive: isAccent ? teamColor : src.emissive ? src.emissive.clone() : new THREE.Color(0x000000),
+            emissiveIntensity: isAccent ? 0.16 : isEye ? 0.95 : (src.emissiveIntensity || 0),
+            roughness: isVisor ? 0.06 : isWhite ? 0.16 : src.roughness,
+            metalness: isAccent ? 0.16 : src.metalness,
+            clearcoat: isEye ? 0.2 : isVisor ? 1.0 : 0.88,
+            clearcoatRoughness: isVisor ? 0.05 : 0.14
+          });
+          obj.material = phys;
+        }
+      });
+
+      // Hide fallback procedural children & mount sculpted .glb
+      targetGroup.children.forEach((c) => (c.visible = false));
+      targetGroup.add(root);
+
+      // Re-bind live procedural animation pivots (run legs, arm swings, punches, eye blinks, held mallets/gloves/swords!)
+      const findNode = (n) => root.getObjectByName(n) || null;
+      const nLeftArm = findNode('LeftArm');
+      const nRightArm = findNode('RightArm');
+      const nLeftLeg = findNode('LeftLeg');
+      const nRightLeg = findNode('RightLeg');
+      const nEyes = findNode('Eyes');
+      const nWings = findNode('Wings');
+      const nHand = findNode('HandPropAnchor');
+      const nLeftHand = findNode('LeftPropAnchor');
+
+      if (nLeftArm) vis.leftArm = nLeftArm;
+      if (nRightArm) vis.rightArm = nRightArm;
+      if (nLeftLeg) vis.leftLeg = nLeftLeg;
+      if (nRightLeg) vis.rightLeg = nRightLeg;
+      if (nEyes) vis.eyeGroup = nEyes;
+      if (nWings) vis.wingGroup = nWings;
+      if (nHand) {
+        while (vis.handPropSlot?.children?.length > 0) nHand.add(vis.handPropSlot.children[0]);
+        vis.handPropSlot = nHand;
+      }
+      if (nLeftHand) {
+        while (vis.leftPropSlot?.children?.length > 0) nLeftHand.add(vis.leftPropSlot.children[0]);
+        vis.leftPropSlot = nLeftHand;
+      }
+
+      if (gltf.animations && gltf.animations.length > 0) {
+        const mixer = new THREE.AnimationMixer(root);
+        mixer.clipAction(gltf.animations[0]).play();
+        this.glbMixers.push(mixer);
+      }
+    };
+
+    const cached = this.glbCache.get(url);
+    if (cached && cached.scene) {
+      mountGLB(cached);
+      return;
+    }
+
     fetch(url, { method: 'HEAD' })
       .then((res) => {
         if (!res.ok) {
@@ -3065,28 +3145,8 @@ export class ChaosScene {
         this.gltfLoader.load(
           url,
           (gltf) => {
-            const root = gltf.scene;
-            const box = new THREE.Box3().setFromObject(root);
-            const size = new THREE.Vector3();
-            box.getSize(size);
-            const maxDim = Math.max(size.x, size.y, size.z) || 1;
-            const scale = targetHeight / maxDim;
-            root.scale.setScalar(scale);
-            root.traverse((obj) => {
-              if (obj.isMesh) {
-                obj.castShadow = true;
-                obj.receiveShadow = true;
-              }
-            });
-            // Hide procedural placeholder children & attach Blender model
-            targetGroup.children.forEach((c) => (c.visible = false));
-            targetGroup.add(root);
-
-            if (gltf.animations && gltf.animations.length > 0) {
-              const mixer = new THREE.AnimationMixer(root);
-              mixer.clipAction(gltf.animations[0]).play();
-              this.glbMixers.push(mixer);
-            }
+            this.glbCache.set(url, gltf);
+            mountGLB(gltf);
           },
           undefined,
           () => this.glbCache.set(url, false)
@@ -3105,7 +3165,7 @@ export class ChaosScene {
     players.forEach((p, idx) => {
       const vis = this._createAvatarMesh(p);
       vis.group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-      this._tryAttachBlenderModel(`${p.shape || 'valkyrie'}.glb`, vis.chassis, 1.35);
+      this._tryAttachBlenderModel(`${p.shape || 'valkyrie'}.glb`, vis, p, 1.48);
       this.scene.add(vis.group);
       this.playerVisuals[idx] = vis;
     });
