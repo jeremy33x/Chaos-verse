@@ -708,6 +708,39 @@ export const MINIGAME_ROSTER = [
     color: '#f97316',
     controlMode: 'STICK',
     actionLabel: '🦘 JUMP'
+  },
+  {
+    id: 'BOSS_MECH_STOMP',
+    title: 'TITAN STOMP (1v3)',
+    shortName: 'Titan Stomp',
+    icon: '🦾',
+    subtitle: '1v3 BOSS! One Giant Titan unleashes jump-slam shockwaves while 3 agile runners dodge & collect Stars!',
+    badge: '1v3 · BOSS',
+    color: '#ff2a54',
+    controlMode: 'STICK',
+    actionLabel: '💥 SLAM / DASH'
+  },
+  {
+    id: 'BOSS_UFO_BEAM',
+    title: 'MOTHERSHIP MAYHEM (1v3)',
+    shortName: 'Mothership',
+    icon: '🛸',
+    subtitle: '1v3 BOSS! One player pilots a giant Alien Mothership firing abduction beams while 3 runners evade below!',
+    badge: '1v3 · BOSS',
+    color: '#00ff9d',
+    controlMode: 'STICK',
+    actionLabel: '🛸 BEAM / DASH'
+  },
+  {
+    id: 'BOSS_TURRET_BLITZ',
+    title: 'LASER FORTRESS (1v3)',
+    shortName: 'Laser Fortress',
+    icon: '🔫',
+    subtitle: '1v3 BOSS! One Fortress Boss fires twin plasma volleys while 3 runners weave past steel bunkers!',
+    badge: '1v3 · BOSS',
+    color: '#ff5500',
+    controlMode: 'STICK',
+    actionLabel: '🔫 FIRE / DASH'
   }
 ];
 

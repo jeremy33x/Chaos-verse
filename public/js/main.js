@@ -1455,7 +1455,7 @@ let activeArcadeCategory = 'ALL';
 function matchesArcadeCat(g, cat) {
   if (cat === 'ALL') return true;
   const b = (g.badge || '').toUpperCase();
-  if (cat === 'BATTLE') return /BATTLE|KNOCKOUT|TAG|ARENA|TRON|FIGHT|TERRITORY|AREA/.test(b);
+  if (cat === 'BATTLE') return /BATTLE|KNOCKOUT|TAG|ARENA|TRON|FIGHT|TERRITORY|AREA|BOSS|1V3/.test(b);
   if (cat === 'SURVIVAL') return /SURVIVAL|DODGE|CHASE|CLIMB|BELT|BALANCE|CLASSIC|HEIST/.test(b);
   if (cat === 'SPORTS') return /SPORTS|RACE|AIM|SKILL|PRECISION|PINBALL|FISHING|DROP|SURF|COLLECT|LOOT|HUNT|RUSH|FREEFALL|ARCADE|HERD|FLIGHT|MAZE/.test(b);
   if (cat === 'REFLEX') return /REFLEX|QUIZ|MASH|RHYTHM|MEMORY|STOP|JUMP/.test(b);
@@ -2330,7 +2330,7 @@ gamepad.onEvent((evt) => {
       ? count > 1
         ? `🎮 ${count} XBOX CONTROLLERS CONNECTED`
         : '🎮 XBOX CONTROLLER CONNECTED'
-      : '8 Worlds · 64 3D Mini-Games · 2v2 Ready';
+      : '8 Worlds · 67 3D Mini-Games · 2v2 & 1v3';
     if (evt.connected) {
       uiCallbacks.showBanner(count > 1 ? `🎮 ${count} CONTROLLERS CONNECTED!` : '🎮 CONTROLLER CONNECTED!', '#00ff9d');
     }
