@@ -741,6 +741,39 @@ export const MINIGAME_ROSTER = [
     color: '#ff5500',
     controlMode: 'STICK',
     actionLabel: '🔫 FIRE / DASH'
+  },
+  {
+    id: 'BOSS_CRANE_DROP',
+    title: 'WRECKING CRANE (1v3)',
+    shortName: 'Wrecking Crane',
+    icon: '🏗️',
+    subtitle: '1v3 BOSS! One Crane Boss drops explosive wrecking balls from above while 3 rooftop runners scoop Coins!',
+    badge: '1v3 · BOSS',
+    color: '#facc15',
+    controlMode: 'STICK',
+    actionLabel: '🏗️ DROP / DASH'
+  },
+  {
+    id: 'BOSS_SHARK_FIN',
+    title: 'MECHA-SHARK HUNT (1v3)',
+    shortName: 'Mecha-Shark',
+    icon: '🦈',
+    subtitle: '1v3 BOSS! One Cyber-Shark Boss lunges across the lagoon dock trying to knock 3 pearl divers overboard!',
+    badge: '1v3 · BOSS',
+    color: '#00e5ff',
+    controlMode: 'STICK',
+    actionLabel: '🦈 LUNGE / DASH'
+  },
+  {
+    id: 'BOSS_LIGHTNING_ZEUS',
+    title: 'STORM TITAN (1v3)',
+    shortName: 'Storm Titan',
+    icon: '⚡',
+    subtitle: '1v3 BOSS! One Golden Nimbus Boss summons sky lightning bolts while 3 runners grab Sky Stars!',
+    badge: '1v3 · BOSS',
+    color: '#ffe600',
+    controlMode: 'STICK',
+    actionLabel: '⚡ STRIKE / DASH'
   }
 ];
 

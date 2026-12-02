@@ -1,12 +1,15 @@
-// Chaos Verse — Full-Screen 3D WebGL Party Mini-Games (Group I: 1v3 Asymmetric Boss Showdowns, Games 65–67)
+// Chaos Verse — Full-Screen 3D WebGL Party Mini-Games (Group I: 1v3 Asymmetric Boss Showdowns, Games 65–70)
 // Iconic Mario Party 1 vs. 3 Asymmetric Chaos!
-// 65. BOSS_MECH_STOMP   — 🦾 Titan Stomp (1v3): 1 Giant Titan Boss unleashes seismic jump-slam shockwaves vs 3 agile Core Runners!
-// 66. BOSS_UFO_BEAM     — 🛸 Mothership Mayhem (1v3): 1 Alien Mothership Pilot fires green abduction beams vs 3 Meadow Runners!
-// 67. BOSS_TURRET_BLITZ — 🔫 Laser Fortress (1v3): 1 Twin-Barrel Fortress Boss fires spread volleys vs 3 Bridge Runners!
+// 65. BOSS_MECH_STOMP     — 🦾 Titan Stomp (1v3): 1 Giant Titan Boss unleashes seismic jump-slam shockwaves vs 3 agile Core Runners!
+// 66. BOSS_UFO_BEAM       — 🛸 Mothership Mayhem (1v3): 1 Alien Mothership Pilot fires green abduction beams vs 3 Meadow Runners!
+// 67. BOSS_TURRET_BLITZ   — 🔫 Laser Fortress (1v3): 1 Twin-Barrel Fortress Boss fires spread volleys vs 3 Bridge Runners!
+// 68. BOSS_CRANE_DROP     — 🏗️ Wrecking Crane (1v3): 1 Overhead Crane Boss drops explosive iron wrecking balls vs 3 Rooftop Runners!
+// 69. BOSS_SHARK_FIN      — 🦈 Mecha-Shark Hunt (1v3): 1 Cyber-Shark Boss lunges across lagoon docks vs 3 Pearl Divers!
+// 70. BOSS_LIGHTNING_ZEUS — ⚡ Storm Titan (1v3): 1 Golden Nimbus Boss summons sky lightning bolts vs 3 Temple Runners!
 
 import * as THREE from 'three';
 import { sfx } from './audio.js';
-import { createStar3D, createGem3D } from './minigameModels.js';
+import { createStar3D, createGem3D, createCoin3D, createClamPearl3D } from './minigameModels.js';
 
 function pickBossIndex(ctrl) {
   const count = ctrl.allPilots.length || 4;
@@ -939,6 +942,695 @@ export const GAMES_GROUP_I = {
           scores,
           bossSwept ? `🔫 FORTRESS BOSS ${boss.pilot.name} CLEARED THE BRIDGE!` : '🏃 RUNNERS SURVIVED THE LASER FORTRESS!'
         );
+      }
+    });
+  },
+
+  // ==================== 68. WRECKING CRANE (1v3 OVERHEAD GANTRY WRECKING BALLS) ====================
+  BOSS_CRANE_DROP(ctrl) {
+    const DURATION = 32.0;
+    const W = 19.0;
+    const D = 15.0;
+    const pal = ctrl._mats();
+    const bossIdx = pickBossIndex(ctrl);
+
+    ctrl.scene.enterMinigameStage({ x: 0, y: 18.2, z: 18.2 }, { x: 0, y: 0.8, z: 0.5 }, ctrl.allPilots);
+    ctrl._buildArenaFloor(W, D, pal, 'industrial');
+    ctrl._buildStadiumBackdrop(18.0, pal);
+
+    // Yellow-and-black skyscraper steel beams flanking the rooftop (sides & north only — clear camera sightline!)
+    const steelMat = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, metalness: 0.45, roughness: 0.35, clearcoat: 0.6 });
+    const darkSteel = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.75, roughness: 0.3 });
+    [-W / 2 - 1.1, W / 2 + 1.1].forEach((gx) => {
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.9, 8.6, 0.9), steelMat);
+      col.position.set(gx, 4.3, -D / 2 - 0.8);
+      ctrl.scene.minigameGroup.add(col);
+    });
+    const topGirder = new THREE.Mesh(new THREE.BoxGeometry(W + 3.2, 0.75, 0.9), steelMat);
+    topGirder.position.set(0, 8.6, -D / 2 - 0.8);
+    ctrl.scene.minigameGroup.add(topGirder);
+
+    // Overhead 3D Crane Trolley + Claw Rig piloted by the Boss!
+    const craneGrp = new THREE.Group();
+    const trolley = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.8, 2.2), steelMat);
+    const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.6, 8), darkSteel);
+    cable.position.y = -1.4;
+    const clawRing = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.14, 8, 20), new THREE.MeshBasicMaterial({ color: 0xff5500 }));
+    clawRing.rotation.x = Math.PI / 2;
+    clawRing.position.y = -2.6;
+    craneGrp.add(trolley, cable, clawRing);
+    craneGrp.position.set(0, 8.4, 0);
+    ctrl.scene.minigameGroup.add(craneGrp);
+
+    const dropReticle = new THREE.Mesh(
+      new THREE.RingGeometry(1.7, 2.1, 28),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+    );
+    dropReticle.rotation.x = -Math.PI / 2;
+    dropReticle.position.y = 0.1;
+    ctrl.scene.minigameGroup.add(dropReticle);
+
+    const fighters = ctrl.allPilots.map((p, idx) => {
+      const isBoss = idx === bossIdx;
+      const sx = isBoss ? 0 : (idx - 1.5) * 4.4;
+      const sz = isBoss ? 0 : 4.2;
+      const ring = makeBossRing(ctrl, isBoss ? 0xfacc15 : p.color, 0.92);
+      const shadow = ctrl._createDropShadow(0.85);
+      if (isBoss) { ring.visible = false; shadow.visible = false; }
+      return {
+        pilot: p, idx, isBoss, seatIdx: ctrl._humanSeatOf(p.id),
+        x: sx, z: sz, vx: 0, vz: 0, alive: true, hp: isBoss ? 99 : 2,
+        invuln: 0, actionCd: 0, coins: 0, hits: 0, kos: 0, score: 0, ring, shadow
+      };
+    });
+
+    const boss = fighters[bossIdx];
+    const runners = fighters.filter((f) => !f.isBoss);
+    const balls = [];
+    const coins = [];
+    let coinTimer = 1.0;
+
+    const spawnCoin = () => {
+      if (coins.length >= 4) return;
+      const cx = (Math.random() - 0.5) * (W - 4.0);
+      const cz = (Math.random() - 0.5) * (D - 3.6);
+      const mesh = createCoin3D(0.7);
+      mesh.position.set(cx, 1.0, cz);
+      ctrl.scene.minigameGroup.add(mesh);
+      coins.push({ x: cx, z: cz, mesh });
+    };
+    spawnCoin();
+    spawnCoin();
+
+    const dropWreckingBall = () => {
+      boss.actionCd = 0.88;
+      sfx.hop();
+      const sphere = new THREE.Mesh(
+        new THREE.SphereGeometry(1.05, 16, 14),
+        new THREE.MeshPhysicalMaterial({ color: 0x334155, metalness: 0.88, roughness: 0.22, clearcoat: 0.7 })
+      );
+      sphere.position.set(boss.x, 6.2, boss.z);
+      const warnMat = new THREE.MeshBasicMaterial({ color: 0xff2a54, transparent: true, opacity: 0.78, side: THREE.DoubleSide });
+      const warn = new THREE.Mesh(new THREE.RingGeometry(0.4, 2.2, 28), warnMat);
+      warn.rotation.x = -Math.PI / 2;
+      warn.position.set(boss.x, 0.12, boss.z);
+      ctrl.scene.minigameGroup.add(sphere, warn);
+      balls.push({ x: boss.x, z: boss.z, y: 6.2, vy: 0, mesh: sphere, warn, warnMat });
+    };
+
+    showBossBanner(ctrl, `🏗️ 1v3 BOSS: ${boss.pilot.name} OPERATES THE WRECKING CRANE!`, '#facc15');
+
+    let elapsed = 0;
+    ctrl._startWith3DCountdown((dt) => {
+      elapsed += dt;
+      coinTimer -= dt;
+      if (coinTimer <= 0) { coinTimer = 2.8; spawnCoin(); }
+      coins.forEach((c) => { c.mesh.rotation.y += dt * 3.4; });
+
+      if (boss.actionCd > 0) boss.actionCd -= dt;
+      let bdx = 0, bdz = 0, wantDrop = false;
+      if (boss.seatIdx !== -1) {
+        const v = ctrl._readHumanVector3D(boss.pilot.id, boss.seatIdx, boss);
+        bdx = v.dx; bdz = v.dz;
+        wantDrop = ctrl._consumeDash(boss.pilot.id);
+      } else {
+        const tgt = runners.filter((r) => r.alive).sort((a, b) => Math.hypot(a.x - boss.x, a.z - boss.z) - Math.hypot(b.x - boss.x, b.z - boss.z))[0];
+        if (tgt) {
+          const d = Math.max(0.1, Math.hypot(tgt.x - boss.x, tgt.z - boss.z));
+          bdx = (tgt.x - boss.x) / d; bdz = (tgt.z - boss.z) / d;
+          if (d < 2.6 && boss.actionCd <= 0) wantDrop = true;
+        }
+      }
+      if (wantDrop && boss.actionCd <= 0) dropWreckingBall();
+
+      boss.x = Math.max(-W / 2 + 1.8, Math.min(W / 2 - 1.8, boss.x + bdx * 12.2 * dt));
+      boss.z = Math.max(-D / 2 + 1.8, Math.min(D / 2 - 1.8, boss.z + bdz * 12.2 * dt));
+      craneGrp.position.set(boss.x, 8.4, boss.z);
+      dropReticle.position.set(boss.x, 0.1, boss.z);
+
+      const bossPv = ctrl.scene.playerVisuals[boss.pilot.id];
+      if (bossPv) {
+        bossPv.group.position.set(boss.x, 8.9, boss.z);
+        bossPv.group.rotation.y = elapsed * 1.2;
+      }
+
+      // Drop & detonate Wrecking Balls!
+      for (let i = balls.length - 1; i >= 0; i--) {
+        const b = balls[i];
+        b.vy -= 26 * dt;
+        b.y += b.vy * dt;
+        b.mesh.position.y = Math.max(1.05, b.y);
+        if (b.y <= 1.05) {
+          sfx.mineExplode();
+          ctrl.scene.triggerShake(0.42, 0.22);
+          ctrl.scene.spawn3DBurst({ x: b.x, y: 1.0, z: b.z }, 0xff5500, 26);
+          ctrl.scene.spawn3DShockwave({ x: b.x, y: 0.2, z: b.z }, '#ff5500');
+          runners.forEach((r) => {
+            if (!r.alive || r.invuln > 0) return;
+            const d = Math.hypot(r.x - b.x, r.z - b.z);
+            if (d < 2.65) {
+              r.hp -= 1;
+              r.invuln = 1.2;
+              boss.hits += 1;
+              r.vx += ((r.x - b.x) / Math.max(0.1, d)) * 18;
+              r.vz += ((r.z - b.z) / Math.max(0.1, d)) * 18;
+              ctrl._spawnPopup(r.x, 2.5, r.z, r.hp <= 0 ? '💥 CRUSHED!' : '🏗️ SMASHED!', '#ff2a54');
+              if (r.hp <= 0) {
+                r.alive = false;
+                boss.kos += 1;
+                r.score = Math.round(14 + (elapsed / DURATION) * 48 + r.coins * 10);
+              }
+            }
+          });
+          ctrl.scene.minigameGroup.remove(b.mesh, b.warn);
+          b.warnMat.dispose();
+          balls.splice(i, 1);
+        }
+      }
+
+      let aliveRunners = 0;
+      runners.forEach((r) => {
+        if (!r.alive) {
+          r.ring.visible = false; r.shadow.visible = false;
+          const pv = ctrl.scene.playerVisuals[r.pilot.id];
+          if (pv) pv.group.position.y = -6;
+          return;
+        }
+        aliveRunners++;
+        if (r.invuln > 0) r.invuln -= dt;
+        if (r.actionCd > 0) r.actionCd -= dt;
+        let dx = 0, dz = 0, wantDash = false;
+        if (r.seatIdx !== -1) {
+          const v = ctrl._readHumanVector3D(r.pilot.id, r.seatIdx, r);
+          dx = v.dx; dz = v.dz; wantDash = ctrl._consumeDash(r.pilot.id);
+        } else {
+          const c = coins[0];
+          if (c) {
+            const cd = Math.max(0.1, Math.hypot(c.x - r.x, c.z - r.z));
+            dx = (c.x - r.x) / cd; dz = (c.z - r.z) / cd;
+          }
+          balls.forEach((b) => {
+            const bd = Math.hypot(r.x - b.x, r.z - b.z);
+            if (bd < 3.8) {
+              dx += ((r.x - b.x) / Math.max(0.1, bd)) * 2.5;
+              dz += ((r.z - b.z) / Math.max(0.1, bd)) * 2.5;
+              if (bd < 2.6 && r.actionCd <= 0) wantDash = true;
+            }
+          });
+          const l = Math.max(0.1, Math.hypot(dx, dz));
+          dx /= l; dz /= l;
+        }
+        if (wantDash && r.actionCd <= 0) {
+          r.actionCd = 1.2;
+          const l = Math.max(0.1, Math.hypot(dx, dz));
+          r.vx += (dx / l) * 18; r.vz += (dz / l) * 18;
+          sfx.boost();
+          ctrl.scene.spawn3DShockwave({ x: r.x, y: 0.16, z: r.z }, r.pilot.hex);
+        }
+        r.vx += dx * 31 * dt; r.vz += dz * 31 * dt;
+        r.vx *= Math.pow(0.09, dt); r.vz *= Math.pow(0.09, dt);
+        r.x = Math.max(-W / 2 + 0.9, Math.min(W / 2 - 0.9, r.x + r.vx * dt));
+        r.z = Math.max(-D / 2 + 0.9, Math.min(D / 2 - 0.9, r.z + r.vz * dt));
+
+        for (let ci = coins.length - 1; ci >= 0; ci--) {
+          const c = coins[ci];
+          if (Math.hypot(r.x - c.x, r.z - c.z) < 1.3) {
+            r.coins += 1;
+            sfx.coin();
+            ctrl.scene.spawn3DBurst({ x: c.x, y: 1.0, z: c.z }, 0xffe600, 14);
+            ctrl._spawnPopup(c.x, 2.3, c.z, '🪙 +10!', '#ffe600');
+            ctrl.scene.minigameGroup.remove(c.mesh);
+            coins.splice(ci, 1);
+          }
+        }
+        ctrl._syncMech3D(r, dt, 0.2);
+        ctrl._syncDropShadow(r.shadow, r.x, r.z, 0);
+      });
+
+      ctrl._updateLiveHUD(
+        DURATION - elapsed,
+        fighters.map((f) => ({
+          name: f.isBoss ? `🏗️ ${f.pilot.name}` : f.pilot.name,
+          hex: f.pilot.hex,
+          val: f.isBoss ? `KO ${f.kos}/3` : f.alive ? `${'♥'.repeat(f.hp)} 🪙${f.coins}` : '💀 OUT'
+        }))
+      );
+
+      if (elapsed >= DURATION || aliveRunners === 0) {
+        const scores = new Map();
+        const bossSwept = aliveRunners === 0;
+        fighters.forEach((f) => {
+          if (f.isBoss) scores.set(f.pilot.id, bossSwept ? 100 : Math.min(92, 22 + f.kos * 24 + f.hits * 8));
+          else scores.set(f.pilot.id, f.alive ? Math.min(100, 74 + f.hp * 8 + f.coins * 8) : Math.max(15, f.score));
+        });
+        ctrl._finishPartyMatch(scores, bossSwept ? `🏗️ ${boss.pilot.name} DEMOLISHED THE ROOFTOP!` : '🏃 RUNNERS SURVIVED THE WRECKING CRANE!');
+      }
+    });
+  },
+
+  // ==================== 69. MECHA-SHARK HUNT (1v3 LAGOON DOCK LUNGE) ====================
+  BOSS_SHARK_FIN(ctrl) {
+    const DURATION = 32.0;
+    const ARENA_R = 9.2;
+    const pal = ctrl._mats();
+    const bossIdx = pickBossIndex(ctrl);
+
+    ctrl.scene.enterMinigameStage({ x: 0, y: 17.6, z: 18.0 }, { x: 0, y: 0.4, z: 0.4 }, ctrl.allPilots);
+    ctrl._buildStadiumBackdrop(18.5, pal);
+
+    // Sparkling Turquoise Lagoon Water + Wooden Circular Boardwalk Island!
+    const water = new THREE.Mesh(
+      new THREE.CylinderGeometry(18.0, 18.0, 0.4, 40),
+      new THREE.MeshPhysicalMaterial({ color: 0x0284c7, roughness: 0.14, metalness: 0.25, clearcoat: 1.0 })
+    );
+    water.position.y = -0.35;
+    const dock = new THREE.Mesh(
+      new THREE.CylinderGeometry(ARENA_R, ARENA_R + 0.35, 0.65, 36),
+      new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.72 })
+    );
+    dock.position.y = -0.05;
+    const dockTrim = new THREE.Mesh(
+      new THREE.TorusGeometry(ARENA_R, 0.18, 10, 42),
+      new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.5 })
+    );
+    dockTrim.rotation.x = Math.PI / 2;
+    dockTrim.position.y = 0.26;
+    ctrl.scene.minigameGroup.add(water, dock, dockTrim);
+
+    // Sculpted 3D Mecha-Shark Fin & Armored Jaw Chassis piloted by Boss!
+    const sharkGrp = new THREE.Group();
+    const sharkMetal = new THREE.MeshPhysicalMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.2, clearcoat: 0.9 });
+    const sharkNeon = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
+    const body = new THREE.Mesh(new THREE.ConeGeometry(1.2, 3.6, 12), sharkMetal);
+    body.rotation.x = Math.PI / 2;
+    body.position.y = 0.5;
+    const fin = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.9, 4), sharkMetal);
+    fin.position.set(0, 1.65, -0.2);
+    fin.rotation.x = -0.35;
+    const finGlow = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.08, 8, 24), sharkNeon);
+    finGlow.rotation.x = Math.PI / 2;
+    finGlow.position.y = 0.3;
+    sharkGrp.add(body, fin, finGlow);
+    ctrl.scene.minigameGroup.add(sharkGrp);
+
+    const fighters = ctrl.allPilots.map((p, idx) => {
+      const isBoss = idx === bossIdx;
+      const ang = (idx / ctrl.allPilots.length) * Math.PI * 2;
+      const sx = isBoss ? 0 : Math.cos(ang) * 5.6;
+      const sz = isBoss ? -3.5 : Math.sin(ang) * 5.6;
+      const ring = makeBossRing(ctrl, isBoss ? 0x00e5ff : p.color, isBoss ? 1.4 : 0.9);
+      const shadow = ctrl._createDropShadow(isBoss ? 1.3 : 0.85);
+      return {
+        pilot: p, idx, isBoss, seatIdx: ctrl._humanSeatOf(p.id),
+        x: sx, z: sz, vx: 0, vz: 0, y: 0.2, vy: 0, alive: true,
+        actionCd: 0, pearls: 0, kos: 0, score: 0, ring, shadow
+      };
+    });
+
+    const boss = fighters[bossIdx];
+    const runners = fighters.filter((f) => !f.isBoss);
+    const pearls = [];
+    let pearlTimer = 1.0;
+
+    const spawnPearl = () => {
+      if (pearls.length >= 4) return;
+      const a = Math.random() * Math.PI * 2;
+      const r = 1.5 + Math.random() * (ARENA_R - 3.2);
+      const px = Math.cos(a) * r, pz = Math.sin(a) * r;
+      const mesh = createClamPearl3D(0.75);
+      mesh.position.set(px, 0.85, pz);
+      ctrl.scene.minigameGroup.add(mesh);
+      pearls.push({ x: px, z: pz, mesh });
+    };
+    spawnPearl();
+    spawnPearl();
+
+    showBossBanner(ctrl, `🦈 1v3 BOSS: ${boss.pilot.name} PILOTS THE MECHA-SHARK!`, '#00e5ff');
+
+    let elapsed = 0;
+    ctrl._startWith3DCountdown((dt) => {
+      elapsed += dt;
+      pearlTimer -= dt;
+      if (pearlTimer <= 0) { pearlTimer = 2.9; spawnPearl(); }
+      pearls.forEach((p) => { p.mesh.rotation.y += dt * 2.5; });
+
+      let aliveRunners = 0;
+      fighters.forEach((f) => {
+        if (!f.alive) {
+          f.ring.visible = false; f.shadow.visible = false;
+          f.vy -= 18 * dt; f.y += f.vy * dt;
+          const pv = ctrl.scene.playerVisuals[f.pilot.id];
+          if (pv) pv.group.position.set(f.x, Math.max(-5, f.y), f.z);
+          return;
+        }
+        if (!f.isBoss) aliveRunners++;
+        if (f.actionCd > 0) f.actionCd -= dt;
+
+        let dx = 0, dz = 0, wantAct = false;
+        if (f.seatIdx !== -1) {
+          const v = ctrl._readHumanVector3D(f.pilot.id, f.seatIdx, f);
+          dx = v.dx; dz = v.dz; wantAct = ctrl._consumeDash(f.pilot.id);
+        } else if (f.isBoss) {
+          const tgt = runners.filter((r) => r.alive).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[0];
+          if (tgt) {
+            const d = Math.max(0.1, Math.hypot(tgt.x - f.x, tgt.z - f.z));
+            dx = (tgt.x - f.x) / d; dz = (tgt.z - f.z) / d;
+            if (d < 5.2 && f.actionCd <= 0) wantAct = true;
+          }
+        } else {
+          const bd = Math.max(0.1, Math.hypot(f.x - boss.x, f.z - boss.z));
+          if (bd < 5.5) {
+            dx += ((f.x - boss.x) / bd) * 2.0; dz += ((f.z - boss.z) / bd) * 2.0;
+            if (bd < 3.2 && f.actionCd <= 0) wantAct = true;
+          }
+          const nearP = pearls[0];
+          if (nearP) {
+            const pd = Math.max(0.1, Math.hypot(nearP.x - f.x, nearP.z - f.z));
+            dx += ((nearP.x - f.x) / pd) * 0.85; dz += ((nearP.z - f.z) / pd) * 0.85;
+          }
+          const dc = Math.hypot(f.x, f.z);
+          if (dc > ARENA_R - 2.2) { dx -= (f.x / dc) * 2.2; dz -= (f.z / dc) * 2.2; }
+          const l = Math.max(0.1, Math.hypot(dx, dz));
+          dx /= l; dz /= l;
+        }
+
+        if (wantAct && f.actionCd <= 0) {
+          f.actionCd = f.isBoss ? 1.45 : 1.3;
+          const l = Math.max(0.1, Math.hypot(dx, dz));
+          const spd = f.isBoss ? 25.5 : 17.5;
+          f.vx += (dx / l) * spd; f.vz += (dz / l) * spd;
+          sfx.boost();
+          ctrl.scene.spawn3DShockwave({ x: f.x, y: 0.25, z: f.z }, f.isBoss ? '#00e5ff' : f.pilot.hex);
+        }
+
+        const accel = f.isBoss ? 28 : 30;
+        f.vx += dx * accel * dt; f.vz += dz * accel * dt;
+        f.vx *= Math.pow(0.11, dt); f.vz *= Math.pow(0.11, dt);
+        f.x += f.vx * dt; f.z += f.vz * dt;
+
+        if (f.isBoss) {
+          const dc = Math.hypot(f.x, f.z);
+          if (dc > ARENA_R - 0.6) { f.x = (f.x / dc) * (ARENA_R - 0.6); f.z = (f.z / dc) * (ARENA_R - 0.6); }
+          sharkGrp.position.set(f.x, 0.35, f.z);
+          if (Math.hypot(f.vx, f.vz) > 0.4) sharkGrp.rotation.y = Math.atan2(f.vx, f.vz);
+          ctrl._syncMech3D(f, dt, 1.35);
+          ctrl._syncDropShadow(f.shadow, f.x, f.z, 0.3);
+        } else {
+          // Shark ram knockback!
+          const dBoss = Math.hypot(f.x - boss.x, f.z - boss.z);
+          if (dBoss < 2.15) {
+            const nx = (f.x - boss.x) / Math.max(0.1, dBoss);
+            const nz = (f.z - boss.z) / Math.max(0.1, dBoss);
+            f.vx += nx * 24; f.vz += nz * 24;
+            sfx.mineExplode();
+            ctrl.scene.triggerShake(0.38, 0.2);
+            ctrl.scene.spawn3DBurst({ x: f.x, y: 1.0, z: f.z }, 0x00e5ff, 18);
+            ctrl._spawnPopup(f.x, 2.4, f.z, '🦈 CHOMP!', '#00e5ff');
+          }
+          for (let pi = pearls.length - 1; pi >= 0; pi--) {
+            const pr = pearls[pi];
+            if (Math.hypot(f.x - pr.x, f.z - pr.z) < 1.3) {
+              f.pearls += 1;
+              sfx.coin();
+              ctrl.scene.spawn3DBurst({ x: pr.x, y: 0.9, z: pr.z }, 0xfef08a, 14);
+              ctrl._spawnPopup(pr.x, 2.2, pr.z, '🦪 +10!', '#fef08a');
+              ctrl.scene.minigameGroup.remove(pr.mesh);
+              pearls.splice(pi, 1);
+            }
+          }
+          if (Math.hypot(f.x, f.z) > ARENA_R + 0.35) {
+            f.alive = false;
+            f.vy = 3.5;
+            boss.kos += 1;
+            f.score = Math.round(14 + (elapsed / DURATION) * 50 + f.pearls * 10);
+            sfx.laserHit();
+            ctrl.scene.spawn3DBurst({ x: f.x, y: 0.4, z: f.z }, 0x38bdf8, 22);
+            ctrl._spawnPopup(f.x, 2.2, f.z, '💦 SPLASH!', '#38bdf8');
+          } else {
+            ctrl._syncMech3D(f, dt, 0.32);
+            ctrl._syncDropShadow(f.shadow, f.x, f.z, 0.1, 0.3);
+          }
+        }
+      });
+
+      ctrl._updateLiveHUD(
+        DURATION - elapsed,
+        fighters.map((f) => ({
+          name: f.isBoss ? `🦈 ${f.pilot.name}` : f.pilot.name,
+          hex: f.pilot.hex,
+          val: f.isBoss ? `KO ${f.kos}/3` : f.alive ? `🦪 ${f.pearls}` : '💦 OUT'
+        }))
+      );
+
+      if (elapsed >= DURATION || aliveRunners === 0) {
+        const scores = new Map();
+        const bossSwept = aliveRunners === 0;
+        fighters.forEach((f) => {
+          if (f.isBoss) scores.set(f.pilot.id, bossSwept ? 100 : Math.min(92, 24 + f.kos * 25));
+          else scores.set(f.pilot.id, f.alive ? Math.min(100, 76 + f.pearls * 8) : Math.max(15, f.score));
+        });
+        ctrl._finishPartyMatch(scores, bossSwept ? `🦈 SHARK ${boss.pilot.name} CLEARED THE LAGOON!` : '🏃 DIVERS OUTLASTED THE MECHA-SHARK!');
+      }
+    });
+  },
+
+  // ==================== 70. STORM TITAN (1v3 GOLDEN NIMBUS LIGHTNING STRIKE) ====================
+  BOSS_LIGHTNING_ZEUS(ctrl) {
+    const DURATION = 32.0;
+    const W = 19.0;
+    const D = 15.0;
+    const pal = ctrl._mats();
+    const bossIdx = pickBossIndex(ctrl);
+
+    ctrl.scene.enterMinigameStage({ x: 0, y: 18.2, z: 18.0 }, { x: 0, y: 0.8, z: 0.4 }, ctrl.allPilots);
+    ctrl._buildArenaFloor(W, D, pal, 'sky');
+    ctrl._buildStadiumBackdrop(18.0, pal);
+
+    // Marble Sky-Temple Columns flanking north ridge
+    const marbleMat = new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, roughness: 0.25, clearcoat: 0.7 });
+    const goldMat = new THREE.MeshPhysicalMaterial({ color: 0xffe600, metalness: 0.8, roughness: 0.18 });
+    [-7.2, -2.6, 2.6, 7.2].forEach((mx) => {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.56, 5.2, 12), marbleMat);
+      col.position.set(mx, 2.6, -D / 2 - 1.4);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.35, 1.3), goldMat);
+      cap.position.set(mx, 5.3, -D / 2 - 1.4);
+      ctrl.scene.minigameGroup.add(col, cap);
+    });
+
+    // Sculpted 3D Floating Golden Thundercloud piloted by Boss!
+    const cloudGrp = new THREE.Group();
+    const cloudMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.35, roughness: 0.65 });
+    [[0, 0, 0, 1.4], [-1.1, -0.1, 0.2, 1.0], [1.1, -0.1, -0.2, 1.0], [0, -0.15, 0.95, 0.9]].forEach(([cx, cy, cz, r]) => {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), cloudMat);
+      puff.position.set(cx, cy, cz);
+      cloudGrp.add(puff);
+    });
+    cloudGrp.position.set(0, 7.8, 0);
+    ctrl.scene.minigameGroup.add(cloudGrp);
+
+    const aimRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.9, 2.3, 28),
+      new THREE.MeshBasicMaterial({ color: 0xffe600, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+    );
+    aimRing.rotation.x = -Math.PI / 2;
+    aimRing.position.y = 0.12;
+    ctrl.scene.minigameGroup.add(aimRing);
+
+    const fighters = ctrl.allPilots.map((p, idx) => {
+      const isBoss = idx === bossIdx;
+      const sx = isBoss ? 0 : (idx - 1.5) * 4.4;
+      const sz = isBoss ? 0 : 4.2;
+      const ring = makeBossRing(ctrl, isBoss ? 0xffe600 : p.color, 0.9);
+      const shadow = ctrl._createDropShadow(0.85);
+      if (isBoss) { ring.visible = false; shadow.visible = false; }
+      return {
+        pilot: p, idx, isBoss, seatIdx: ctrl._humanSeatOf(p.id),
+        x: sx, z: sz, vx: 0, vz: 0, alive: true, hp: isBoss ? 99 : 2,
+        invuln: 0, actionCd: 0, stars: 0, hits: 0, kos: 0, score: 0, ring, shadow
+      };
+    });
+
+    const boss = fighters[bossIdx];
+    const runners = fighters.filter((f) => !f.isBoss);
+    const strikes = [];
+    const skyStars = [];
+    let starTimer = 1.0;
+
+    const spawnSkyStar = () => {
+      if (skyStars.length >= 4) return;
+      const sx = (Math.random() - 0.5) * (W - 4.0);
+      const sz = (Math.random() - 0.5) * (D - 3.6);
+      const mesh = createStar3D(0.68);
+      mesh.position.set(sx, 1.05, sz);
+      ctrl.scene.minigameGroup.add(mesh);
+      skyStars.push({ x: sx, z: sz, mesh });
+    };
+    spawnSkyStar();
+    spawnSkyStar();
+
+    const summonLightning = () => {
+      boss.actionCd = 0.92;
+      sfx.diceTick();
+      const warnMat = new THREE.MeshBasicMaterial({ color: 0xffe600, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
+      const warn = new THREE.Mesh(new THREE.RingGeometry(0.4, 2.35, 28), warnMat);
+      warn.rotation.x = -Math.PI / 2;
+      warn.position.set(boss.x, 0.14, boss.z);
+      const boltMat = new THREE.MeshBasicMaterial({ color: 0xfffbeb, transparent: true, opacity: 0.0 });
+      const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.9, 9.5, 10), boltMat);
+      bolt.position.set(boss.x, 4.75, boss.z);
+      ctrl.scene.minigameGroup.add(warn, bolt);
+      strikes.push({ x: boss.x, z: boss.z, t: 0, fired: false, warn, warnMat, bolt, boltMat });
+    };
+
+    showBossBanner(ctrl, `⚡ 1v3 BOSS: ${boss.pilot.name} WIELDS THE SKY THUNDERBOLT!`, '#ffe600');
+
+    let elapsed = 0;
+    ctrl._startWith3DCountdown((dt) => {
+      elapsed += dt;
+      starTimer -= dt;
+      if (starTimer <= 0) { starTimer = 2.8; spawnSkyStar(); }
+      skyStars.forEach((s) => { s.mesh.rotation.y += dt * 3.2; });
+
+      if (boss.actionCd > 0) boss.actionCd -= dt;
+      let bdx = 0, bdz = 0, wantStrike = false;
+      if (boss.seatIdx !== -1) {
+        const v = ctrl._readHumanVector3D(boss.pilot.id, boss.seatIdx, boss);
+        bdx = v.dx; bdz = v.dz; wantStrike = ctrl._consumeDash(boss.pilot.id);
+      } else {
+        const tgt = runners.filter((r) => r.alive).sort((a, b) => Math.hypot(a.x - boss.x, a.z - boss.z) - Math.hypot(b.x - boss.x, b.z - boss.z))[0];
+        if (tgt) {
+          const d = Math.max(0.1, Math.hypot(tgt.x - boss.x, tgt.z - boss.z));
+          bdx = (tgt.x - boss.x) / d; bdz = (tgt.z - boss.z) / d;
+          if (d < 2.6 && boss.actionCd <= 0) wantStrike = true;
+        }
+      }
+      if (wantStrike && boss.actionCd <= 0) summonLightning();
+
+      boss.x = Math.max(-W / 2 + 1.8, Math.min(W / 2 - 1.8, boss.x + bdx * 12.6 * dt));
+      boss.z = Math.max(-D / 2 + 1.8, Math.min(D / 2 - 1.8, boss.z + bdz * 12.6 * dt));
+      cloudGrp.position.set(boss.x, 7.8 + Math.sin(elapsed * 3.6) * 0.25, boss.z);
+      aimRing.position.set(boss.x, 0.12, boss.z);
+
+      const bossPv = ctrl.scene.playerVisuals[boss.pilot.id];
+      if (bossPv) {
+        bossPv.group.position.set(boss.x, cloudGrp.position.y + 0.85, boss.z);
+        bossPv.group.rotation.y = elapsed * 1.3;
+      }
+
+      // Telegraph -> Strike Lightning Bolts!
+      for (let i = strikes.length - 1; i >= 0; i--) {
+        const st = strikes[i];
+        st.t += dt;
+        if (!st.fired && st.t >= 0.58) {
+          st.fired = true;
+          st.boltMat.opacity = 0.96;
+          sfx.mineExplode();
+          ctrl.scene.triggerShake(0.38, 0.2);
+          ctrl.scene.spawn3DBurst({ x: st.x, y: 1.2, z: st.z }, 0xffe600, 26);
+          ctrl.scene.spawn3DShockwave({ x: st.x, y: 0.2, z: st.z }, '#ffe600');
+          runners.forEach((r) => {
+            if (!r.alive || r.invuln > 0) return;
+            if (Math.hypot(r.x - st.x, r.z - st.z) < 2.45) {
+              r.hp -= 1;
+              r.invuln = 1.25;
+              boss.hits += 1;
+              ctrl._spawnPopup(r.x, 2.5, r.z, r.hp <= 0 ? '⚡ ZAPPED!' : '⚡ SHOCK!', '#ffe600');
+              if (r.hp <= 0) {
+                r.alive = false;
+                boss.kos += 1;
+                r.score = Math.round(14 + (elapsed / DURATION) * 48 + r.stars * 10);
+              }
+            }
+          });
+        } else if (st.fired) {
+          st.boltMat.opacity = Math.max(0, 0.96 * (1 - (st.t - 0.58) / 0.32));
+        } else {
+          st.warnMat.color.setHex(Math.floor(st.t * 18) % 2 === 0 ? 0xff2a54 : 0xffe600);
+        }
+        if (st.t >= 0.9) {
+          ctrl.scene.minigameGroup.remove(st.warn, st.bolt);
+          st.warnMat.dispose();
+          st.boltMat.dispose();
+          strikes.splice(i, 1);
+        }
+      }
+
+      let aliveRunners = 0;
+      runners.forEach((r) => {
+        if (!r.alive) {
+          r.ring.visible = false; r.shadow.visible = false;
+          const pv = ctrl.scene.playerVisuals[r.pilot.id];
+          if (pv) pv.group.position.y = -6;
+          return;
+        }
+        aliveRunners++;
+        if (r.invuln > 0) r.invuln -= dt;
+        if (r.actionCd > 0) r.actionCd -= dt;
+        let dx = 0, dz = 0, wantDash = false;
+        if (r.seatIdx !== -1) {
+          const v = ctrl._readHumanVector3D(r.pilot.id, r.seatIdx, r);
+          dx = v.dx; dz = v.dz; wantDash = ctrl._consumeDash(r.pilot.id);
+        } else {
+          const s = skyStars[0];
+          if (s) {
+            const sd = Math.max(0.1, Math.hypot(s.x - r.x, s.z - r.z));
+            dx = (s.x - r.x) / sd; dz = (s.z - r.z) / sd;
+          }
+          strikes.forEach((st) => {
+            const bd = Math.hypot(r.x - st.x, r.z - st.z);
+            if (bd < 3.6) {
+              dx += ((r.x - st.x) / Math.max(0.1, bd)) * 2.5;
+              dz += ((r.z - st.z) / Math.max(0.1, bd)) * 2.5;
+              if (bd < 2.5 && r.actionCd <= 0) wantDash = true;
+            }
+          });
+          const l = Math.max(0.1, Math.hypot(dx, dz));
+          dx /= l; dz /= l;
+        }
+        if (wantDash && r.actionCd <= 0) {
+          r.actionCd = 1.2;
+          const l = Math.max(0.1, Math.hypot(dx, dz));
+          r.vx += (dx / l) * 18; r.vz += (dz / l) * 18;
+          sfx.boost();
+          ctrl.scene.spawn3DShockwave({ x: r.x, y: 0.16, z: r.z }, r.pilot.hex);
+        }
+        r.vx += dx * 31 * dt; r.vz += dz * 31 * dt;
+        r.vx *= Math.pow(0.09, dt); r.vz *= Math.pow(0.09, dt);
+        r.x = Math.max(-W / 2 + 0.9, Math.min(W / 2 - 0.9, r.x + r.vx * dt));
+        r.z = Math.max(-D / 2 + 0.9, Math.min(D / 2 - 0.9, r.z + r.vz * dt));
+
+        for (let si = skyStars.length - 1; si >= 0; si--) {
+          const s = skyStars[si];
+          if (Math.hypot(r.x - s.x, r.z - s.z) < 1.3) {
+            r.stars += 1;
+            sfx.coin();
+            ctrl.scene.spawn3DBurst({ x: s.x, y: 1.0, z: s.z }, 0xffe600, 14);
+            ctrl._spawnPopup(s.x, 2.3, s.z, '⭐ +10!', '#ffe600');
+            ctrl.scene.minigameGroup.remove(s.mesh);
+            skyStars.splice(si, 1);
+          }
+        }
+        ctrl._syncMech3D(r, dt, 0.2);
+        ctrl._syncDropShadow(r.shadow, r.x, r.z, 0);
+      });
+
+      ctrl._updateLiveHUD(
+        DURATION - elapsed,
+        fighters.map((f) => ({
+          name: f.isBoss ? `⚡ ${f.pilot.name}` : f.pilot.name,
+          hex: f.pilot.hex,
+          val: f.isBoss ? `KO ${f.kos}/3` : f.alive ? `${'♥'.repeat(f.hp)} ⭐${f.stars}` : '💀 OUT'
+        }))
+      );
+
+      if (elapsed >= DURATION || aliveRunners === 0) {
+        const scores = new Map();
+        const bossSwept = aliveRunners === 0;
+        fighters.forEach((f) => {
+          if (f.isBoss) scores.set(f.pilot.id, bossSwept ? 100 : Math.min(92, 22 + f.kos * 24 + f.hits * 8));
+          else scores.set(f.pilot.id, f.alive ? Math.min(100, 74 + f.hp * 8 + f.stars * 8) : Math.max(15, f.score));
+        });
+        ctrl._finishPartyMatch(scores, bossSwept ? `⚡ STORM TITAN ${boss.pilot.name} STRUCK DOWN ALL 3!` : '🏃 RUNNERS SURVIVED THE STORM TITAN!');
       }
     });
   }

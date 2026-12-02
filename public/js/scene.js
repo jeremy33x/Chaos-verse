@@ -4194,6 +4194,9 @@ export class ChaosScene {
     trophyGrp.position.set(0, 1.2, -5.2);
     this.minigameGroup.add(trophyGrp);
 
+    // 3D Host Pip swoops onto the Championship Podium stage cheering alongside the Champion!
+    this.showHostPipAt(new THREE.Vector3(-2.1, 4.5, -2.0), 'win', true);
+
     let fwTimer = 0.2;
     const fwColors = [0xffe600, 0x00e5ff, 0xff2a54, 0x00ff9d, 0xbd00ff];
     this.onMinigameTick = (dt, elapsed) => {
@@ -4230,6 +4233,7 @@ export class ChaosScene {
     if (!pv) return;
     const pos = pv.group.position.clone();
     pv.poseMode = 'celebrate';
+    this.showHostPipAt(new THREE.Vector3(pos.x + (pos.x >= 0 ? -1.85 : 1.85), pos.y + 1.85, pos.z - 0.6), 'win');
     this.spawn3DBurst({ x: pos.x, y: pos.y + 2.2, z: pos.z }, 0xffe600, 36);
     this.spawn3DShockwave({ x: pos.x, y: pos.y + 0.1, z: pos.z }, hexColor);
     this.triggerShake(0.28, 0.22);
