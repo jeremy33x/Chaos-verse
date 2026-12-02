@@ -667,7 +667,7 @@ io.on('connection', (socket) => {
     const code = socket.data.roomCode;
     const room = rooms.get(code);
     if (!room || room.hostId !== socket.id || room.started) return;
-    if ([5, 10, 15].includes(Number(maxRounds))) {
+    if ([5, 8, 10, 12, 15].includes(Number(maxRounds))) {
       room.maxRounds = Number(maxRounds);
       io.to(code).emit('room:update', serializeRoom(room));
     }
@@ -683,12 +683,13 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('room:set_rules', ({ teamMode, mutators, boardSize }) => {
+  socket.on('room:set_rules', ({ teamMode, mutators, boardSize, maxRounds }) => {
     const code = socket.data.roomCode;
     const room = rooms.get(code);
     if (!room || room.hostId !== socket.id || room.started) return;
     if (typeof teamMode === 'boolean') room.teamMode = teamMode;
     if (['compact', 'standard', 'grand'].includes(boardSize)) room.boardSize = boardSize;
+    if ([5, 8, 10, 12, 15].includes(Number(maxRounds))) room.maxRounds = Number(maxRounds);
     if (mutators && typeof mutators === 'object') {
       room.mutators = {
         highRoller: Boolean(mutators.highRoller),

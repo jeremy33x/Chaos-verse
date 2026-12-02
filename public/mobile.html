@@ -57,7 +57,10 @@
         <div style="font-size:12px; font-weight:800; color:var(--muted); text-align:center; margin-bottom:6px;" id="ctrl-phase-label">
           Waiting for match to start on TV...
         </div>
-        <div id="ctrl-world-pill" class="hidden" style="font-size:11px; font-weight:900; text-align:center; padding:5px 10px; border-radius:999px; border:1px solid var(--cyan); color:var(--cyan); background:rgba(0,229,255,0.12); margin:0 auto 10px; width:fit-content; letter-spacing:0.4px;"></div>
+        <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:6px; margin:0 auto 10px;">
+          <div id="ctrl-world-pill" class="hidden" style="font-size:11px; font-weight:900; text-align:center; padding:5px 10px; border-radius:999px; border:1px solid var(--cyan); color:var(--cyan); background:rgba(0,229,255,0.12); width:fit-content; letter-spacing:0.4px;"></div>
+          <div id="ctrl-bank-pill" class="hidden" style="font-size:11px; font-weight:900; text-align:center; padding:5px 10px; border-radius:999px; border:1px solid #facc15; color:#facc15; background:rgba(250,204,21,0.14); width:fit-content; letter-spacing:0.4px;">🏦 VAULT: 6⚡</div>
+        </div>
 
         <!-- LOBBY GARAGE & HOST REMOTE -->
         <div id="ctrl-lobby-box" class="hidden"></div>
@@ -85,6 +88,7 @@
             <div class="ctrl-util-row">
               <button class="ctrl-util-btn" id="btn-ctrl-cam">🎥 Follow</button>
               <button class="ctrl-util-btn hidden" id="btn-ctrl-ff">⏩ FF: OFF</button>
+              <button class="ctrl-util-btn hidden" id="btn-ctrl-mute">🔊 TV</button>
             </div>
             <div class="orbit-pad" id="ctrl-orbit-pad">↔ DRAG HERE TO ORBIT 3D CAMERA ↕</div>
           </div>

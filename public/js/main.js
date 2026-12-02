@@ -379,6 +379,18 @@ const uiCallbacks = {
     $('hud-round').textContent = `ROUND ${state.round} / ${state.maxRounds}`;
     $('hud-phase').textContent = PHASE_LABELS[state.phase] || state.phase;
     $('hud-star-loc').textContent = `★ STAR (${state.starCostBase}⚡): ${state.starZoneName.toUpperCase()}`;
+    const bankBadge = $('hud-bank-pot');
+    if (bankBadge) {
+      const pot = Number(state.bankJackpot) || 0;
+      if (pot > 0 && state.phase !== 'IDLE') {
+        bankBadge.textContent = `🏦 VAULT: ${pot}⚡`;
+        bankBadge.style.background = pot >= 12 ? 'rgba(250,204,21,0.3)' : 'rgba(250,204,21,0.14)';
+        bankBadge.style.boxShadow = pot >= 12 ? '0 0 14px rgba(250,204,21,0.45)' : 'none';
+        bankBadge.classList.remove('hidden');
+      } else {
+        bankBadge.classList.add('hidden');
+      }
+    }
     const worldBadge = $('hud-world-event');
     if (worldBadge) {
       if (state.worldEventBadge) {
@@ -1981,6 +1993,12 @@ function renderOnlineRoom(room) {
   const bSize = room.boardSize || 'standard';
   const bInfo = getBoard(room.boardId, bSize);
   $('online-guest-board').textContent = `${bInfo.name} (${bInfo.tiles.length} tiles · ${BOARD_SIZES[bSize]?.label || 'Standard'})`;
+  const guestRulesEl = $('online-guest-rules');
+  if (guestRulesEl) {
+    const activeMuts = RULE_MUTATORS.filter((m) => room.mutators?.[m.id]).map((m) => `${m.icon} ${m.name}`);
+    const fmt = room.teamMode ? '🤝 2v2 Teams' : '⚔️ Free-For-All';
+    guestRulesEl.textContent = `${room.maxRounds || 10} Rounds · ${fmt}${activeMuts.length ? ` · ${activeMuts.join(' · ')}` : ''}`;
+  }
 
   $('online-size-picker')?.querySelectorAll('.round-btn').forEach((b) => {
     b.classList.toggle('active', b.dataset.size === bSize);
@@ -2088,6 +2106,23 @@ $('btn-copy-code').addEventListener('click', () => {
   navigator.clipboard?.writeText(currentRoom.code).catch(() => {});
   $('btn-copy-code').textContent = 'Copied!';
   setTimeout(() => ($('btn-copy-code').textContent = 'Copy'), 1300);
+});
+
+$('online-preset-picker')?.querySelectorAll('.round-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (!socket || !currentRoom) return;
+    const p = PARTY_PRESETS[btn.dataset.preset];
+    if (!p) return;
+    sfx.bonus();
+    $('online-preset-picker').querySelectorAll('.round-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    socket.emit('room:set_rules', {
+      boardSize: p.size,
+      maxRounds: p.rounds,
+      teamMode: p.team,
+      mutators: { ...p.muts }
+    });
+    uiCallbacks.showBanner(`ONLINE PRESET: ${p.label}!`, '#ffe600');
+  });
 });
 
 $('online-size-picker')?.querySelectorAll('.round-btn').forEach((btn) => {
@@ -2304,6 +2339,7 @@ $('btn-music-toggle').addEventListener('click', () => {
 $('btn-mute-toggle').addEventListener('click', () => {
   const muted = sfx.toggleMute();
   $('btn-mute-toggle').textContent = muted ? '🔇' : '🔊';
+  if (engine.phase !== 'IDLE') broadcastTvStateToPhones(engine.getSnapshot());
 });
 
 $('btn-legend-toggle').addEventListener('click', () => {
@@ -2547,6 +2583,8 @@ function broadcastTvStateToPhones(state) {
     maxRounds: state.maxRounds,
     turnIndex: state.turnIndex,
     boardName: state.boardName,
+    bankJackpot: state.bankJackpot ?? engine.bankJackpot ?? 6,
+    audioMuted: Boolean(sfx.muted),
     worldEventBadge: state.worldEventBadge || '',
     worldEventColor: state.worldEventColor || '#00e5ff',
     overdriveActive: Boolean(state.overdriveActive),
@@ -2750,13 +2788,18 @@ if (socket) {
       return;
     }
 
-    // 3. Host Phone (Seat #0) Fast-Forward, Victory & Lobby Controls
+    // 3. Host Phone (Seat #0) Fast-Forward, Audio Mute, Victory & Lobby Controls
     if (cmd.action === 'HOST_FF_TOGGLE' && cmd.slot === 0 && engine.phase !== 'IDLE') {
       $('btn-speed-toggle').click();
       return;
     }
+    if (cmd.action === 'HOST_MUTE_TOGGLE' && cmd.slot === 0) {
+      $('btn-mute-toggle')?.click();
+      return;
+    }
     if ((engine.phase === 'GAME_OVER' || !$('victory-modal')?.classList.contains('hidden')) && cmd.slot === 0) {
       if (cmd.action === 'PLAY_AGAIN') $('btn-play-again').click();
+      else if (cmd.action === 'NEXT_WORLD') $('btn-play-random-world')?.click();
       else if (cmd.action === 'RETURN_LOBBY') returnToLobby();
       return;
     }

@@ -792,10 +792,11 @@ function renderVictoryRemote(pilots) {
     </div>
     ${
       isHost
-        ? `<div class="grid-2">
+        ? `<div class="grid-2" style="margin-bottom:8px;">
             <button class="btn btn-gold" id="btn-ctrl-play-again" style="padding:14px 8px; font-size:13.5px;">🔄 PLAY AGAIN</button>
-            <button class="btn btn-ghost" id="btn-ctrl-back-lobby" style="padding:14px 8px; font-size:13.5px;">🏠 LOBBY</button>
-          </div>`
+            <button class="btn btn-play" id="btn-ctrl-next-world" style="padding:14px 8px; font-size:13.5px;">🎲 NEXT WORLD</button>
+          </div>
+          <button class="btn btn-ghost" id="btn-ctrl-back-lobby" style="padding:12px 8px; font-size:13px;">🏠 RETURN TO LOBBY</button>`
         : `<div style="text-align:center; font-size:12px; color:var(--muted);">Waiting for Host (Seat #1) to rematch or return to Lobby...</div>`
     }`;
 
@@ -803,6 +804,10 @@ function renderVictoryRemote(pilots) {
     $('btn-ctrl-play-again')?.addEventListener('click', () => {
       buzz(25);
       socket.emit('mobile:control', { action: 'PLAY_AGAIN' });
+    });
+    $('btn-ctrl-next-world')?.addEventListener('click', () => {
+      buzz(25);
+      socket.emit('mobile:control', { action: 'NEXT_WORLD' });
     });
     $('btn-ctrl-back-lobby')?.addEventListener('click', () => {
       buzz(20);
@@ -841,6 +846,16 @@ function updateFromTvState(state) {
     $('ctrl-victory-box').classList.toggle('hidden', !isVictory);
     $('ctrl-emote-section').classList.toggle('hidden', isMinigame);
     $('ctrl-world-pill')?.classList.toggle('hidden', !isBoard || !state.worldEventBadge);
+    const bankPill = $('ctrl-bank-pill');
+    if (bankPill) {
+      const pot = Number(state.bankJackpot) || 0;
+      const showBank = isBoard && pot > 0;
+      bankPill.classList.toggle('hidden', !showBank);
+      if (showBank) {
+        bankPill.textContent = `🏦 VAULT: ${pot}⚡`;
+        bankPill.style.background = pot >= 12 ? 'rgba(250,204,21,0.32)' : 'rgba(250,204,21,0.14)';
+      }
+    }
 
     if (!isMinigame && renderedMgMode) {
       renderedMgMode = null;
@@ -940,6 +955,13 @@ function updateFromTvState(state) {
     ffBtn.classList.toggle('hidden', mySlot !== 0);
     ffBtn.textContent = state.hostFastForward ? '⏩ FF: ON (3.2×)' : '⏩ FF: OFF';
     ffBtn.classList.toggle('active', Boolean(state.hostFastForward));
+
+    const muteBtn = $('btn-ctrl-mute');
+    if (muteBtn) {
+      muteBtn.classList.toggle('hidden', mySlot !== 0);
+      muteBtn.textContent = state.audioMuted ? '🔇 Muted' : '🔊 TV';
+      muteBtn.classList.toggle('active', Boolean(state.audioMuted));
+    }
 
     // Items bar (with inline 1–6 Precision Rig picker on phone!)
     if (isMyTurn && state.phase === 'WAIT_ROLL' && me.items?.length && !state.usedItemThisTurn) {
@@ -1132,6 +1154,10 @@ $('btn-ctrl-cam')?.addEventListener('click', () => {
 $('btn-ctrl-ff')?.addEventListener('click', () => {
   buzz(16);
   socket.emit('mobile:control', { action: 'HOST_FF_TOGGLE' });
+});
+$('btn-ctrl-mute')?.addEventListener('click', () => {
+  buzz(14);
+  socket.emit('mobile:control', { action: 'HOST_MUTE_TOGGLE' });
 });
 document.querySelectorAll('.emote-pad-btn[data-emote]').forEach((btn) => {
   btn.addEventListener('click', () => {

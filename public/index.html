@@ -179,6 +179,14 @@
             <div class="pilot-setup-list" id="online-members-list"></div>
 
             <div id="online-host-controls" class="hidden">
+              <div class="section-label">⚡ Quick Party Presets (1-Click Setup)</div>
+              <div class="round-picker" id="online-preset-picker" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 10px;">
+                <button class="round-btn active" data-preset="CLASSIC" title="Balanced 10-round party board">🏆 Classic</button>
+                <button class="round-btn" data-preset="BLITZ" title="Fast 5-round compact dual-dice blitz">⚡ Blitz</button>
+                <button class="round-btn" data-preset="HIGH_ROLLER" title="High-Roller 30⚡ start + Chaos Frenzy">💰 High Roller</button>
+                <button class="round-btn" data-preset="TEAM_PRO" title="2v2 Team Battle with shared Stars & Co-Op">🤝 2v2 Pro</button>
+              </div>
+
               <div class="section-label">Multiverse Arena (8 Worlds)</div>
               <div class="board-picker" id="online-board-picker"></div>
 
@@ -205,9 +213,10 @@
               <button class="btn-primary" id="btn-start-online">Launch Online Match</button>
             </div>
 
-            <p id="online-guest-wait" class="hidden" style="color: var(--cyan); font-size: 12.5px; margin: 12px 0 6px; text-align: center;">
-              Arena: <strong id="online-guest-board">Figure-8 Neon Circuit</strong> · Waiting for host...
-            </p>
+            <div id="online-guest-wait" class="hidden" style="color: var(--cyan); font-size: 12.5px; margin: 12px 0 6px; text-align: center;">
+              Arena: <strong id="online-guest-board">Coral Reef Lagoon</strong> · Waiting for host...
+              <div id="online-guest-rules" style="margin-top: 4px; font-size: 11.5px; color: var(--gold); font-weight: 800;"></div>
+            </div>
 
             <!-- Online Lobby Chat -->
             <div class="chat-panel">
@@ -256,6 +265,7 @@
               <div class="hud-phase" id="hud-phase">Roll &amp; Move</div>
             </div>
             <div class="star-indicator" id="hud-star-loc">★ STAR: WEST</div>
+            <div class="star-indicator hidden" id="hud-bank-pot" style="border-color: #facc15; color: #facc15; background: rgba(250,204,21,0.14);" title="Vault Bank Jackpot — Pass to deposit 3⚡, land to win the entire pot!">🏦 VAULT: 6⚡</div>
             <div class="star-indicator hidden" id="hud-world-event"></div>
             <div class="overdrive-pill hidden" id="hud-overdrive">⚡ 2× OVERDRIVE</div>
             <div class="star-indicator hidden" id="hud-ff-badge" style="border-color: var(--gold); color: var(--gold); background: rgba(255,230,0,0.16);">⏩ HOST FF</div>
