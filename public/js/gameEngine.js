@@ -68,6 +68,7 @@ export class GameEngine {
     this.turnIndex = 0;
     this.phase = 'IDLE';
     this.starTileId = 8;
+    this.secondStarTileId = null;
     this.remainingSteps = 0;
     this.lastDiceValue = null;
     this.overdriveActive = false;
@@ -416,6 +417,8 @@ export class GameEngine {
     });
 
     this.starTileId = this._pickNextStarTile(null);
+    this.secondStarTileId = null;
+    this.scene.setSecondStarTile?.(null);
 
     this.scene.exitMinigameStage?.();
     this.scene.loadBoard(this.board.id, this.boardSize, this.boardSeed);
@@ -436,6 +439,11 @@ export class GameEngine {
     this.ui.clearLog();
     const modeTag = this.teamMode ? '2v2 TEAM BATTLE' : 'MATCH LIVE';
     this.ui.showBanner(`${this.board.name} — ${modeTag}!`, this.board.accent || '#ffe600');
+    this.ui.hostSpeak?.(
+      `Welcome to ${this.board.name}! ${this.teamMode ? 'Team Alpha vs. Team Omega — ' : ''}Grab those Golden Stars and watch out for traps — let's roll!`,
+      'hype',
+      4200
+    );
     sfx.announce(`Welcome to ${this.board.shortName || this.board.name}! ${this.teamMode ? '2 versus 2 Team Battle!' : 'Let the chaos begin!'}`);
     this.ui.log(`Arena: ${this.board.name} (${maxRounds} rounds${this.teamMode ? ' · 2v2 Teams' : ''}).`, '#00e5ff');
     this.ui.log(`Gimmick: ${this.board.gimmick}`, '#00ffea');
@@ -1310,10 +1318,11 @@ export class GameEngine {
     return chosenTileId;
   }
 
-  async _promptStarPurchase(player, sid) {
+  async _promptStarPurchase(player, sid, isSecondStar = false) {
+    const activeStarTile = isSecondStar && this.secondStarTileId != null ? this.secondStarTileId : this.starTileId;
     const cost = this._getStarCost(player);
     if (player.flux < cost) {
-      this.scene.spawnFloatingText(this.starTileId, `NEED ${cost - player.flux}⚡`, '#94a3b8', player.id);
+      this.scene.spawnFloatingText(activeStarTile, `NEED ${cost - player.flux}⚡`, '#94a3b8', player.id);
       this.ui.log(`${player.name} passed the Chaos Star (need ${cost - player.flux}⚡ more).`, '#94a3b8');
       return;
     }
@@ -1341,9 +1350,8 @@ export class GameEngine {
       player.stars += 1;
       player.starDiscount = false;
       player.stats.starsBought += 1;
-      const oldStarTileId = this.starTileId;
+      const oldStarTileId = activeStarTile;
       sfx.star();
-      sfx.announce(`${player.name} captured a Chaos Star!`);
       this.scene.spawnFluxOrbs?.(oldStarTileId, 12);
       this.scene.triggerShake(0.38, 0.35);
       this.scene.spawnBurst(oldStarTileId, 0xffe600, 42);
@@ -1353,18 +1361,28 @@ export class GameEngine {
       this.ui.log(`${player.name} claimed a Chaos Star for ${cost}⚡! (Total: ${player.stars} ★)`, '#ffe600');
 
       const nextStar = this._pickNextStarTile(oldStarTileId);
-      this.starTileId = nextStar;
+      if (isSecondStar) {
+        this.secondStarTileId = nextStar;
+        this.scene.setSecondStarTile?.(nextStar, true);
+      } else {
+        this.starTileId = nextStar;
+      }
       const nextZone = this.board.zones[this.board.tiles[nextStar]?.zone]?.name || 'the circuit';
+      this.ui.hostSpeak?.(
+        `DING DING DING! ${player.name} snags Golden Star #${player.stars}! The next Star just warped to ${nextZone}!`,
+        'win',
+        3600
+      );
       this.ui.log(`A new Chaos Star warped to ${nextZone}!`, '#ffe600');
       this.ui.onOutcome?.({ kind: 'STAR_WIN', winnerId: player.id, winnerName: player.name });
       this.ui.renderState(this.getSnapshot());
 
-      if (this.scene.playStarCelebrationCutscene) {
+      if (!isSecondStar && this.scene.playStarCelebrationCutscene) {
         const pace = this.hostFastForward ? 3.2 : 1.0;
         await this.scene.playStarCelebrationCutscene(player.id, oldStarTileId, nextStar, pace);
       } else {
-        this.scene.setStarTile(this.starTileId, true);
-        await this._sleep(1800, sid, 'transition');
+        if (!isSecondStar) this.scene.setStarTile(this.starTileId, true);
+        await this._sleep(1600, sid, 'transition');
       }
     } else {
       this.ui.log(`${player.name} skipped the Chaos Star.`, '#94a3b8');
@@ -1536,8 +1554,8 @@ export class GameEngine {
         }
       }
 
-      if (nextId === this.starTileId) {
-        await this._promptStarPurchase(player, sid);
+      if (nextId === this.starTileId || (this.secondStarTileId != null && nextId === this.secondStarTileId)) {
+        await this._promptStarPurchase(player, sid, nextId === this.secondStarTileId);
         if (sid !== this.sessionId) return;
         if (this.remainingSteps > 0) {
           this.phase = 'MOVING';
@@ -1979,6 +1997,11 @@ export class GameEngine {
     this.scene.triggerShake(0.42, 0.32);
     this.scene.focusChaosTile?.(initiator.tileId);
     this.scene.spawnBurst(initiator.tileId, 0xff00c8, 36);
+    this.ui.hostSpeak?.(
+      `OH NO YOU DIDN'T! ${initiator.name} just triggered CHANCE TIME — friendships are officially on the line!`,
+      'drama',
+      3800
+    );
 
     const leftIdx = Math.floor(this.rand() * this.players.length);
     const left = this.players[leftIdx];
@@ -2080,6 +2103,10 @@ export class GameEngine {
     // Live Per-World Dynamic Board Mechanic (All 8 Worlds have unique round-boundary world events!)
     await this._processWorldRoundEvent(sid);
     if (sid !== this.sessionId) return;
+    const wb = this._getWorldEventBadge?.();
+    if (wb?.text) {
+      this.ui.hostSpeak?.(`WORLD UPDATE on ${this.board.shortName || this.board.name}: ${wb.text} — stay sharp, heroes!`, 'hype', 3400);
+    }
 
     // Trigger OMNIBYTE Boss World Event on Round 4 & Round 8 (or Round 3 on 5-round Blitz)!
     const isBossRound =
@@ -2117,11 +2144,19 @@ export class GameEngine {
         this.ui.log(`🎁 UNDERDOG BOOST: ${underdog.name} received +5⚡${itemMsg} for the Final Rounds!`, '#ffe600');
       }
 
-      this.ui.showBanner('⚡ CHAOS OVERDRIVE — 2× FLUX ACTIVE! ⚡', '#ff2a54');
+      this.ui.showBanner('⚡ CHAOS OVERDRIVE — 2× FLUX & DOUBLE STARS! ⚡', '#ff2a54');
+      // Mario Party Final-Stretch Climax: Spawn a 2nd Golden Star on the board!
+      this.secondStarTileId = this._pickNextStarTile(this.starTileId);
+      this.scene.setSecondStarTile?.(this.secondStarTileId, true);
+      this.ui.hostSpeak?.(
+        `FINAL STRETCH! We're dropping a SECOND Golden Star onto ${this.board.name} AND doubling every Flux payout — pure mayhem!`,
+        'drama',
+        4400
+      );
       this.ui.showChaosCard(
         { name: 'OVERDRIVE' },
-        { icon: '🔥', title: 'FINAL OVERDRIVE!', color: '#ff2a54' },
-        underdogNote,
+        { icon: '🔥', title: 'FINAL OVERDRIVE — DOUBLE STARS!', color: '#ff2a54' },
+        `${underdogNote} Plus a 2ND GOLDEN STAR just spawned on the board!`,
         `FINAL ${this.maxRounds - this.round + 1} ROUNDS`
       );
       this.ui.log(`🔥 FINAL ROUNDS OVERDRIVE ENGAGED! All Flux & Nexus payouts DOUBLED!`, '#ff2a54');
@@ -2392,6 +2427,7 @@ export class GameEngine {
 
   async _triggerBossEvent(sid) {
     this.phase = 'SHOW_CHAOS';
+    this.ui.hostSpeak?.(`RED ALERT! OMNIBYTE just warped onto the board — brace for a Boss World Event!`, 'drama', 3600);
     const ev = BOSS_EVENTS[Math.floor(this.rand() * BOSS_EVENTS.length)];
     sfx.bossAlarm();
     sfx.announce(`Warning! Omnibyte Alert! ${ev.title}!`);
@@ -2468,6 +2504,12 @@ export class GameEngine {
     sfx.setMusicMode('showdown');
     this.ui.renderState(this.getSnapshot());
     this.ui.log(`🎮 ROUND ${this.round} SHOWDOWN: ${game.title}!`, game.color);
+    this.ui.hostSpeak?.(
+      `Board turns are wrapped — warp engines hot! Everybody onto the stage for ${game.icon} ${game.title}!`,
+      'hype',
+      3400
+    );
+    this.ui.playTransitionWipe?.(`⚡ SHOWDOWN: ${game.shortName || game.title}`, game.color);
 
     const localHumans = this.players.filter((p) => this.canLocalControl(p));
     const allHumans = this.players.filter((p) => !p.isBot);
@@ -2555,6 +2597,14 @@ export class GameEngine {
 
     sfx.bonus();
     this.ui.showMinigameResults(ranking, teamSummary);
+    const champ = ranking[0]?.player;
+    const last = ranking[ranking.length - 1]?.player;
+    if (champ) {
+      const quip = teamSummary
+        ? `WHAT A CLASH! ${teamSummary.winName} takes the 2v2 Showdown (${teamSummary.alphaSum} vs ${teamSummary.omegaSum}) — +${teamSummary.synBonus}⚡ Team Synergy!`
+        : `WHAT A FINISH! ${champ.name} takes 1st place (+${ranking[0].bonus}⚡)${last && last.id !== champ.id ? ` — somebody check on ${last.name}!` : '!'} Back to the board!`;
+      this.ui.hostSpeak?.(quip, 'win', 3800);
+    }
     this.ui.onOutcome?.({ kind: 'SHOWDOWN_WIN', winnerId: ranking[0].player.id, winnerName: ranking[0].player.name });
     this.ui.log(
       `Showdown Winner: ${ranking[0].player.name} (${ranking[0].score} pts, +${ranking[0].bonus}⚡)!`,
@@ -2563,6 +2613,7 @@ export class GameEngine {
     this.ui.renderState(this.getSnapshot());
 
     if (!(await this._sleep(3800, sid, 'transition'))) return;
+    this.ui.playTransitionWipe?.('🗺️ BACK TO THE BOARD!', '#00e5ff');
     this.ui.hideMinigame();
     this._pendingMinigameScores = null;
     sfx.setMusicMode(this.overdriveActive ? 'overdrive' : 'board');
@@ -2683,6 +2734,11 @@ export class GameEngine {
     }, 350);
     this.ui.log(`🏆 BONUS STARS AWARDED — ${winnerAnnounce.toUpperCase()}`, '#ffe600');
     this.scene.enterVictoryPodium?.(standings);
+    this.ui.hostSpeak?.(
+      `LADIES AND GENTLEMEN — YOUR CHAOS VERSE CHAMPION IS ${standings[0]?.name || 'THE WINNER'}!! Fire the fireworks!`,
+      'win',
+      5000
+    );
     this.ui.renderState(this.getSnapshot());
     this.ui.showVictoryModal(standings, bonusAwards, careerResult, superlatives, teamStandings);
   }

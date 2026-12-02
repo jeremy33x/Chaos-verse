@@ -30,7 +30,8 @@
           <div class="brand-pill" id="gamepad-lobby-pill" style="margin-bottom: 0;">8 Worlds · 64 Party Mini-Games</div>
           <div style="display:flex; gap:6px;">
             <button class="career-pill" id="btn-open-qr" style="border-color:var(--cyan); color:var(--cyan); background:rgba(0,229,255,0.12);">📱 QR / Crowd</button>
-            <button class="career-pill" id="btn-open-career">⭐ LVL 1</button>
+            <button class="career-pill" id="btn-open-career">🏆 LVL 1</button>
+            <button class="career-pill" id="btn-open-settings" title="Audio, Briefing &amp; Graphics Settings" style="border-color:rgba(255,255,255,0.35); color:#fff; background:rgba(255,255,255,0.1);">⚙️</button>
           </div>
         </div>
         <h1 class="lobby-title">CHAOS VERSE</h1>
@@ -259,6 +260,7 @@
             <button class="icon-btn" id="btn-cam-toggle" title="Toggle Camera (C)">🎥 Follow</button>
             <button class="icon-btn" id="btn-music-toggle" title="Toggle Music">🎵</button>
             <button class="icon-btn" id="btn-mute-toggle" title="Mute All Audio (M)">🔊</button>
+            <button class="icon-btn" id="btn-hud-settings" title="Audio, Briefing &amp; Graphics Settings">⚙️</button>
             <button class="icon-btn" id="btn-legend-toggle" title="Tile &amp; Item Guide">? Guide</button>
             <button class="icon-btn" id="btn-exit-lobby" title="Return to Lobby">✕ Lobby</button>
           </div>
@@ -381,6 +383,39 @@
         <div class="medal-cabinet-grid" id="career-medal-grid"></div>
 
         <button class="btn-primary" id="btn-close-career">Done</button>
+      </div>
+    </div>
+
+    <!-- ==================== HOST SETTINGS MODAL (AUDIO MIXER, BRIEFING & GRAPHICS) ==================== -->
+    <div id="settings-modal" class="modal-backdrop interactive hidden">
+      <div class="modal-box" style="border-color: var(--cyan); max-width: 440px; text-align:left;">
+        <div class="brand-pill" style="border-color:var(--cyan); color:var(--cyan); background:rgba(0,229,255,0.14);">⚙️ Game Settings</div>
+        <h2 style="color:#fff; margin:6px 0 12px;">AUDIO &amp; DISPLAY</h2>
+
+        <div class="settings-row">
+          <div class="settings-lbl"><span>🎵 Music Volume</span><strong id="set-music-val">100%</strong></div>
+          <input type="range" id="set-music-vol" min="0" max="100" value="100" class="settings-slider" />
+        </div>
+        <div class="settings-row">
+          <div class="settings-lbl"><span>🔊 SFX &amp; Host Volume</span><strong id="set-sfx-val">100%</strong></div>
+          <input type="range" id="set-sfx-vol" min="0" max="100" value="100" class="settings-slider" />
+        </div>
+        <div class="settings-row toggle">
+          <div>
+            <div style="font-weight:800; font-size:13px; color:#fff;">⚡ Fast-Start Mini-Games</div>
+            <div style="font-size:11px; color:var(--muted);">Skip the Pre-Minigame Ready-Up rules card</div>
+          </div>
+          <input type="checkbox" id="set-skip-briefing" style="width:20px; height:20px; accent-color:var(--gold); cursor:pointer;" />
+        </div>
+        <div class="settings-row">
+          <div class="settings-lbl"><span>🖥️ 3D Graphics Quality</span><strong id="set-gfx-val">Ultra</strong></div>
+          <div class="round-picker" id="set-gfx-picker" style="grid-template-columns:1fr 1fr; margin-top:4px;">
+            <button class="round-btn active" data-gfx="ultra">✨ Ultra</button>
+            <button class="round-btn" data-gfx="perf">⚡ Performance</button>
+          </div>
+        </div>
+
+        <button class="btn-primary" id="btn-close-settings" style="margin-top:10px;">Save &amp; Close</button>
       </div>
     </div>
 
@@ -567,6 +602,19 @@
         <p style="margin-bottom: 12px;">Vote on your phone now (+5 🪙) — locking in 5 seconds!</p>
         <div id="tv-poll-bars" style="display:flex; flex-direction:column; gap:10px; text-align:left;"></div>
       </div>
+    </div>
+
+    <!-- ==================== CHARISMATIC BROADCAST HOST PIP & SCENE WIPE TRANSITION ==================== -->
+    <div id="host-broadcast-bar" class="host-broadcast-bar hidden">
+      <div class="host-avatar-orb" id="host-avatar-orb">🎙️</div>
+      <div class="host-speech-body">
+        <div class="host-speech-kicker" id="host-speech-kicker">🎙️ HOST PIP · LIVE BROADCAST</div>
+        <div class="host-speech-line" id="host-speech-line">Welcome to Chaos Verse!</div>
+      </div>
+    </div>
+
+    <div id="scene-wipe-overlay" class="scene-wipe-overlay hidden">
+      <div class="scene-wipe-banner" id="scene-wipe-banner">⚡ SHOWDOWN TIME!</div>
     </div>
 
     <!-- ==================== VICTORY, BONUS STARS & CAREER XP MODAL ==================== -->

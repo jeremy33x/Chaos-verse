@@ -652,6 +652,52 @@ const uiCallbacks = {
     $('chaos-modal').classList.add('hidden');
   },
 
+  hostSpeak(line, mood = 'hype', durationMs = 3800) {
+    const bar = $('host-broadcast-bar');
+    const txt = $('host-speech-line');
+    const orb = $('host-avatar-orb');
+    const kicker = $('host-speech-kicker');
+    if (!bar || !txt) return;
+    if (window._hostSpeakTimer) clearTimeout(window._hostSpeakTimer);
+    if (orb) orb.textContent = mood === 'drama' ? '😱' : mood === 'win' ? '🏆' : '🎙️';
+    if (kicker) {
+      kicker.textContent =
+        mood === 'drama'
+          ? '🚨 HOST PIP · BREAKING TWIST'
+          : mood === 'win'
+          ? '🏆 HOST PIP · SHOWTIME CALL'
+          : '🎙️ HOST PIP · LIVE DESK';
+    }
+    txt.textContent = line;
+    bar.classList.remove('hidden');
+    // Restart slide-in animation cleanly
+    bar.style.animation = 'none';
+    void bar.offsetWidth;
+    bar.style.animation = '';
+    sfx.hostChatter?.(mood);
+    window._hostSpeakTimer = setTimeout(() => {
+      bar.classList.add('hidden');
+    }, durationMs);
+  },
+
+  playTransitionWipe(label = '⚡ SHOWDOWN TIME!', accent = '#ffe600') {
+    const ov = $('scene-wipe-overlay');
+    const bn = $('scene-wipe-banner');
+    if (!ov || !bn) return;
+    if (window._sceneWipeTimer) clearTimeout(window._sceneWipeTimer);
+    bn.textContent = label;
+    bn.style.borderColor = accent;
+    bn.style.boxShadow = `0 0 42px ${accent}88`;
+    ov.classList.remove('hidden');
+    ov.style.animation = 'none';
+    void ov.offsetWidth;
+    ov.style.animation = '';
+    sfx.boost();
+    window._sceneWipeTimer = setTimeout(() => {
+      ov.classList.add('hidden');
+    }, 840);
+  },
+
   playChanceTime({ players, left, right, actionLabel, outcomeText }) {
     const modal = $('chance-time-modal');
     if (!modal) return Promise.resolve();
@@ -1234,6 +1280,10 @@ function returnToLobby() {
   $('roulette-modal')?.classList.add('hidden');
   $('bonus-ceremony-modal')?.classList.add('hidden');
   $('chance-time-modal')?.classList.add('hidden');
+  $('settings-modal')?.classList.add('hidden');
+  $('host-broadcast-bar')?.classList.add('hidden');
+  $('scene-wipe-overlay')?.classList.add('hidden');
+  scene.setSecondStarTile?.(null);
   $('victory-modal').classList.add('hidden');
   $('legend-panel').classList.add('hidden');
   $('game-hud').classList.add('hidden');
@@ -1261,6 +1311,69 @@ $('btn-open-career').addEventListener('click', () => {
 $('btn-close-career').addEventListener('click', () => {
   sfx.click();
   $('career-modal').classList.add('hidden');
+});
+
+// ==================== HOST SETTINGS MODAL (AUDIO MIXER, FAST BRIEFING & GRAPHICS) ====================
+const SETTINGS_KEY = 'chaos_verse_settings_v1';
+const loadSettings = () => {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    return { musicVol: 100, sfxVol: 100, skipBriefing: false, gfx: 'ultra', ...(raw ? JSON.parse(raw) : {}) };
+  } catch {
+    return { musicVol: 100, sfxVol: 100, skipBriefing: false, gfx: 'ultra' };
+  }
+};
+let appSettings = loadSettings();
+const applySettings = () => {
+  sfx.setMusicVolume?.(appSettings.musicVol / 100);
+  sfx.setSfxVolume?.(appSettings.sfxVol / 100);
+  minigameUI.skipBriefing = Boolean(appSettings.skipBriefing);
+  scene.setQualityMode?.(appSettings.gfx || 'ultra');
+  if ($('set-music-vol')) $('set-music-vol').value = String(appSettings.musicVol);
+  if ($('set-music-val')) $('set-music-val').textContent = `${appSettings.musicVol}%`;
+  if ($('set-sfx-vol')) $('set-sfx-vol').value = String(appSettings.sfxVol);
+  if ($('set-sfx-val')) $('set-sfx-val').textContent = `${appSettings.sfxVol}%`;
+  if ($('set-skip-briefing')) $('set-skip-briefing').checked = Boolean(appSettings.skipBriefing);
+  if ($('set-gfx-val')) $('set-gfx-val').textContent = appSettings.gfx === 'perf' ? 'Performance' : 'Ultra';
+  $('set-gfx-picker')?.querySelectorAll('.round-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.gfx === (appSettings.gfx || 'ultra'));
+  });
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(appSettings));
+  } catch { /* ignore */ }
+};
+applySettings();
+
+const openSettingsModal = () => {
+  sfx.click();
+  applySettings();
+  $('settings-modal')?.classList.remove('hidden');
+};
+$('btn-open-settings')?.addEventListener('click', openSettingsModal);
+$('btn-hud-settings')?.addEventListener('click', openSettingsModal);
+$('btn-close-settings')?.addEventListener('click', () => {
+  sfx.click();
+  $('settings-modal')?.classList.add('hidden');
+});
+$('set-music-vol')?.addEventListener('input', (e) => {
+  appSettings.musicVol = Number(e.target.value);
+  applySettings();
+});
+$('set-sfx-vol')?.addEventListener('input', (e) => {
+  appSettings.sfxVol = Number(e.target.value);
+  applySettings();
+});
+$('set-skip-briefing')?.addEventListener('change', (e) => {
+  appSettings.skipBriefing = Boolean(e.target.checked);
+  sfx.click();
+  applySettings();
+});
+$('set-gfx-picker')?.querySelectorAll('.round-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    appSettings.gfx = btn.dataset.gfx || 'ultra';
+    sfx.click();
+    applySettings();
+  });
 });
 
 function switchLobbyTab(tabName) {
@@ -1452,8 +1565,14 @@ async function runNextCupMatch() {
   const totalGames = cup.games.length;
 
   // Spin the 3D Mini-Game Roulette Stage for this Cup Match!
+  uiCallbacks.hostSpeak?.(
+    `${cup.themeLabel || '🏆 PARTY CUP'} Match ${matchNum} of ${totalGames} — spinning the wheel for ${game.icon} ${game.shortName}!`,
+    'hype',
+    3000
+  );
   await uiCallbacks.showMinigameRoulette(game, MINIGAME_ROSTER, false, false);
   if (activePartyCup !== cup) return;
+  uiCallbacks.playTransitionWipe?.(`${game.icon} MATCH ${matchNum}/${totalGames}`, game.color);
 
   const roundScores = new Map();
   let roundDone = false;
@@ -1483,6 +1602,11 @@ async function runNextCupMatch() {
         const cupStandings = [...cup.roster].sort((a, b) => b.cupPts - a.cupPts || b.rawPts - a.rawPts);
         const medals = ['🥇', '🥈', '🥉', '4️⃣'];
         minigameUI.showResults(roundRank);
+        uiCallbacks.hostSpeak?.(
+          `${roundRank[0]?.player?.name || 'Winner'} takes Match ${matchNum}! Overall leader: ${cupStandings[0]?.name} with ${cupStandings[0]?.cupPts} pts!`,
+          'win',
+          3400
+        );
         const listEl = $('mg-results-list');
         if (listEl) {
           listEl.innerHTML =

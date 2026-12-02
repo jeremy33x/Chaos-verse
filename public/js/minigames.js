@@ -1577,8 +1577,8 @@ export class ArcadeMinigameController {
         ? `🤠 WAIT FOR DRAW — THEN TAP [A]!`
         : `🕹️ MOVE + [A] ${actLbl}`;
 
-    // Nintendo-Style Pre-Minigame Briefing & Ready-Up Phase (skipped automatically in headless tests!)
-    let briefingActive = Boolean(this.dom.briefingCard && this.localHumans.length > 0);
+    // Nintendo-Style Pre-Minigame Briefing & Ready-Up Phase (skipped automatically in headless tests or Fast-Start mode!)
+    let briefingActive = Boolean(this.dom.briefingCard && this.localHumans.length > 0 && !this.skipBriefing);
     let briefingTimer = 6.5;
     let briefingClock = 0;
     const readySet = new Set();

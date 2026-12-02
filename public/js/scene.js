@@ -2378,6 +2378,7 @@ export class ChaosScene {
   _initStarBeacon() {
     this.starGroup = new THREE.Group();
     this.starGroup.visible = false;
+    if (this.starGroup2) this.starGroup2.visible = false;
 
     // Iconic 5-Pointed Beveled Mario Party 3D Golden Star with Cute Glossy Eyes on Both Faces!
     const starShape = new THREE.Shape();
@@ -2460,6 +2461,12 @@ export class ChaosScene {
     this.starGroup.add(starLight);
 
     this.scene.add(this.starGroup);
+
+    // 2nd Golden Star Beacon for Double-Star Final Overdrive Climax!
+    this.starGroup2 = this.starGroup.clone(true);
+    this.starGroup2.visible = false;
+    this.secondStarTileId = null;
+    this.scene.add(this.starGroup2);
   }
 
   _initBossDrone() {
@@ -3492,8 +3499,36 @@ export class ChaosScene {
     const t = this.board.tiles[tileId];
     if (!t) return;
     this.starGroup.visible = true;
+    if (this.starGroup2) this.starGroup2.visible = this.secondStarTileId != null;
     this.starGroup.position.set(t.x, t.y, t.z);
     if (withBurst) this.spawnBurst(tileId, 0xffe600, 30);
+  }
+
+  setSecondStarTile(tileId, withBurst = false) {
+    this.secondStarTileId = tileId ?? null;
+    if (!this.starGroup2) return;
+    if (tileId == null) {
+      this.starGroup2.visible = false;
+      return;
+    }
+    const t = this.board.tiles[tileId];
+    if (!t) return;
+    this.starGroup2.visible = true;
+    this.starGroup2.position.set(t.x, t.y, t.z);
+    if (withBurst) {
+      this.spawnBurst(tileId, 0xffe600, 36);
+      this.spawnShockwave(tileId, '#ffe600');
+    }
+  }
+
+  setQualityMode(mode = 'ultra') {
+    const perf = mode === 'perf';
+    if (this.renderer) {
+      this.renderer.setPixelRatio(perf ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+    }
+    if (this.bloomPass) {
+      this.bloomPass.enabled = !perf;
+    }
   }
 
   setActivePlayer(idx) {
@@ -3683,6 +3718,7 @@ export class ChaosScene {
     this.landmarkGroup.visible = false;
     this.sceneryGroup.visible = false;
     this.starGroup.visible = false;
+    if (this.starGroup2) this.starGroup2.visible = false;
     if (this.orbitalRing) this.orbitalRing.visible = false;
     if (this.bossGroup) this.bossGroup.visible = false;
     if (this.weatherSystem) this.weatherSystem.visible = false;
@@ -4068,6 +4104,7 @@ export class ChaosScene {
     this.landmarkGroup.visible = true;
     this.sceneryGroup.visible = true;
     this.starGroup.visible = true;
+    if (this.starGroup2) this.starGroup2.visible = this.secondStarTileId != null;
     if (this.weatherSystem) this.weatherSystem.visible = true;
     if (this.westLight) this.westLight.visible = true;
     if (this.eastLight) this.eastLight.visible = true;
@@ -5067,6 +5104,12 @@ export class ChaosScene {
       this.starRingB.rotation.y = -elapsed * 2.2;
       this.starRingB.rotation.z = elapsed * 1.5;
       this.starRingB.position.y = this.starCore.position.y;
+    }
+    if (this.starGroup2?.visible) {
+      this.starGroup2.rotation.y = -elapsed * 1.9;
+      if (this.starGroup2.children[0]) {
+        this.starGroup2.children[0].position.y = 2.55 + Math.cos(elapsed * 3.5) * 0.28;
+      }
     }
 
     this.portalRings.forEach((ring, i) => {

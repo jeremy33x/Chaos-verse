@@ -9,6 +9,8 @@ class SoundEngine {
     this.musicMode = 'lobby'; // 'lobby' | 'board' | 'overdrive' | 'showdown'
     this.biome = 'tropical';
     this.urgent = false;
+    this.musicVol = 1.0;
+    this.sfxVol = 1.0;
     this._seqTimer = null;
     this._step = 0;
   }
@@ -77,6 +79,14 @@ class SoundEngine {
       this._stopSequencer();
       if (this.musicEnabled && !this.muted) this._startSequencer();
     }
+  }
+
+  setMusicVolume(v) {
+    this.musicVol = Math.max(0, Math.min(1, Number(v) || 0));
+  }
+
+  setSfxVolume(v) {
+    this.sfxVol = Math.max(0, Math.min(1, Number(v) || 0));
   }
 
   setUrgent(isUrgent) {
@@ -174,28 +184,30 @@ class SoundEngine {
       const beatInBar = s % 16;
 
       // Kick on 0, 4, 8, 12 (stronger in board/overdrive/showdown)
+      const mv = this.musicVol ?? 1.0;
+      if (mv <= 0.005) return;
       if (beatInBar % 4 === 0 && this.musicMode !== 'lobby') {
-        const kickVol = this.musicMode === 'overdrive' || this.musicMode === 'showdown' ? 0.08 : 0.055;
+        const kickVol = (this.musicMode === 'overdrive' || this.musicMode === 'showdown' ? 0.08 : 0.055) * mv;
         this._kick(now, kickVol);
       }
 
       // Soft hi-hat tick on off-beats
       if (beatInBar % 2 === 1 && this.musicMode !== 'lobby') {
-        this._hat(now, 0.015);
+        this._hat(now, 0.015 * mv);
       }
 
       // Rolling 8th-note synthwave bass
       if (beatInBar % 2 === 0) {
         const root = bassRoots[(bar * 2 + (beatInBar >= 8 ? 1 : 0)) % bassRoots.length];
         const octaveBump = beatInBar % 4 === 2 ? 2 : 1;
-        this._synthBass(now, root * octaveBump, stepMs * 1.7 / 1000, this.musicMode === 'lobby' ? 0.025 : 0.042);
+        this._synthBass(now, root * octaveBump, stepMs * 1.7 / 1000, (this.musicMode === 'lobby' ? 0.025 : 0.042) * mv);
       }
 
       // Shimmering Neon Arpeggio
       if (this.musicMode === 'showdown' || this.musicMode === 'overdrive' || beatInBar % 2 === 0) {
         const idx = bar * 4 + (beatInBar % 4);
         const freq = arpNotes[idx % arpNotes.length] * (this.musicMode === 'overdrive' && beatInBar % 8 === 6 ? 2 : 1);
-        this._synthArp(now, freq, stepMs * 1.4 / 1000, this.musicMode === 'lobby' ? 0.016 : 0.024);
+        this._synthArp(now, freq, stepMs * 1.4 / 1000, (this.musicMode === 'lobby' ? 0.016 : 0.024) * mv);
       }
 
       this._step += 1;
@@ -264,7 +276,8 @@ class SoundEngine {
 
   _tone(freq, duration, type = 'sine', gainVal = 0.12, startOffset = 0, freqEnd = null) {
     const ctx = this._ensureCtx();
-    if (!ctx) return;
+    const sv = this.sfxVol ?? 1.0;
+    if (!ctx || sv <= 0.005) return;
     const now = ctx.currentTime + startOffset;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
@@ -274,12 +287,25 @@ class SoundEngine {
       osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
     }
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(gainVal, now + 0.01);
+    gain.gain.linearRampToValueAtTime(gainVal * sv, now + 0.01);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(now);
     osc.stop(now + duration + 0.02);
+  }
+
+  // Expressive LEGO / Nintendo-style musical Game-Show Host vocal blips (zero robotic TTS!)
+  hostChatter(mood = 'hype') {
+    const notes =
+      mood === 'drama'
+        ? [440, 392, 523.25, 349.23, 587.33]
+        : mood === 'win'
+        ? [523.25, 659.25, 783.99, 1046.5]
+        : [523.25, 587.33, 659.25, 587.33, 783.99];
+    notes.forEach((f, idx) => {
+      this._tone(f, 0.075, 'triangle', 0.085, idx * 0.068, f * 1.08);
+    });
   }
 
   click() {
