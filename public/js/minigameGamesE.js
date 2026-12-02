@@ -1065,6 +1065,22 @@ export const GAMES_GROUP_E = {
     );
     finArch.position.set(0, 4.2, -BEAM_LEN);
     ctrl.scene.minigameGroup.add(finArch);
+    // Suspension Bridge Steel Pylons & Floating Sky Clouds along the High-Altitude Crossing!
+    const pylonMat = new THREE.MeshPhysicalMaterial({ color: 0xef4444, metalness: 0.65, roughness: 0.25, clearcoat: 0.7 });
+    [-8.2, 8.2].forEach((px) => {
+      const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.95, 7.6, 0.95), pylonMat);
+      p1.position.set(px, 2.2, -BEAM_LEN);
+      ctrl.scene.minigameGroup.add(p1);
+    });
+    const skyCloud = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.45 });
+    for (let cz = -12; cz > -BEAM_LEN; cz -= 18) {
+      [-12.5, 12.5].forEach((cx) => {
+        const cl = new THREE.Mesh(new THREE.SphereGeometry(2.4, 10, 8), skyCloud);
+        cl.scale.set(1.5, 0.75, 1.0);
+        cl.position.set(cx, -2.8, cz);
+        ctrl.scene.minigameGroup.add(cl);
+      });
+    }
 
     // 3D Wind Gust Streaks sweeping across the sky!
     const gusts = [];

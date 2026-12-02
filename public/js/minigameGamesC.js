@@ -270,6 +270,16 @@ export const GAMES_GROUP_C = {
     const pressSlab = new THREE.Mesh(new THREE.BoxGeometry(W + 0.4, 1.2, D + 0.4), pressMat);
     pressSlab.position.set(0, 12.0, 0);
     ctrl.scene.minigameGroup.add(pressSlab);
+    // 4 Corner Hydraulic Press Steel Guide Columns!
+    const hydSteel = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.78, roughness: 0.28 });
+    const hydYellow = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, roughness: 0.3, clearcoat: 0.7 });
+    [[-W / 2 - 0.6, -D / 2 - 0.6], [W / 2 + 0.6, -D / 2 - 0.6], [-W / 2 - 0.6, D / 2 + 0.6], [W / 2 + 0.6, D / 2 + 0.6]].forEach(([hx, hz]) => {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 12.8, 12), hydSteel);
+      col.position.set(hx, 6.4, hz);
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.65, 12), hydYellow);
+      collar.position.set(hx, 0.35, hz);
+      ctrl.scene.minigameGroup.add(col, collar);
+    });
 
     let safeZones = [];
     const clearSafeZones = () => {
@@ -723,6 +733,16 @@ export const GAMES_GROUP_C = {
     ctrl.scene.enterMinigameStage({ x: 0, y: 26.0, z: 24.5 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
     ctrl._buildArenaFloor(W, D, { ...pal, deck: 0x0b1020, deckAlt: 0x111933, rim: 0x00e5ff }, 'checker');
     ctrl._buildStadiumBackdrop(22.0, pal);
+    // Tron Cyber-Grid Glowing Data Monolith Spires along the back horizon!
+    const monoBody = new THREE.MeshPhysicalMaterial({ color: 0x0f172a, metalness: 0.85, roughness: 0.18, clearcoat: 0.9 });
+    [-12, -6, 0, 6, 12].forEach((mx, mi) => {
+      const h = 4.4 + (mi % 2) * 2.2;
+      const spire = new THREE.Mesh(new THREE.BoxGeometry(1.3, h, 1.3), monoBody);
+      spire.position.set(mx, h * 0.5, -D / 2 - 1.5);
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.25, 1.36), new THREE.MeshBasicMaterial({ color: mi % 2 === 0 ? 0x00e5ff : 0xff00c8 }));
+      strip.position.set(mx, h - 0.5, -D / 2 - 1.5);
+      ctrl.scene.minigameGroup.add(spire, strip);
+    });
 
     const starts = [
       { x: -10.5, z: -7.5, dirX: 1, dirZ: 0 },
@@ -885,6 +905,18 @@ export const GAMES_GROUP_C = {
     );
     road.position.set(0, -0.45, -TRACK_LEN / 2 + 12);
     ctrl.scene.minigameGroup.add(road);
+    // Mayan Jungle Temple Stone Pillars & Flaming Torch Braziers along both sides of the run!
+    const templeStone = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.85 });
+    const torchFlame = new THREE.MeshBasicMaterial({ color: 0xff6b00 });
+    for (let pz = -12; pz > -TRACK_LEN + 12; pz -= 24) {
+      [-TRACK_W / 2 - 1.1, TRACK_W / 2 + 1.1].forEach((px) => {
+        const pil = new THREE.Mesh(new THREE.BoxGeometry(1.2, 4.2, 1.2), templeStone);
+        pil.position.set(px, 2.1, pz);
+        const fire = new THREE.Mesh(new THREE.ConeGeometry(0.48, 1.05, 8), torchFlame);
+        fire.position.set(px, 4.7, pz);
+        ctrl.scene.minigameGroup.add(pil, fire);
+      });
+    }
 
     // Colossal Rolling 3D Stone Temple Boulder chasing right behind the players (cleanly below high chase camera)!
     const BOULDER_R = 3.1;
@@ -1086,7 +1118,19 @@ export const GAMES_GROUP_C = {
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 6.8, z: 15.2 }, { x: 0, y: 2.2, z: 0 }, ctrl.allPilots);
     ctrl._buildStadiumBackdrop(14.0, pal);
-    ctrl._buildArenaFloor(18.0, 10.0, pal, 'rings');
+    ctrl._buildArenaFloor(18.0, 10.0, { ...pal, deck: 0xb45309, deckAlt: 0x92400e, rim: 0xfacc15 }, 'court');
+    // Maritime Signal Ship Nautical Guardrails & Red/White Lifebuoy Rings!
+    const railWood = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.72 });
+    const railBack = new THREE.Mesh(new THREE.BoxGeometry(17.6, 0.24, 0.24), railWood);
+    railBack.position.set(0, 1.25, -4.85);
+    ctrl.scene.minigameGroup.add(railBack);
+    [-6.5, 6.5].forEach((bx) => {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 1.45, 8), railWood);
+      post.position.set(bx, 0.72, -4.85);
+      const buoy = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.2, 10, 18), new THREE.MeshPhysicalMaterial({ color: 0xef4444, roughness: 0.25, clearcoat: 0.85 }));
+      buoy.position.set(bx, 1.15, -4.6);
+      ctrl.scene.minigameGroup.add(post, buoy);
+    });
 
     // Towering 3D Robot Flag Captain at center-back!
     const capGroup = new THREE.Group();
@@ -1280,6 +1324,17 @@ export const GAMES_GROUP_C = {
     frame.rotation.x = Math.PI / 2;
     frame.position.y = -2.0;
     ctrl.scene.minigameGroup.add(frame);
+    // Puffy Sculpted 3D Cumulus Cloud Clusters framing the high-altitude skydive tunnel!
+    const cloudMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.45, clearcoat: 0.35 });
+    [[-11.5, -5.0], [11.5, -5.0], [-12.2, 2.5], [12.2, 2.5], [0, -10.5]].forEach(([cx, cz]) => {
+      const cl = new THREE.Group();
+      const c1 = new THREE.Mesh(new THREE.SphereGeometry(1.75, 12, 10), cloudMat);
+      const c2 = new THREE.Mesh(new THREE.SphereGeometry(1.3, 12, 10), cloudMat); c2.position.set(-1.4, -0.2, 0);
+      const c3 = new THREE.Mesh(new THREE.SphereGeometry(1.25, 12, 10), cloudMat); c3.position.set(1.4, -0.25, 0);
+      cl.add(c1, c2, c3);
+      cl.position.set(cx, -1.6, cz);
+      ctrl.scene.minigameGroup.add(cl);
+    });
 
     const rings = [];
     const spawnSkyObj = () => {
@@ -1428,8 +1483,18 @@ export const GAMES_GROUP_C = {
     const pal = ctrl._mats();
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 18.0, z: 18.5 }, { x: 0, y: 0.4, z: 0 }, ctrl.allPilots);
-    ctrl._buildArenaFloor(W, D, pal, 'checker');
+    ctrl._buildArenaFloor(W, D, { ...pal, deck: 0x15803d, deckAlt: 0x166534, rim: 0xfacc15 }, 'pitch');
     ctrl._buildStadiumBackdrop(14.5, pal);
+    // Sunlit Orchard Courtyard: Lush 3D Fruit Trees & Wooden Harvest Crates along the back border!
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.82 });
+    const leafMat = new THREE.MeshPhysicalMaterial({ color: 0x22c55e, roughness: 0.55, clearcoat: 0.3 });
+    [-7.5, -2.5, 2.5, 7.5].forEach((tx) => {
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.44, 2.4, 8), trunkMat);
+      tr.position.set(tx, 1.2, -D / 2 - 1.35);
+      const top = new THREE.Mesh(new THREE.SphereGeometry(1.65, 12, 10), leafMat);
+      top.position.set(tx, 3.25, -D / 2 - 1.35);
+      ctrl.scene.minigameGroup.add(tr, top);
+    });
 
     const drops = [];
     const spawnDrop = () => {

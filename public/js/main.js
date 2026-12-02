@@ -725,9 +725,9 @@ const uiCallbacks = {
     });
   },
 
-  startMinigame(gameId, allPlayers, localHumans, onSubmit, biome) {
+  startMinigame(gameId, allPlayers, localHumans, onSubmit, biome, teamMode = false) {
     $('game-hud').classList.add('hidden');
-    minigameUI.start(gameId, allPlayers, localHumans, onSubmit, biome);
+    minigameUI.start(gameId, allPlayers, localHumans, onSubmit, biome, teamMode);
   },
 
   runDuel(challenger, defender, wager, botTargetMs, humanIsChallenger, onResolve) {
@@ -850,8 +850,8 @@ const uiCallbacks = {
     });
   },
 
-  showMinigameResults(ranking) {
-    minigameUI.showResults(ranking);
+  showMinigameResults(ranking, teamSummary = null) {
+    minigameUI.showResults(ranking, teamSummary);
   },
 
   playBonusStarCeremony(bonusAwards = [], players = [], fastMode = false) {

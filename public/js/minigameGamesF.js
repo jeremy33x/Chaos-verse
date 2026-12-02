@@ -591,13 +591,25 @@ export const GAMES_GROUP_F = {
     ctrl.scene.enterMinigameStage({ x: 0, y: 17.5, z: 18.5 }, { x: 0, y: 0.4, z: 0 }, ctrl.allPilots);
     ctrl._buildStadiumBackdrop(15.0, pal);
 
-    // Sparkling Rolling Ocean Swell!
+    // Sparkling Clearcoat Tropical Ocean Swell + Twin Palm-Tree Surf Islets!
     const ocean = new THREE.Mesh(
       new THREE.BoxGeometry(W, 0.8, D),
-      new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0369a1, emissiveIntensity: 0.45, roughness: 0.15 })
+      new THREE.MeshPhysicalMaterial({ color: 0x0284c7, emissive: 0x0369a1, emissiveIntensity: 0.25, roughness: 0.08, clearcoat: 1.0 })
     );
     ocean.position.y = -0.4;
     ctrl.scene.minigameGroup.add(ocean);
+    const sandMat = new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.82 });
+    const palmTrunk = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.8 });
+    const palmLeaf = new THREE.MeshPhysicalMaterial({ color: 0x16a34a, roughness: 0.5, clearcoat: 0.3 });
+    [-W / 2 - 2.2, W / 2 + 2.2].forEach((ix) => {
+      const islet = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.8, 0.9, 14), sandMat);
+      islet.position.set(ix, -0.1, -3.5);
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.34, 3.8, 8), palmTrunk);
+      tr.position.set(ix, 2.1, -3.5);
+      const crown = new THREE.Mesh(new THREE.ConeGeometry(1.9, 1.2, 7), palmLeaf);
+      crown.position.set(ix, 4.15, -3.5);
+      ctrl.scene.minigameGroup.add(islet, tr, crown);
+    });
 
     const surfers = ctrl.allPilots.map((p, i) => ({
       pilot: p,
@@ -935,8 +947,22 @@ export const GAMES_GROUP_F = {
     const pal = ctrl._mats();
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 17.5, z: 18.5 }, { x: 0, y: 1.2, z: 0 }, ctrl.allPilots);
-    ctrl._buildArenaFloor(W, D, pal, 'checker');
+    ctrl._buildArenaFloor(W, D, { ...pal, deck: 0x1e1b4b, deckAlt: 0x312e81, rim: 0xfacc15 }, 'checker');
     ctrl._buildStadiumBackdrop(15.0, pal);
+    // Arcade Claw-Machine Vault Cabinet Frame + Overhead Gantry Track Rails!
+    const cabRed = new THREE.MeshPhysicalMaterial({ color: 0xef4444, roughness: 0.22, clearcoat: 0.9 });
+    const trackChrome = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.88, roughness: 0.18 });
+    [-W / 2 - 0.5, W / 2 + 0.5].forEach((cx) => {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.65, 6.2, 0.65), cabRed);
+      post.position.set(cx, 3.1, -D / 2 - 0.5);
+      const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, D + 1.0, 10), trackChrome);
+      rail.rotation.x = Math.PI / 2;
+      rail.position.set(cx, 6.0, 0);
+      ctrl.scene.minigameGroup.add(post, rail);
+    });
+    const marquee = new THREE.Mesh(new THREE.BoxGeometry(W + 1.6, 1.0, 0.8), cabRed);
+    marquee.position.set(0, 6.2, -D / 2 - 0.5);
+    ctrl.scene.minigameGroup.add(marquee);
 
     // 4 Overhead Glowing 3D Crane Claws!
     const cranes = ctrl.allPilots.map((p, i) => {

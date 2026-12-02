@@ -921,6 +921,19 @@ export const GAMES_GROUP_H = {
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 6.5, z: 18.2 }, { x: 0, y: 4.5, z: 0 }, ctrl.allPilots);
     ctrl._buildStadiumBackdrop(15.5, pal);
+    // Air-Race Striped Sky Pylons & Fluffy Cloud Banks flanking the Jetpack Flight Corridor!
+    const airRed = new THREE.MeshPhysicalMaterial({ color: 0xef4444, roughness: 0.25, clearcoat: 0.8 });
+    const airWht = new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, roughness: 0.25, clearcoat: 0.8 });
+    [-10.2, 10.2].forEach((px) => {
+      const base = new THREE.Mesh(new THREE.ConeGeometry(1.1, 4.2, 12), airRed);
+      base.position.set(px, 2.1, -6.5);
+      const top = new THREE.Mesh(new THREE.ConeGeometry(0.7, 3.6, 12), airWht);
+      top.position.set(px, 5.6, -6.5);
+      const cloud = new THREE.Mesh(new THREE.SphereGeometry(2.2, 10, 8), airWht);
+      cloud.scale.set(1.6, 0.7, 1.0);
+      cloud.position.set(px * 1.15, 0.4, -4.5);
+      ctrl.scene.minigameGroup.add(base, top, cloud);
+    });
 
     const flyers = ctrl.allPilots.map((p, i) => ({
       pilot: p,
@@ -1083,6 +1096,16 @@ export const GAMES_GROUP_H = {
     );
     finDeck.position.set(0, -0.35, -(ROWS / 2) * TILE - 1.5);
     ctrl.scene.minigameGroup.add(startDeck, finDeck);
+    // Ancient Temple Bridge Stone Guardian Pillars with Glowing Emerald Beacons at the Finish Deck!
+    const brStone = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.78 });
+    const emGlow = new THREE.MeshBasicMaterial({ color: 0x00ff9d });
+    [-6.6, 6.6].forEach((bx) => {
+      const col = new THREE.Mesh(new THREE.BoxGeometry(1.15, 4.4, 1.15), brStone);
+      col.position.set(bx, 2.2, -(ROWS / 2) * TILE - 2.6);
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.55, 0), emGlow);
+      gem.position.set(bx, 4.95, -(ROWS / 2) * TILE - 2.6);
+      ctrl.scene.minigameGroup.add(col, gem);
+    });
 
     const tiles = [];
     for (let r = 0; r < ROWS; r++) {

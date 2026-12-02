@@ -2501,7 +2501,8 @@ export class GameEngine {
       (playerId, score) => {
         this.submitMinigameScore(playerId, score);
       },
-      this.board.biome
+      this.board.biome,
+      this.teamMode
     );
 
     if (allHumans.length === 0) {
@@ -2529,8 +2530,31 @@ export class GameEngine {
       if (rankIdx === 0) entry.player.stats.minigameWins += 1;
     });
 
+    // True 2v2 Team Showdown Synergy Bonus (Team Alpha vs Team Omega combined score!)
+    let teamSummary = null;
+    if (this.teamMode) {
+      const alphaSum = ranking.filter((r) => r.player.teamId === 0).reduce((s, r) => s + r.score, 0);
+      const omegaSum = ranking.filter((r) => r.player.teamId === 1).reduce((s, r) => s + r.score, 0);
+      if (alphaSum !== omegaSum) {
+        const winTeam = alphaSum > omegaSum ? 0 : 1;
+        const synBonus = this.overdriveActive ? 6 : 4;
+        ranking
+          .filter((r) => r.player.teamId === winTeam)
+          .forEach((entry) => {
+            entry.bonus += synBonus;
+            entry.teamBonus = synBonus;
+            entry.player.flux += synBonus;
+            entry.player.stats.totalFluxEarned += synBonus;
+          });
+        const winName = winTeam === 0 ? 'TEAM ALPHA' : 'TEAM OMEGA';
+        const winHex = winTeam === 0 ? '#00e5ff' : '#ff2a54';
+        teamSummary = { winTeam, winName, winHex, alphaSum, omegaSum, synBonus };
+        this.ui.log(`🤝 2v2 SHOWDOWN: ${winName} WINS (${alphaSum} vs ${omegaSum}) — +${synBonus}⚡ Team Synergy Bonus!`, winHex);
+      }
+    }
+
     sfx.bonus();
-    this.ui.showMinigameResults(ranking);
+    this.ui.showMinigameResults(ranking, teamSummary);
     this.ui.onOutcome?.({ kind: 'SHOWDOWN_WIN', winnerId: ranking[0].player.id, winnerName: ranking[0].player.name });
     this.ui.log(
       `Showdown Winner: ${ranking[0].player.name} (${ranking[0].score} pts, +${ranking[0].bonus}⚡)!`,

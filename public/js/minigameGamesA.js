@@ -403,13 +403,24 @@ export const GAMES_GROUP_A = {
     ctrl.scene.enterMinigameStage({ x: 0, y: 19.0, z: 18.2 }, { x: 0, y: 0, z: 0.4 }, ctrl.allPilots);
     ctrl._buildStadiumBackdrop(14.0, pal);
 
-    // Shimmering glowing Abyss Depth Plane below the floating slabs!
+    // Shimmering Abyss + Floating Ancient Sky-Ruin Columns & Glowing Arcane Braziers!
     const abyss = new THREE.Mesh(
       new THREE.CylinderGeometry(16, 16, 0.5, 32),
       new THREE.MeshStandardMaterial({ color: pal.rim, emissive: pal.rim, emissiveIntensity: 0.55, transparent: true, opacity: 0.32 })
     );
     abyss.position.y = -6.8;
     ctrl.scene.minigameGroup.add(abyss);
+    const ruinStone = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.72 });
+    const brazierFire = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    [[-10.8, -8.8], [10.8, -8.8], [-11.4, 0], [11.4, 0]].forEach(([rx, rz]) => {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.8, 6.2, 8), ruinStone);
+      col.position.set(rx, -1.2, rz);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.36, 1.7), ruinStone);
+      cap.position.set(rx, 2.0, rz);
+      const fire = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), brazierFire);
+      fire.position.set(rx, 2.65, rz);
+      ctrl.scene.minigameGroup.add(col, cap, fire);
+    });
 
     const cells = [];
     const baseMatA = new THREE.MeshStandardMaterial({ color: pal.tile, roughness: 0.38, metalness: 0.16 });
@@ -1261,6 +1272,19 @@ export const GAMES_GROUP_A = {
     ctrl.scene.enterMinigameStage({ x: 0, y: 19.5, z: 18.5 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
     ctrl._buildStadiumBackdrop(14.5, pal);
 
+    // Splatoon-Style Giant 3D Paint Drums & Metallic Rim Framing along the back wall!
+    const drumCols = [0xff2a54, 0x00e5ff, 0xffe600, 0xbd00ff];
+    const metalMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.85, roughness: 0.2 });
+    [-7.5, -2.5, 2.5, 7.5].forEach((px, pi) => {
+      const pMat = new THREE.MeshPhysicalMaterial({ color: drumCols[pi], emissive: drumCols[pi], emissiveIntensity: 0.3, roughness: 0.2, clearcoat: 0.9 });
+      const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 2.2, 16), pMat);
+      drum.position.set(px, 1.1, -D / 2 - 1.55);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.96, 0.1, 8, 18), metalMat);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.set(px, 2.2, -D / 2 - 1.55);
+      ctrl.scene.minigameGroup.add(drum, rim);
+    });
+
     // 10×8 Neon Paintable 3D Tile Grid
     const tiles = [];
     const neutralColor = pal.tile;
@@ -1698,6 +1722,22 @@ export const GAMES_GROUP_A = {
     ctrl.scene.enterMinigameStage({ x: 0, y: 23.0, z: 23.5 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
     ctrl._buildArenaFloor(W, D, pal, 'checker');
     ctrl._buildStadiumBackdrop(19.0, pal);
+
+    // Demolition Hazard Yard: Caution Barricades & Red Emergency Siren Beacons along the back wall!
+    const hazYellow = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, roughness: 0.3, clearcoat: 0.7 });
+    const hazDark = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.55 });
+    const sirenRed = new THREE.MeshBasicMaterial({ color: 0xff2a54 });
+    [-8.5, 0, 8.5].forEach((bx) => {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.15, 0.45), hazYellow);
+      bar.position.set(bx, 0.72, -D / 2 - 0.85);
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.18, 0.48), hazDark);
+      stripe.position.set(bx, 0.72, -D / 2 - 0.85);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 2.6, 10), hazDark);
+      post.position.set(bx, 1.3, -D / 2 - 1.35);
+      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.38, 10, 8), sirenRed);
+      beacon.position.set(bx, 2.75, -D / 2 - 1.35);
+      ctrl.scene.minigameGroup.add(bar, stripe, post, beacon);
+    });
 
     // 4 Glowing 3D Juke Bumper Pillars
     const pillars = [

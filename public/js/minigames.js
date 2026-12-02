@@ -1257,8 +1257,9 @@ export class ArcadeMinigameController {
   }
 
   // ==================== LAUNCH & PRACTICE ====================
-  start(gameId, allPlayers, localHumans, onSubmit, biome = 'tropical') {
+  start(gameId, allPlayers, localHumans, onSubmit, biome = 'tropical', teamMode = false) {
     this.practiceMode = false;
+    this.teamMode = Boolean(teamMode);
     this.onPracticeExit = null;
     this.biome = biome || 'tropical';
     this._launch3DShowdown(gameId, allPlayers, localHumans, onSubmit);
@@ -1266,6 +1267,7 @@ export class ArcadeMinigameController {
 
   startPractice(gameId, pilotOrRoster, onExit, biome = 'tropical') {
     this.practiceMode = true;
+    this.teamMode = false;
     this.practiceEnded = false;
     this.onPracticeExit = onExit;
     this.biome = biome || 'tropical';
@@ -1903,18 +1905,27 @@ export class ArcadeMinigameController {
       const maxNum = Math.max(...nums);
       const hasLeader = Number.isFinite(maxNum) && maxNum > 0 && nums.filter((v) => v === maxNum).length < entries.length;
 
-      this.dom.liveScores.innerHTML = entries
-        .map(
-          (e, idx) => {
+      const teamBar = this.teamMode && entries.length >= 4
+        ? (() => {
+            const aSum = (Number.isFinite(nums[0]) ? nums[0] : 0) + (Number.isFinite(nums[1]) ? nums[1] : 0);
+            const oSum = (Number.isFinite(nums[2]) ? nums[2] : 0) + (Number.isFinite(nums[3]) ? nums[3] : 0);
+            return `<div class="mg-score-chip leading" style="--chip-col:#ffe600; background:rgba(15,23,42,0.88);"><span style="color:#00e5ff; font-weight:900;">🔵 ALPHA ${Math.round(aSum)}</span><span style="color:#94a3b8; margin:0 5px;">vs</span><span style="color:#ff2a54; font-weight:900;">🔴 OMEGA ${Math.round(oSum)}</span></div>`;
+          })()
+        : '';
+
+      this.dom.liveScores.innerHTML =
+        teamBar +
+        entries
+          .map((e, idx) => {
             const isLeader = hasLeader && nums[idx] === maxNum;
+            const tTag = this.teamMode ? (idx < 2 ? '🔵' : '🔴') : '';
             return `
           <div class="mg-score-chip ${e.out ? 'out' : ''} ${isLeader ? 'leading' : ''}" style="--chip-col:${e.hex}">
-            <span class="mg-chip-name" style="color:${e.hex}">${isLeader ? '👑 ' : ''}${e.name}</span>
+            <span class="mg-chip-name" style="color:${e.hex}">${tTag}${isLeader ? '👑 ' : ''}${e.name}</span>
             <span class="mg-chip-val">${e.val}</span>
           </div>`;
-          }
-        )
-        .join('');
+          })
+          .join('');
     }
   }
 
@@ -2037,22 +2048,27 @@ export class ArcadeMinigameController {
     if (cb) cb();
   }
 
-  showResults(ranking) {
+  showResults(ranking, teamSummary = null) {
     this.dom.playArea.classList.add('hidden');
     this.dom.triviaDeck?.classList.add('hidden');
     this.dom.triviaDeck?.classList.remove('rhythm-bar');
     this.dom.signalBanner?.classList.add('hidden');
     this.dom.resultsArea.classList.remove('hidden');
     const medals = ['🥇', '🥈', '🥉', '4️⃣'];
-    this.dom.resultsList.innerHTML = ranking
-      .map(
-        (r, i) => `
+    const teamHeader = teamSummary
+      ? `<div style="padding:8px 10px; border-radius:10px; margin-bottom:8px; background:${teamSummary.winHex}22; border:1.5px solid ${teamSummary.winHex}; color:#fff; font-weight:900; font-size:12.5px; text-align:center;">🤝 ${teamSummary.winName} WINS 2v2! (${teamSummary.alphaSum} vs ${teamSummary.omegaSum}) · +${teamSummary.synBonus}⚡ SYNERGY</div>`
+      : '';
+    this.dom.resultsList.innerHTML =
+      teamHeader +
+      ranking
+        .map(
+          (r, i) => `
       <div class="podium-row ${i === 0 ? 'first' : ''}">
         <span>${medals[i]} <span style="color:${r.player.hex}">${r.player.name}</span></span>
         <span>${r.score} pts · <span style="color:#00ff9d">+${r.bonus} ⚡</span></span>
       </div>`
-      )
-      .join('');
+        )
+        .join('');
   }
 
   hide(restorePlayers = null) {

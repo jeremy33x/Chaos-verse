@@ -32,7 +32,25 @@ export const GAMES_GROUP_D = {
       deck.position.set(0, -0.43, b.z);
       deck.receiveShadow = true;
       ctrl.scene.minigameGroup.add(deck);
+      // Industrial Yellow/Steel Conveyor End Rollers on both sides of each belt!
+      const rollerMat = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, metalness: 0.65, roughness: 0.25, clearcoat: 0.7 });
+      [-W / 2 - 0.2, W / 2 + 0.2].forEach((rx) => {
+        const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 3.9, 12), rollerMat);
+        roll.rotation.x = Math.PI / 2;
+        roll.position.set(rx, -0.42, b.z);
+        ctrl.scene.minigameGroup.add(roll);
+      });
     });
+    // Overhead Steel Toy-Factory Gantry Truss Beam behind the back belt!
+    const facSteel = new THREE.MeshStandardMaterial({ color: 0xdc2626, metalness: 0.65, roughness: 0.35 });
+    [-9.2, 9.2].forEach((fx) => {
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.7, 5.4, 0.7), facSteel);
+      col.position.set(fx, 2.7, -D / 2 - 0.9);
+      ctrl.scene.minigameGroup.add(col);
+    });
+    const facBeam = new THREE.Mesh(new THREE.BoxGeometry(19.2, 0.65, 0.75), facSteel);
+    facBeam.position.set(0, 5.3, -D / 2 - 0.9);
+    ctrl.scene.minigameGroup.add(facBeam);
 
     // Electrified Crimson Shredder Danger Zones at Left & Right Ends!
     const hazardMat = new THREE.MeshStandardMaterial({ color: 0xff2a54, emissive: 0xff0033, emissiveIntensity: 1.6 });
@@ -1376,6 +1394,15 @@ export const GAMES_GROUP_D = {
     );
     disc.position.y = -0.55;
     ctrl.scene.minigameGroup.add(disc);
+    // Medieval Castle Battlement Parapet Towers flanking the Pendulum Arena!
+    const castleStone = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.78 });
+    [-ARENA_R - 1.6, ARENA_R + 1.6].forEach((cx) => {
+      const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 2.05, 8.8, 12), castleStone);
+      tower.position.set(cx, 3.6, -2.5);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 1.9, 1.0, 12), castleStone);
+      cap.position.set(cx, 8.3, -2.5);
+      ctrl.scene.minigameGroup.add(tower, cap);
+    });
 
     // 3 Colossal Swinging 3D Pendulum Hammers!
     const hammers = [-4.6, 0, 4.6].map((hz, idx) => {

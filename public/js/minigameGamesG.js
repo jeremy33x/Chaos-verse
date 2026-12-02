@@ -1032,6 +1032,21 @@ export const GAMES_GROUP_G = {
     );
     disc.position.y = -0.55;
     ctrl.scene.minigameGroup.add(disc);
+    // Traditional Samurai Dojo Crimson Torii Gate & Warm Paper Lanterns behind the Blade Ring!
+    const toriiRed = new THREE.MeshPhysicalMaterial({ color: 0xdc2626, roughness: 0.28, clearcoat: 0.78 });
+    const toriiDark = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.45 });
+    [-4.6, 4.6].forEach((tx) => {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.52, 7.6, 12), toriiRed);
+      col.position.set(tx, 3.8, -ARENA_R - 1.4);
+      const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.95, 12), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      lantern.position.set(tx * 1.35, 3.6, -ARENA_R - 0.8);
+      ctrl.scene.minigameGroup.add(col, lantern);
+    });
+    const kasagi = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.75, 1.15), toriiDark);
+    kasagi.position.set(0, 7.65, -ARENA_R - 1.4);
+    const nuki = new THREE.Mesh(new THREE.BoxGeometry(11.0, 0.48, 0.65), toriiRed);
+    nuki.position.set(0, 6.2, -ARENA_R - 1.4);
+    ctrl.scene.minigameGroup.add(kasagi, nuki);
 
     const warriors = ctrl.allPilots.map((p, i) => {
       const a = (i / Math.max(1, ctrl.allPilots.length)) * Math.PI * 2 + 0.4;
@@ -1340,6 +1355,20 @@ export const GAMES_GROUP_G = {
     );
     floor.position.set(0, -0.4, 0);
     ctrl.scene.minigameGroup.add(floor);
+    // Festival Waterfront Pyrotechnic Mortar Launch Tubes & Glowing Festival Lantern Posts!
+    const tubeMat = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, metalness: 0.82, roughness: 0.2, clearcoat: 0.9 });
+    for (let mx = -6.5; mx <= 6.5; mx += 2.6) {
+      const mortar = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 1.25, 12), tubeMat);
+      mortar.position.set(mx, 0.62, -1.35);
+      ctrl.scene.minigameGroup.add(mortar);
+    }
+    [-8.6, 8.6].forEach((lx) => {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 4.6, 8), new THREE.MeshStandardMaterial({ color: 0x334155 }));
+      pole.position.set(lx, 2.3, -1.6);
+      const lant = new THREE.Mesh(new THREE.SphereGeometry(0.52, 12, 10), new THREE.MeshBasicMaterial({ color: 0xff2a54 }));
+      lant.position.set(lx, 4.8, -1.6);
+      ctrl.scene.minigameGroup.add(pole, lant);
+    });
 
     // 4 Player Crosshair Reticules steering across the night sky!
     const poppers = ctrl.allPilots.map((p, i) => {

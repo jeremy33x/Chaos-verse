@@ -33,6 +33,19 @@ export const GAMES_GROUP_B = {
     rim.rotation.x = Math.PI / 2;
     rim.position.y = 0.04;
     ctrl.scene.minigameGroup.add(rim);
+    // Sky-Tower Broadcast Pylons & Golden Aviation Beacons framing the back arc!
+    const towerSteel = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.78, roughness: 0.28 });
+    const avLight = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    for (let i = 0; i < 4; i++) {
+      const a = -Math.PI * 0.82 + (i / 3) * (Math.PI * 0.64);
+      const px = Math.cos(a) * (PLATFORM_R + 1.15);
+      const pz = Math.sin(a) * (PLATFORM_R + 1.15);
+      const pylon = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.34, 4.4, 8), towerSteel);
+      pylon.position.set(px, 1.5, pz);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), avLight);
+      bulb.position.set(px, 3.85, pz);
+      ctrl.scene.minigameGroup.add(pylon, bulb);
+    }
 
     // Central Rotating Sweeper Hub + Dual Laser Beams
     const hub = new THREE.Mesh(
@@ -1064,7 +1077,7 @@ export const GAMES_GROUP_B = {
     const symTextures = SYMBOLS.map((s) => ctrl._makeSymbolTexture(s.icon, s.bg, s.fg));
     const symMats = symTextures.map((tex) => new THREE.MeshStandardMaterial({ map: tex, roughness: 0.35, metalness: 0.12 }));
 
-    // Giant 3D Overhead JumboTron Screen with Glowing Frame!
+    // Giant 3D Overhead JumboTron Screen with Glowing Frame + Twin Arcade Stage Towers!
     const jumboMat = new THREE.MeshStandardMaterial({ map: symTextures[0], emissive: 0xffffff, emissiveMap: symTextures[0], emissiveIntensity: 0.45 });
     const jumbo = new THREE.Mesh(new THREE.BoxGeometry(5.6, 4.4, 0.5), jumboMat);
     jumbo.position.set(0, 5.2, -8.8);
@@ -1072,6 +1085,14 @@ export const GAMES_GROUP_B = {
     const jumboFrame = new THREE.Mesh(new THREE.BoxGeometry(6.1, 4.9, 0.35), jumboFrameMat);
     jumboFrame.position.set(0, 5.2, -8.98);
     ctrl.scene.minigameGroup.add(jumbo, jumboFrame);
+    const stanchionMat = new THREE.MeshPhysicalMaterial({ color: 0x1e293b, metalness: 0.72, roughness: 0.25, clearcoat: 0.7 });
+    [-3.4, 3.4].forEach((sx) => {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, 6.2, 10), stanchionMat);
+      leg.position.set(sx, 2.5, -8.95);
+      const orb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), new THREE.MeshBasicMaterial({ color: 0x00e5ff }));
+      orb.position.set(sx, 5.8, -8.95);
+      ctrl.scene.minigameGroup.add(leg, orb);
+    });
 
     const cells = [];
     for (let r = 0; r < ROWS; r++) {
@@ -1586,6 +1607,15 @@ export const GAMES_GROUP_B = {
     lavaGlowRing.position.y = 0.55;
     lavaFloor.add(lavaGlowRing);
     ctrl.scene.minigameGroup.add(lavaFloor);
+    // Towering Obsidian Volcanic Cavern Stalagmites surrounding the rising spire!
+    const obsMat = new THREE.MeshPhysicalMaterial({ color: 0x1c1917, emissive: 0x7c2d12, emissiveIntensity: 0.24, roughness: 0.55, flatShading: true });
+    for (let s = 0; s < 6; s++) {
+      const sa = -Math.PI * 0.88 + (s / 5) * (Math.PI * 0.76);
+      const sh = 10.0 + (s % 3) * 4.5;
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(2.2, sh, 6), obsMat);
+      spire.position.set(Math.cos(sa) * 14.8, sh * 0.42 - 4.0, Math.sin(sa) * 14.8);
+      ctrl.scene.minigameGroup.add(spire);
+    }
 
     // Build Spiraling 3D Stepping-Stone Spire!
     const platforms = [];
