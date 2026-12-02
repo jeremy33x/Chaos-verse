@@ -65,6 +65,22 @@ export const TILE_TYPES = {
     color: 0xff00c8,
     hex: '#ff00c8',
     desc: 'Warp instantly to the linked gate (+2⚡)!'
+  },
+  BANK: {
+    id: 'BANK',
+    label: 'Vault Bank',
+    short: '🏦',
+    color: 0xf59e0b,
+    hex: '#f59e0b',
+    desc: 'Pass to deposit 3⚡ into the Vault — LAND directly on it to win the ENTIRE jackpot!'
+  },
+  LUCKY: {
+    id: 'LUCKY',
+    label: 'Lucky Space',
+    short: '🍀',
+    color: 0x22c55e,
+    hex: '#22c55e',
+    desc: 'Lucky Spin! Win +8⚡ Flux, a free Tactical Item, an Aegis Shield, or a 10⚡ Star Coupon!'
   }
 };
 
@@ -351,6 +367,34 @@ function scatterOrganicTiles(tiles, weights, seedNum, shopCount = 3) {
       placedShops.push(cand);
     }
   }
+
+  // 1b. Place 1 Iconic Mario Party 3D Vault Bank tile well-spaced from Hub & Shops!
+  const bankPool = mutable.filter((t) => !t.type).sort(() => rng() - 0.5);
+  let bankPlaced = false;
+  for (const cand of bankPool) {
+    const adjSpecial = Array.from(adj[cand.id]).some((nid) => ['SHOP', 'NEXUS', 'PORTAL'].includes(tiles[nid]?.type));
+    if (!adjSpecial) {
+      cand.type = 'BANK';
+      bankPlaced = true;
+      break;
+    }
+  }
+  if (!bankPlaced && bankPool[0]) bankPool[0].type = 'BANK';
+
+  // 1c. Place 1–3 Lucky Spaces (1 Compact, 2 Standard, 3 Grand) well-spaced across zones!
+  const luckyTarget = Math.max(1, Math.min(3, shopCount));
+  const luckyPool = mutable.filter((t) => !t.type).sort(() => rng() - 0.5);
+  const placedLucky = [];
+  for (const cand of luckyPool) {
+    if (placedLucky.length >= luckyTarget) break;
+    const tooClose = placedLucky.some((l) => Math.hypot(l.x - cand.x, l.z - cand.z) < 9.5);
+    const adjSpecial = Array.from(adj[cand.id]).some((nid) => ['LUCKY', 'BANK', 'SHOP', 'NEXUS'].includes(tiles[nid]?.type));
+    if (!tooClose && !adjSpecial) {
+      cand.type = 'LUCKY';
+      placedLucky.push(cand);
+    }
+  }
+  if (placedLucky.length === 0 && luckyPool[0]) luckyPool[0].type = 'LUCKY';
 
   // 2. Scatter COIN / BONUS / TRAP / CHAOS / BOOST organically using biome weights + anti-clump filter
   const pool = [
@@ -1842,7 +1886,7 @@ export function getBoard(boardId = 'TROPICAL_LAGOON', boardSize = 'standard', se
 
 export function getStarCandidateIds(board) {
   return board.tiles
-    .filter((t) => t.type !== 'NEXUS' && t.type !== 'PORTAL' && t.type !== 'SHOP')
+    .filter((t) => t.type !== 'NEXUS' && t.type !== 'PORTAL' && t.type !== 'SHOP' && t.type !== 'BANK')
     .map((t) => t.id);
 }
 

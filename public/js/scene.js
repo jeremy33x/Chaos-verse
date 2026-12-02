@@ -344,6 +344,7 @@ export class ChaosScene {
     this.highlightedTileIds = new Set();
     this.branchArrows = [];
     this.ambientProps = [];
+    this.bankJackpotSprite = null;
     this.playerVisuals = [];
     this.activeAnimations = [];
     this.particles = [];
@@ -1845,6 +1846,51 @@ export class ChaosScene {
         chev.position.y = 1.25;
         tileGroup.add(chev);
         this.portalRings.push(chev);
+      } else if (tile.type === 'BANK') {
+        // Sculpted Mario Party 3D Golden Vault Bank Safe + Live Floating Jackpot Counter!
+        const vault = new THREE.Group();
+        const steelMat = new THREE.MeshPhysicalMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.24, clearcoat: 0.85 });
+        const goldMat = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.4, metalness: 0.85, roughness: 0.16, clearcoat: 1.0 });
+        const safeBox = new THREE.Mesh(new THREE.BoxGeometry(1.42, 1.38, 1.15), steelMat);
+        safeBox.position.y = 0.7;
+        const goldFrame = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.46, 0.92), goldMat);
+        goldFrame.position.y = 0.7;
+        const dial = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.06, 8, 18), goldMat);
+        dial.position.set(0, 0.72, 0.6);
+        const topCoin = createCoin3D(0.72);
+        topCoin.position.set(0, 1.88, 0);
+        vault.add(safeBox, goldFrame, dial, topCoin);
+        vault.position.set(0, 0.08, -1.68);
+        tileGroup.add(vault);
+        this.portalRings.push(topCoin);
+
+        if (typeof document !== 'undefined') {
+          const mat = new THREE.SpriteMaterial({ transparent: true, depthTest: false });
+          const spr = new THREE.Sprite(mat);
+          spr.scale.set(2.35, 0.92, 1);
+          spr.position.set(0, 2.95, -1.68);
+          spr.renderOrder = 22;
+          tileGroup.add(spr);
+          this.bankJackpotSprite = spr;
+          this.updateBankJackpot(6);
+        }
+      } else if (tile.type === 'LUCKY') {
+        // Spinning 3D Emerald Four-Leaf Clover + Golden Halo!
+        const clover = new THREE.Group();
+        const leafMat = new THREE.MeshPhysicalMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 0.65, roughness: 0.18, clearcoat: 0.95 });
+        for (let k = 0; k < 4; k++) {
+          const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+          const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 10), leafMat);
+          leaf.scale.set(1.1, 0.45, 1.1);
+          leaf.position.set(Math.cos(a) * 0.26, 0.08, Math.sin(a) * 0.26);
+          clover.add(leaf);
+        }
+        const halo = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.045, 8, 22), new THREE.MeshBasicMaterial({ color: 0xffe600 }));
+        halo.rotation.x = Math.PI / 2;
+        clover.add(halo);
+        clover.position.y = 1.48;
+        tileGroup.add(clover);
+        this.portalRings.push(clover);
       }
 
       const zoneColor = this.board.zones[tile.zone]?.color || '#00e5ff';
@@ -3734,6 +3780,36 @@ export class ChaosScene {
     if (this.bloomPass) {
       this.bloomPass.enabled = !perf;
     }
+  }
+
+  updateBankJackpot(amount = 6) {
+    if (!this.bankJackpotSprite || typeof document === 'undefined') return;
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 100;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 7;
+    if (ctx.roundRect) {
+      ctx.beginPath();
+      ctx.roundRect(8, 8, 240, 84, 24);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.fillRect(8, 8, 240, 84);
+      ctx.strokeRect(8, 8, 240, 84);
+    }
+    ctx.font = '900 44px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fde047';
+    ctx.fillText(`🏦 ${amount}⚡`, 128, 53);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    this.bankJackpotSprite.material.map?.dispose();
+    this.bankJackpotSprite.material.map = tex;
+    this.bankJackpotSprite.material.needsUpdate = true;
   }
 
   setActivePlayer(idx) {

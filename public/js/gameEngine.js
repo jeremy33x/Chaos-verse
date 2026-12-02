@@ -96,6 +96,7 @@ export class GameEngine {
     this.fluxCaches = new Set();
     this.usedHiddenTiles = new Set();
     this.starMarketCrashRounds = 0;
+    this.bankJackpot = 6;
     this.worldState = this._initWorldState();
 
     this._pendingBranchResolver = null;
@@ -468,6 +469,7 @@ export class GameEngine {
     this.fluxCaches = new Set();
     this.usedHiddenTiles = new Set();
     this.starMarketCrashRounds = 0;
+    this.bankJackpot = 6;
     this.worldState = this._initWorldState();
 
     this._pendingBranchResolver = null;
@@ -527,6 +529,7 @@ export class GameEngine {
 
     this.scene.exitMinigameStage?.();
     this.scene.loadBoard(this.board.id, this.boardSize, this.boardSeed);
+    this.scene.updateBankJackpot?.(this.bankJackpot);
     this.scene.applyWorldEventVisual?.(this.board.biome, this.worldState, false);
     this.scene.setOverdrive(false);
     this.scene.syncTileMines(this.tileMines);
@@ -685,6 +688,7 @@ export class GameEngine {
 
     this.scene.exitMinigameStage?.();
     this.scene.loadBoard(this.board.id, this.boardSize, this.boardSeed);
+    this.scene.updateBankJackpot?.(this.bankJackpot);
     this.scene.applyWorldEventVisual?.(this.board.biome, this.worldState, false);
     this.scene.setOverdrive(this.overdriveActive);
     this.scene.syncTileMines(this.tileMines);
@@ -721,6 +725,7 @@ export class GameEngine {
     this.tileMines.clear();
     this.fluxCaches.clear();
     this.starMarketCrashRounds = 0;
+    this.bankJackpot = 6;
     this.worldState = this._initWorldState();
     this._pendingBranchResolver = null;
     this._pendingStarResolver = null;
@@ -1864,6 +1869,21 @@ export class GameEngine {
         }
       }
 
+      // Passing the 3D Vault Bank automatically deposits 3⚡ into the growing Jackpot!
+      if (nextTile.type === 'BANK' && this.remainingSteps > 0) {
+        const deposit = Math.min(3, player.flux);
+        if (deposit > 0) {
+          player.flux -= deposit;
+          this.bankJackpot = (this.bankJackpot || 0) + deposit;
+          sfx.coin();
+          this.scene.spawnBurst(nextId, 0xfacc15, 16);
+          this.scene.spawnFloatingText(nextId, `🏦 -${deposit}⚡ (POT ${this.bankJackpot}⚡)`, '#facc15', player.id);
+          this.scene.updateBankJackpot?.(this.bankJackpot);
+          this.ui.log(`🏦 VAULT BANK: ${player.name} deposited ${deposit}⚡ (Jackpot now ${this.bankJackpot}⚡)!`, '#f59e0b');
+          this.ui.renderState(this.getSnapshot());
+        }
+      }
+
       if (nextId === this.starTileId || (this.secondStarTileId != null && nextId === this.secondStarTileId)) {
         await this._promptStarPurchase(player, sid, nextId === this.secondStarTileId);
         if (sid !== this.sessionId) return;
@@ -2001,6 +2021,62 @@ export class GameEngine {
       case 'NEXUS':
       case 'SHOP':
         break;
+
+      case 'BANK': {
+        const payout = Math.max(6, this.bankJackpot || 6);
+        this.bankJackpot = 3;
+        this._addFlux(player, payout, tile.id);
+        this._chargeUlt(player, 20);
+        sfx.star();
+        this.scene.updateBankJackpot?.(this.bankJackpot);
+        this.scene.triggerShake(0.42, 0.3);
+        this.scene.spawnBurst(tile.id, 0xffe600, 40);
+        this.scene.spawnFluxOrbs?.(tile.id, 14);
+        this.scene.spawnShockwave(tile.id, '#facc15');
+        this.ui.showBanner(`🏦 VAULT JACKPOT! ${player.name} WON +${payout}⚡!`, '#facc15');
+        this.ui.hostSpeak?.(
+          `KA-CHING!! ${player.name} landed dead-on the Vault Bank and cracked the safe wide open for +${payout}⚡ Flux!`,
+          'win',
+          3600
+        );
+        this.ui.log(`🏦 VAULT JACKPOT! ${player.name} emptied the Vault Bank for +${payout}⚡ Flux!`, '#f59e0b');
+        break;
+      }
+
+      case 'LUCKY': {
+        const prizes = [
+          { id: 'FLUX', label: `+${8 * mult}⚡ LUCKY WINDFALL!` },
+          { id: 'ITEM', label: '🎁 FREE TACTICAL ITEM!' },
+          { id: 'COUPON', label: '🏷️ 10⚡ VIP STAR COUPON!' },
+          { id: 'SHIELD', label: '🛡️ AEGIS SHIELD + 4⚡!' }
+        ];
+        const pick = prizes[Math.floor(this.rand() * prizes.length)];
+        let outcome = '';
+        if (pick.id === 'ITEM' && player.items.length < MAX_ITEMS) {
+          const drop = this._pickRandomDropItem();
+          player.items.push(drop.id);
+          outcome = `Found ${drop.icon} ${drop.name}!`;
+        } else if (pick.id === 'COUPON' && !player.starDiscount) {
+          player.starDiscount = true;
+          outcome = 'Next Chaos Star costs only 10⚡!';
+        } else if (pick.id === 'SHIELD' && !player.hasShield) {
+          player.hasShield = true;
+          this.scene.updateShields(this.players);
+          this._addFlux(player, 4, tile.id);
+          outcome = 'Activated Aegis Shield + 4⚡ Flux!';
+        } else {
+          const amt = 8 * mult;
+          this._addFlux(player, amt, tile.id);
+          outcome = `Won +${amt}⚡ Lucky Flux!`;
+        }
+        sfx.bonus();
+        this.scene.spawnBurst(tile.id, 0x22c55e, 30);
+        this.scene.spawnFluxOrbs?.(tile.id, 8);
+        this.scene.spawnFloatingText(tile.id, `🍀 ${outcome}`, '#22c55e', player.id);
+        this.ui.showBanner(`🍀 LUCKY SPACE: ${player.name} — ${outcome}`, '#22c55e');
+        this.ui.log(`🍀 LUCKY SPACE: ${player.name} spun the Lucky Wheel — ${outcome}`, '#22c55e');
+        break;
+      }
 
       case 'COIN': {
         const gain = 3 * mult + voltBonus + altBonus + sugarBonus;
@@ -2215,7 +2291,7 @@ export class GameEngine {
         const rivals = this.players
           .filter((p) => p.id !== player.id && !this._areTeammates(player, p))
           .sort((a, b) => b.flux - a.flux);
-        const target = pickTarget(rivals);
+        const target = rivals[0];
         if (!target) break;
         if (target.hasShield) {
           target.hasShield = false;

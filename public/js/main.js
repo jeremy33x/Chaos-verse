@@ -1103,6 +1103,7 @@ const uiCallbacks = {
       .join('');
 
     $('btn-play-again').classList.toggle('hidden', engine.mode !== 'local');
+    $('btn-play-random-world')?.classList.toggle('hidden', engine.mode !== 'local');
     $('victory-modal').classList.remove('hidden');
   }
 };
@@ -1123,6 +1124,7 @@ scene.onTileInspect = (tileId) => {
   }
   const tags = [];
   if (info.hasStar) tags.push(`★ STAR (${info.starCost}⚡)`);
+  if (info.tile.type === 'BANK') tags.push(`🏦 JACKPOT: ${engine.bankJackpot || 6}⚡`);
   if (info.hasMine) tags.push('💣 EMP MINE');
   if (info.hasCache) tags.push('☄️ +5⚡ CACHE');
   const distText = info.distFromActive === 0 ? 'HERE' : `${info.distFromActive} step${info.distFromActive === 1 ? '' : 's'} away`;
@@ -2305,6 +2307,29 @@ $('btn-legend-toggle').addEventListener('click', () => {
 
 $('btn-exit-lobby').addEventListener('click', returnToLobby);
 $('btn-victory-lobby').addEventListener('click', returnToLobby);
+
+$('btn-play-random-world')?.addEventListener('click', () => {
+  if (!lastLocalMatchConfig) return returnToLobby();
+  sfx.diceLand(6);
+  const others = BOARD_LIST.filter((b) => b.id !== lastLocalMatchConfig.boardId);
+  const nextBoard = others[Math.floor(Math.random() * others.length)] || BOARD_LIST[0];
+  lastLocalMatchConfig = { ...lastLocalMatchConfig, boardId: nextBoard.id };
+  selectedBoardId = nextBoard.id;
+  rerollPreviewSeed();
+  enterGameUI(null);
+  engine.startMatch({
+    players: lastLocalMatchConfig.players,
+    boardId: nextBoard.id,
+    boardSize: lastLocalMatchConfig.boardSize || 'standard',
+    maxRounds: lastLocalMatchConfig.maxRounds,
+    showdownInterval: lastLocalMatchConfig.showdownInterval || 2,
+    aiDifficulty: lastLocalMatchConfig.aiDifficulty || 'pro',
+    teamMode: Boolean(lastLocalMatchConfig.teamMode),
+    mutators: { ...(lastLocalMatchConfig.mutators || {}) },
+    mode: 'local',
+    seed: previewBoardSeed
+  });
+});
 
 $('btn-play-again').addEventListener('click', () => {
   if (lastVictoryWasCup) {
