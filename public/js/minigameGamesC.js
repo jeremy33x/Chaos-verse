@@ -6,7 +6,7 @@ import { createAnvil3D, createGem3D, createStar3D, createGoldIdol3D } from './mi
 export const GAMES_GROUP_C = {
   // ==================== 17. AVALANCHE BOULDER DODGE (Mario Party Snowball Summit / Pushy Penguins) ====================
   SNOWBALL_SUMMIT(ctrl) {
-    const DURATION = 20.0;
+    const DURATION = 30.0;
     const W = 16.5;
     const D = 14.5;
     const pal = ctrl._mats();
@@ -444,7 +444,7 @@ export const GAMES_GROUP_C = {
 
   // ==================== 19. RICOCHET HOVER-TANKS (Mario Party Shell Shocked / Pummel Tanks!) ====================
   TANK_ARENA(ctrl) {
-    const DURATION = 22.0;
+    const DURATION = 32.0;
     const W = 28.0;
     const D = 21.0;
     const pal = ctrl._mats();
@@ -694,7 +694,7 @@ export const GAMES_GROUP_C = {
 
   // ==================== 20. NEON LIGHT-CYCLES (Tron / Pummel Party Trail Survival!) ====================
   LIGHTNING_SNAKE(ctrl) {
-    const DURATION = 20.0;
+    const DURATION = 30.0;
     const W = 30.0;
     const D = 23.0;
     const pal = ctrl._mats();
@@ -849,8 +849,8 @@ export const GAMES_GROUP_C = {
 
   // ==================== 21. TEMPLE BOULDER ESCAPE (LEGO Party / Mario Party Chase Run!) ====================
   BOULDER_RUN(ctrl) {
-    const DURATION = 20.0;
-    const TRACK_LEN = 195;
+    const DURATION = 30.0;
+    const TRACK_LEN = 285;
     const TRACK_W = 12.0;
     const pal = ctrl._mats();
 
@@ -1060,7 +1060,7 @@ export const GAMES_GROUP_C = {
 
   // ==================== 22. CAPTAIN FLAG SIGNAL (Mario Party Shy Guy Says!) ====================
   SHY_FLAG_COPY(ctrl) {
-    const ROUNDS = 6;
+    const ROUNDS = 8;
     const pal = ctrl._mats();
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 6.8, z: 15.2 }, { x: 0, y: 2.2, z: 0 }, ctrl.allPilots);
@@ -1243,7 +1243,7 @@ export const GAMES_GROUP_C = {
 
   // ==================== 23. SKY-RING FREEFALL (Mario Party / LEGO Party Skydivers!) ====================
   RING_DIVE(ctrl) {
-    const DURATION = 18.0;
+    const DURATION = 30.0;
     const W = 16.0;
     const D = 12.0;
     const pal = ctrl._mats();
@@ -1401,7 +1401,7 @@ export const GAMES_GROUP_C = {
 
   // ==================== 24. ANVIL & DIAMOND RAIN (Mario Party / LEGO Party Falling Loot!) ====================
   FRUIT_CATCH(ctrl) {
-    const DURATION = 18.0;
+    const DURATION = 30.0;
     const W = 18.5;
     const D = 14.0;
     const pal = ctrl._mats();

@@ -6,7 +6,7 @@ import { createStar3D } from './minigameModels.js';
 export const GAMES_GROUP_B = {
   // ==================== 9. 3D LASER JUMP ROPE ====================
   LASER_ROPE(ctrl) {
-    const DURATION = 20.0;
+    const DURATION = 30.0;
     const PLATFORM_R = 8.4;
     const pal = ctrl._mats();
 
@@ -231,7 +231,7 @@ export const GAMES_GROUP_B = {
 
   // ==================== 10. 3D KING OF THE CROWN ZONE ====================
   KING_OF_HILL(ctrl) {
-    const DURATION = 20.0;
+    const DURATION = 30.0;
     const W = 25.0;
     const D = 19.0;
     const ZONE_R = 3.6;
@@ -475,8 +475,8 @@ export const GAMES_GROUP_B = {
 
   // ==================== 11. 3D CYBER HOVER-KART DASH (CHASE CAMERA!) ====================
   HOVER_RACE(ctrl) {
-    const DURATION = 20.0;
-    const TRACK_LEN = 220;
+    const DURATION = 30.0;
+    const TRACK_LEN = 330;
     const TRACK_W = 12.6;
     const pal = ctrl._mats();
 
@@ -753,7 +753,7 @@ export const GAMES_GROUP_B = {
 
   // ==================== 12. 3D CANNON TARGET GALLERY ====================
   CANNON_BLITZ(ctrl) {
-    const DURATION = 18.0;
+    const DURATION = 30.0;
     const RANGE_W = 17.5;
     const RANGE_H = 7.6;
     const pal = ctrl._mats();
@@ -1028,7 +1028,7 @@ export const GAMES_GROUP_B = {
     const SIZE = 3.2;
     const GAP = 0.25;
     const STEP = SIZE + GAP;
-    const TOTAL_ROUNDS = 4;
+    const TOTAL_ROUNDS = 5;
     const pal = ctrl._mats();
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 17.5, z: 18.2 }, { x: 0, y: 0.6, z: -1.0 }, ctrl.allPilots);
@@ -1257,7 +1257,7 @@ export const GAMES_GROUP_B = {
 
   // ==================== 14. 3D TURBO MECH SOCCER ====================
   MECH_SOCCER(ctrl) {
-    const DURATION = 22.0;
+    const DURATION = 32.0;
     const W = 28.0;
     const D = 19.5;
     const GOAL_W = 6.6;
@@ -1548,7 +1548,7 @@ export const GAMES_GROUP_B = {
 
   // ==================== 15. 3D RISING LAVA TOWER ====================
   LAVA_CLIMB(ctrl) {
-    const DURATION = 22.0;
+    const DURATION = 32.0;
     const STEPS = 13;
     const pal = ctrl._mats();
 
@@ -1775,7 +1775,7 @@ export const GAMES_GROUP_B = {
 
   // ==================== 16. 3D HIGH-NOON QUICK DRAW (3-ROUND STANDOFF!) ====================
   QUICK_DRAW(ctrl) {
-    const ROUNDS = 3;
+    const ROUNDS = 5;
     const pal = ctrl._mats();
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 7.2, z: 15.8 }, { x: 0, y: 1.6, z: 0 }, ctrl.allPilots);

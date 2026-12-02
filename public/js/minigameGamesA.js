@@ -7,7 +7,7 @@ import { createBomb3D, createFishingTarget3D, createGem3D, createStar3D, createC
 export const GAMES_GROUP_A = {
   // ==================== 1. 3D BUMPER BALLS KNOCKOUT ====================
   BUMPER_BRAWL(ctrl) {
-    const DURATION = 18.0;
+    const DURATION = 30.0;
     const START_R = 13.8;
     const END_R = 5.4;
     const pal = ctrl._mats();
@@ -392,7 +392,7 @@ export const GAMES_GROUP_A = {
 
   // ==================== 2. 3D CRUMBLE FLOOR LEAP (WITH REAL 3D JUMP!) ====================
   HEX_COLLAPSE(ctrl) {
-    const DURATION = 17.0;
+    const DURATION = 30.0;
     const COLS = 6;
     const ROWS = 5;
     const SIZE = 2.65;
@@ -662,7 +662,7 @@ export const GAMES_GROUP_A = {
 
   // ==================== 3. 3D LASER & METEOR GAUNTLET ====================
   HAZARD_GAUNTLET(ctrl) {
-    const DURATION = 18.0;
+    const DURATION = 30.0;
     const W = 24.5;
     const D = 18.5;
     const pal = ctrl._mats();
@@ -948,7 +948,7 @@ export const GAMES_GROUP_A = {
 
   // ==================== 4. 3D TREASURE RUSH BRAWL (WITH TACKLE STEAL!) ====================
   TREASURE_RUSH(ctrl) {
-    const DURATION = 18.0;
+    const DURATION = 30.0;
     const W = 25.5;
     const D = 19.0;
     const pal = ctrl._mats();
@@ -1250,7 +1250,7 @@ export const GAMES_GROUP_A = {
 
   // ==================== 5. 3D TURF WAR PAINT BRAWL (OVERHAULED!) ====================
   TURF_TRAIL(ctrl) {
-    const DURATION = 18.0;
+    const DURATION = 30.0;
     const COLS = 10;
     const ROWS = 8;
     const CELL = 1.82;
@@ -1460,36 +1460,37 @@ export const GAMES_GROUP_A = {
 
   // ==================== 6. 3D RED LIGHT, CHAOS LIGHT ====================
   RED_LIGHT_DASH(ctrl) {
-    const DURATION = 17.5;
-    const START_X = -10.0;
-    const FINISH_X = 9.5;
+    const DURATION = 34.0;
+    const START_X = -15.5;
+    const FINISH_X = 14.5;
     const pal = ctrl._mats();
 
-    ctrl.scene.enterMinigameStage({ x: -1.5, y: 13.5, z: 18.2 }, { x: 1.0, y: 1.2, z: 0 }, ctrl.allPilots);
-    ctrl._buildArenaFloor(23.0, 12.2, pal, 'track');
-    ctrl._buildStadiumBackdrop(15.5, pal);
+    ctrl.scene.enterMinigameStage({ x: -0.8, y: 16.5, z: 24.8 }, { x: 0.5, y: 1.2, z: 0 }, ctrl.allPilots);
+    ctrl._buildArenaFloor(34.0, 12.6, pal, 'track');
+    ctrl._buildStadiumBackdrop(21.5, pal);
 
-    // 4 Colored 3D Racing Lanes + Mid-lane Turbo Boost Pad
+    // 4 Colored 3D Racing Lanes + Dual Staggered Turbo Boost Pads
     const boostPads = [];
     ctrl.allPilots.forEach((p, i) => {
       const z = (i - 1.5) * 2.5;
       const lane = new THREE.Mesh(
-        new THREE.BoxGeometry(20.6, 0.06, 1.6),
+        new THREE.BoxGeometry(31.2, 0.06, 1.6),
         new THREE.MeshStandardMaterial({ color: p.color, emissive: p.color, emissiveIntensity: 0.3, roughness: 0.5 })
       );
-      lane.position.set(0, 0.04, z);
+      lane.position.set(-0.5, 0.04, z);
       ctrl.scene.minigameGroup.add(lane);
 
-      const bx = -1.5 + (i % 2) * 3.0;
-      const boostTex = ctrl._makeChevronTexture('#ffe600');
-      const pad = new THREE.Mesh(
-        new THREE.BoxGeometry(1.9, 0.1, 1.35),
-        new THREE.MeshBasicMaterial({ map: boostTex || null, color: boostTex ? 0xffffff : 0xffe600 })
-      );
-      pad.rotation.y = -Math.PI / 2;
-      pad.position.set(bx, 0.07, z);
-      ctrl.scene.minigameGroup.add(pad);
-      boostPads.push({ x: bx, z, usedBy: new Set(), mesh: pad });
+      [-6.2 + (i % 2) * 2.4, 3.8 + ((i + 1) % 2) * 2.4].forEach((bx) => {
+        const boostTex = ctrl._makeChevronTexture('#ffe600');
+        const pad = new THREE.Mesh(
+          new THREE.BoxGeometry(1.9, 0.1, 1.35),
+          new THREE.MeshBasicMaterial({ map: boostTex || null, color: boostTex ? 0xffffff : 0xffe600 })
+        );
+        pad.rotation.y = -Math.PI / 2;
+        pad.position.set(bx, 0.07, z);
+        ctrl.scene.minigameGroup.add(pad);
+        boostPads.push({ x: bx, z, usedBy: new Set(), mesh: pad });
+      });
     });
 
     // Checkered 3D Finish Arch
@@ -1593,9 +1594,9 @@ export const GAMES_GROUP_A = {
       elapsed += dt;
       lightTimer -= dt;
       if (lightTimer <= 0) {
-        if (light === 'GREEN') { light = 'YELLOW'; lightTimer = 0.48; sfx.diceTick(); }
-        else if (light === 'YELLOW') { light = 'RED'; redElapsed = 0; lightTimer = 1.2 + Math.random() * 0.85; sfx.bossAlarm(); }
-        else { light = 'GREEN'; lightTimer = 1.35 + Math.random() * 1.1; sfx.quickDrawGo(); }
+        if (light === 'GREEN') { light = 'YELLOW'; lightTimer = 0.44; sfx.diceTick(); }
+        else if (light === 'YELLOW') { light = 'RED'; redElapsed = 0; lightTimer = 1.15 + Math.random() * 0.85; sfx.bossAlarm(); }
+        else { light = 'GREEN'; lightTimer = 1.05 + Math.random() * 0.95; sfx.quickDrawGo(); }
         updateSignalUI();
       }
       if (light === 'RED') redElapsed += dt;
@@ -1641,7 +1642,7 @@ export const GAMES_GROUP_A = {
             ctrl.scene.spawn3DBurst({ x: hitX, y: 1.0, z: r.z }, 0xff2a54, 22);
             ctrl._spawnPopup(hitX, 2.5, r.z, '🔴 BUSTED!', '#ff2a54');
           } else {
-            r.vx = r.boostTimer > 0 ? 8.6 : 5.3;
+            r.vx = r.boostTimer > 0 ? 4.35 : 2.75;
             r.x = Math.min(FINISH_X, r.x + r.vx * dt);
             // Turbo Pad trigger
             boostPads.forEach((bp) => {
@@ -1691,7 +1692,7 @@ export const GAMES_GROUP_A = {
   BOMB_TAG(ctrl) {
     const W = 26.0;
     const D = 20.0;
-    const FUSES = [6.5, 5.5, 4.6];
+    const FUSES = [8.5, 7.5, 6.8, 5.8];
     const pal = ctrl._mats();
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 23.0, z: 23.5 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
@@ -1929,7 +1930,7 @@ export const GAMES_GROUP_A = {
 
   // ==================== 8. 3D CHAOS TRIVIA BLITZ (4 ROUNDS, RISING PODIUMS, 48 Qs!) ====================
   TRIVIA_BLITZ(ctrl) {
-    const ROUNDS = 4;
+    const ROUNDS = 5;
     const Q_TIME = 9.0;
     const pal = ctrl._mats();
 

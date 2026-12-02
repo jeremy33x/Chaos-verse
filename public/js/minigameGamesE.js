@@ -16,7 +16,7 @@ import { createCurlingStone3D, createCrate3D } from './minigameModels.js';
 export const GAMES_GROUP_E = {
   // ==================== 33. GLACIER TARGET CURLING (Mario Party / LEGO Party Curling!) ====================
   ICE_CURLING(ctrl) {
-    const DURATION = 22.0;
+    const DURATION = 32.0;
     const LANE_W = 14.0;
     const LANE_D = 22.0;
     const HOUSE_Z = -6.2;
@@ -244,7 +244,7 @@ export const GAMES_GROUP_E = {
 
   // ==================== 34. NEON ARENA DODGEBALL (Pummel Party / Mario Party Dodgeball!) ====================
   DODGEBALL_BLITZ(ctrl) {
-    const DURATION = 22.0;
+    const DURATION = 32.0;
     const W = 25.0;
     const D = 19.0;
     const pal = ctrl._mats();
@@ -465,7 +465,7 @@ export const GAMES_GROUP_E = {
 
   // ==================== 35. 3D WHACK-A-BOT FRENZY (Mario Party Whack-a-Plant / LEGO Arcade!) ====================
   WHACK_A_BOT(ctrl) {
-    const DURATION = 20.0;
+    const DURATION = 30.0;
     const W = 16.5;
     const D = 13.5;
     const pal = ctrl._mats();
@@ -641,7 +641,7 @@ export const GAMES_GROUP_E = {
 
   // ==================== 36. HEXAGON HEAT (Iconic Mario Party Color-Callout Lava Pillars!) ====================
   HEXAGON_HEAT(ctrl) {
-    const DURATION = 24.0;
+    const DURATION = 32.0;
     const pal = ctrl._mats();
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 18.0, z: 18.5 }, { x: 0, y: 0.4, z: 0 }, ctrl.allPilots);
@@ -884,8 +884,8 @@ export const GAMES_GROUP_E = {
 
   // ==================== 37. OVERPRESSURE BALLOON PUMP (Mario Party Balloon Burst!) ====================
   BALLOON_BURST(ctrl) {
-    const DURATION = 14.0;
-    const TARGET_PSI = 100;
+    const DURATION = 32.0;
+    const TARGET_PSI = 145;
     const pal = ctrl._mats();
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 8.5, z: 16.8 }, { x: 0, y: 3.0, z: 0 }, ctrl.allPilots);
@@ -996,7 +996,7 @@ export const GAMES_GROUP_E = {
 
   // ==================== 38. SKY-BEAM BALANCE CROSSING (Mario Party / LEGO Party Wind Balance!) ====================
   BRIDGE_BALANCE(ctrl) {
-    const DURATION = 20.0;
+    const DURATION = 30.0;
     const BEAM_LEN = 75.0;
     const BEAM_HALF_W = 1.25;
     const pal = ctrl._mats();
@@ -1170,7 +1170,7 @@ export const GAMES_GROUP_E = {
 
   // ==================== 39. 3D TREASURE CRATE SMASH (Pummel Party / LEGO Brick Loot Smash!) ====================
   CRATE_SMASH(ctrl) {
-    const DURATION = 20.0;
+    const DURATION = 30.0;
     const W = 24.5;
     const D = 18.5;
     const pal = ctrl._mats();
@@ -1343,7 +1343,7 @@ export const GAMES_GROUP_E = {
 
   // ==================== 40. 3D BUMPER PINBALL FRENZY (Mario Party Pinball / LEGO Flipper Table!) ====================
   PINBALL_FLIPPER(ctrl) {
-    const DURATION = 22.0;
+    const DURATION = 32.0;
     const W = 16.5;
     const D = 18.0;
     const pal = ctrl._mats();

@@ -16,7 +16,7 @@ import { createBowlingPin3D, createGoldBar3D, createGem3D, createStar3D, createB
 export const GAMES_GROUP_F = {
   // ==================== 41. NEON TRICK HALFPIPE (Mario Party / LEGO Party Skate Halfpipe!) ====================
   SKATE_HALFPIPE(ctrl) {
-    const DURATION = 20.0;
+    const DURATION = 30.0;
     const W = 18.0;
     const D = 14.0;
     const pal = ctrl._mats();
@@ -195,7 +195,7 @@ export const GAMES_GROUP_F = {
 
   // ==================== 42. TURBO CHEF ORDER DASH (Mario Party / LEGO Party Kitchen Rush!) ====================
   PIZZA_DELIVERY(ctrl) {
-    const DURATION = 22.0;
+    const DURATION = 32.0;
     const W = 24.0;
     const D = 18.0;
     const pal = ctrl._mats();
@@ -391,7 +391,7 @@ export const GAMES_GROUP_F = {
 
   // ==================== 43. GIANT 3D MECH BOWLING (Mario Party / Pummel Party Bowling!) ====================
   MEGA_BOWLING(ctrl) {
-    const DURATION = 20.0;
+    const DURATION = 30.0;
     const pal = ctrl._mats();
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 15.5, z: 18.5 }, { x: 0, y: 0.6, z: -2.0 }, ctrl.allPilots);
@@ -583,7 +583,7 @@ export const GAMES_GROUP_F = {
 
   // ==================== 44. TSUNAMI WAVE RIDER (Mario Party / LEGO Party Surfing!) ====================
   TIDAL_SURF(ctrl) {
-    const DURATION = 20.0;
+    const DURATION = 30.0;
     const W = 18.0;
     const D = 14.0;
     const pal = ctrl._mats();
@@ -740,7 +740,7 @@ export const GAMES_GROUP_F = {
 
   // ==================== 45. 3D KNOCKOUT BOXING RING (Mario Party / Pummel Party Boxing!) ====================
   BOXING_RING(ctrl) {
-    const DURATION = 22.0;
+    const DURATION = 32.0;
     const SIZE = 18.0;
     const pal = ctrl._mats();
 
@@ -929,7 +929,7 @@ export const GAMES_GROUP_F = {
 
   // ==================== 46. GANTRY CLAW VAULT HEIST (Mario Party Crane Game / LEGO Claw!) ====================
   MAGNET_HEIST(ctrl) {
-    const DURATION = 22.0;
+    const DURATION = 32.0;
     const W = 18.0;
     const D = 13.5;
     const pal = ctrl._mats();
@@ -1070,7 +1070,7 @@ export const GAMES_GROUP_F = {
 
   // ==================== 47. VAULT LASER-GRID HEIST (Mario Party / LEGO Party Security Lasers!) ====================
   LASER_MAZE(ctrl) {
-    const DURATION = 22.0;
+    const DURATION = 32.0;
     const W = 18.0;
     const D = 16.0;
     const pal = ctrl._mats();
@@ -1248,7 +1248,7 @@ export const GAMES_GROUP_F = {
 
   // ==================== 48. HYPER-TRAIN ROOFTOP RUSH (Mario Party / LEGO Party Moving Train!) ====================
   TRAIN_ROOFTOP(ctrl) {
-    const DURATION = 20.0;
+    const DURATION = 30.0;
     const CAR_W = 10.5;
     const pal = ctrl._mats();
 
