@@ -418,8 +418,42 @@ export const GAMES_GROUP_G = {
     const pal = ctrl._mats();
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 22.5, z: 23.0 }, { x: 0, y: 0.6, z: 0 }, ctrl.allPilots);
-    ctrl._buildArenaFloor(W, D, pal, 'rings');
+    ctrl._buildArenaFloor(W, D, { ...pal, deck: 0x15803d, deckAlt: 0x166534, rim: 0x4ade80 }, 'pitch');
     ctrl._buildStadiumBackdrop(19.0, pal);
+
+    // Midnight Alien Crop-Circle Farm: Glowing Crop Rings + Golden Hay Bales + Wooden Ranch Fence & Farm Silo!
+    for (const cr of [3.2, 6.2]) {
+      const cropRing = new THREE.Mesh(
+        new THREE.RingGeometry(cr - 0.18, cr + 0.18, 40),
+        new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.48, side: THREE.DoubleSide })
+      );
+      cropRing.rotation.x = -Math.PI / 2;
+      cropRing.position.y = 0.04;
+      ctrl.scene.minigameGroup.add(cropRing);
+    }
+    const hayMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.85 });
+    const fenceMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.78 });
+    [[-10.8, -8.2], [10.8, -8.2], [-11.5, 0], [11.5, 0]].forEach(([hx, hz]) => {
+      const bale = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.82, 1.35, 14), hayMat);
+      bale.rotation.z = Math.PI / 2;
+      bale.position.set(hx, 0.82, hz);
+      ctrl.scene.minigameGroup.add(bale);
+    });
+    for (let fx = -10; fx <= 10; fx += 4) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.45, 0.28), fenceMat);
+      post.position.set(fx, 0.72, -D / 2 - 0.55);
+      ctrl.scene.minigameGroup.add(post);
+    }
+    const railTop = new THREE.Mesh(new THREE.BoxGeometry(W, 0.16, 0.16), fenceMat);
+    railTop.position.set(0, 1.15, -D / 2 - 0.55);
+    const railMid = railTop.clone();
+    railMid.position.y = 0.65;
+    // Far-back cylindrical Farm Silo landmark
+    const silo = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 1.75, 5.2, 16), new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.65 }));
+    silo.position.set(-8.8, 2.6, -D / 2 - 2.6);
+    const siloDome = new THREE.Mesh(new THREE.SphereGeometry(1.72, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.65, roughness: 0.3 }));
+    siloDome.position.set(-8.8, 5.2, -D / 2 - 2.6);
+    ctrl.scene.minigameGroup.add(railTop, railMid, silo, siloDome);
 
     // 3 Hovering Neon 3D UFO Saucers sweeping green Tractor Beams!
     const ufos = [0, 1, 2].map((i) => {
@@ -953,6 +987,30 @@ export const GAMES_GROUP_G = {
     ctrl.scene.enterMinigameStage({ x: 0, y: 22.5, z: 23.0 }, { x: 0, y: 0.4, z: 0 }, ctrl.allPilots);
     ctrl._buildArenaFloor(W, D, { ...pal, deck: 0x1e293b, deckAlt: 0x0f172a, rim: 0xffe600 }, 'track');
     ctrl._buildStadiumBackdrop(19.0, pal);
+
+    // Toy City Highway Props: Raised Sidewalk Curbs + Dashed Lane Stripes + Back Streetlamp Poles!
+    const curbMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.55 });
+    [-6.9, 6.9].forEach((cz) => {
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(W - 0.4, 0.22, 2.4), curbMat);
+      curb.position.set(0, 0.08, cz);
+      ctrl.scene.minigameGroup.add(curb);
+    });
+    const dashMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+    [-2.8, 0.0, 2.8].forEach((dz) => {
+      for (let dx = -10; dx <= 10; dx += 3.2) {
+        const dash = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.04, 0.2), dashMat);
+        dash.position.set(dx, 0.03, dz);
+        ctrl.scene.minigameGroup.add(dash);
+      }
+    });
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.3 });
+    [-9.0, 0.0, 9.0].forEach((lx) => {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 4.4, 10), poleMat);
+      pole.position.set(lx, 2.2, -D / 2 - 0.65);
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.35, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      lamp.position.set(lx, 4.45, -D / 2 - 0.35);
+      ctrl.scene.minigameGroup.add(pole, lamp);
+    });
 
     // 4 Lanes of Zooming 3D Neon Hover-Trucks!
     const LANES = [

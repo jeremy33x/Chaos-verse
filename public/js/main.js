@@ -1,4 +1,4 @@
-import { BOARD_LIST, BOARD_SIZES, CHASSIS_OPTIONS, getBoard, ITEMS, ITEM_LIST, PLAYER_PRESETS, RULE_MUTATORS, TEAM_META, TILE_TYPES } from './boardData.js';
+import { BOARD_LIST, BOARD_SIZES, CHASSIS_OPTIONS, HAT_OPTIONS, getBoard, ITEMS, ITEM_LIST, PLAYER_PRESETS, RULE_MUTATORS, TEAM_META, TILE_TYPES } from './boardData.js';
 import { ChaosScene } from './scene.js';
 import { clearSavedMatch, GameEngine, loadSavedMatch } from './gameEngine.js';
 import { ArcadeMinigameController, MINIGAME_ROSTER } from './minigames.js';
@@ -51,7 +51,16 @@ const minigameUI = new ArcadeMinigameController(
     feedback: $('mg-feedback'),
     practiceControls: $('mg-practice-controls'),
     resultsArea: $('mg-results-area'),
-    resultsList: $('mg-results-list')
+    resultsList: $('mg-results-list'),
+    briefingCard: $('mg-briefing-card'),
+    briefingIcon: $('mg-briefing-icon'),
+    briefingKicker: $('mg-briefing-kicker'),
+    briefingTitle: $('mg-briefing-title'),
+    briefingDesc: $('mg-briefing-desc'),
+    briefingCtrls: $('mg-briefing-ctrls'),
+    briefingPlayers: $('mg-briefing-players'),
+    briefingAuto: $('mg-briefing-auto'),
+    btnReady: $('btn-mg-ready')
   },
   scene
 );
@@ -992,6 +1001,9 @@ function renderLocalSetup() {
     const chassisOpts = CHASSIS_OPTIONS.map(
       (c) => `<option value="${c.id}" ${pilot.shape === c.id ? 'selected' : ''}>${c.label}</option>`
     ).join('');
+    const hatOpts = HAT_OPTIONS.map(
+      (h) => `<option value="${h.id}" ${(pilot.hat || 'NONE') === h.id ? 'selected' : ''}>${h.label}</option>`
+    ).join('');
     const teamMeta = localTeamMode ? TEAM_META[idx < 2 ? 0 : 1] : null;
     const teamBadge = teamMeta
       ? `<span class="team-pill-tag" style="background:${teamMeta.hex}25; color:${teamMeta.hex}; border:1px solid ${teamMeta.hex}88;">${teamMeta.short}</span>`
@@ -1002,6 +1014,7 @@ function renderLocalSetup() {
         ${teamBadge}
         <input class="pilot-input" value="${pilot.name}" maxlength="12" data-idx="${idx}" />
         <select class="chassis-select" data-idx="${idx}" title="Choose 3D Mech Chassis & Ultimate">${chassisOpts}</select>
+        <select class="hat-select chassis-select" data-idx="${idx}" title="Choose 3D Hero Hat Accessory" style="max-width:94px;">${hatOpts}</select>
         <button class="role-toggle ${pilot.isBot ? 'bot' : ''}" data-idx="${idx}">
           ${pilot.isBot ? 'AI BOT' : 'HUMAN'}
         </button>
@@ -1026,7 +1039,16 @@ function renderLocalSetup() {
     });
   });
 
-  list.querySelectorAll('.chassis-select').forEach((sel) => {
+  list.querySelectorAll('.hat-select').forEach((sel) => {
+    sel.addEventListener('change', (e) => {
+      sfx.click();
+      const i = Number(e.target.dataset.idx);
+      localConfig[i].hat = e.target.value;
+      refreshLobbyPreview(selectedBoardId);
+    });
+  });
+
+  list.querySelectorAll('.chassis-select:not(.hat-select)').forEach((sel) => {
     sel.addEventListener('change', (e) => {
       sfx.click();
       const i = Number(e.target.dataset.idx);
@@ -1158,6 +1180,7 @@ function launchPracticeMinigame(gameId) {
     id: idx,
     name: p.name || PLAYER_PRESETS[idx]?.defaultName || `PILOT ${idx + 1}`,
     shape: p.shape || 'valkyrie',
+    hat: p.hat || 'NONE',
     color: p.color || 0xff2a54,
     hex: p.hex || '#ff2a54',
     isBot: Boolean(p.isBot)
@@ -1269,6 +1292,7 @@ async function startPartyCup() {
     id: idx,
     name: p.name || PLAYER_PRESETS[idx]?.defaultName || `PILOT ${idx + 1}`,
     shape: p.shape || 'valkyrie',
+    hat: p.hat || 'NONE',
     color: p.color || 0xff2a54,
     hex: p.hex || '#ff2a54',
     isBot: Boolean(p.isBot),

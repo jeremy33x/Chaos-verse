@@ -422,10 +422,34 @@ export const GAMES_GROUP_H = {
 
     const river = new THREE.Mesh(
       new THREE.BoxGeometry(RIVER_W, 0.8, 24.0),
-      new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0ea5e9, emissiveIntensity: 0.35, roughness: 0.15 })
+      new THREE.MeshPhysicalMaterial({ color: 0x0284c7, emissive: 0x0ea5e9, emissiveIntensity: 0.25, roughness: 0.08, clearcoat: 1.0 })
     );
     river.position.set(0, -0.4, -1.0);
     ctrl.scene.minigameGroup.add(river);
+
+    // Grand Canyon Red-Rock Gorge Walls & 3D Evergreen Pine Trees along both riverbanks!
+    const rockMat1 = new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.85 });
+    const rockMat2 = new THREE.MeshStandardMaterial({ color: 0x9a3412, roughness: 0.88 });
+    const pineMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.65 });
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 });
+    [-1, 1].forEach((side) => {
+      const bankX = side * (RIVER_W / 2 + 1.85);
+      const ledge = new THREE.Mesh(new THREE.BoxGeometry(3.6, 2.1, 24.0), rockMat1);
+      ledge.position.set(bankX, 0.55, -1.0);
+      const upper = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.8, 24.0), rockMat2);
+      upper.position.set(bankX + side * 1.6, 1.9, -1.0);
+      ctrl.scene.minigameGroup.add(ledge, upper);
+      for (let tz = -10; tz <= 6; tz += 5.2) {
+        const tx = bankX + side * 0.4;
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 1.2, 8), trunkMat);
+        trunk.position.set(tx, 2.2, tz);
+        const cone1 = new THREE.Mesh(new THREE.ConeGeometry(1.05, 1.9, 8), pineMat);
+        cone1.position.set(tx, 3.4, tz);
+        const cone2 = new THREE.Mesh(new THREE.ConeGeometry(0.76, 1.5, 8), pineMat);
+        cone2.position.set(tx, 4.45, tz);
+        ctrl.scene.minigameGroup.add(trunk, cone1, cone2);
+      }
+    });
 
     const objects = [];
     const spawnRiverObj = () => {
@@ -703,6 +727,40 @@ export const GAMES_GROUP_H = {
     ctrl.scene.enterMinigameStage({ x: 0, y: 18.5, z: 18.5 }, { x: 0, y: 0.4, z: 0 }, ctrl.allPilots);
     ctrl._buildArenaFloor(W, D, { ...pal, deck: 0x1e1b4b, deckAlt: 0x312e81, rim: 0xec4899 }, 'checker');
     ctrl._buildStadiumBackdrop(15.0, pal);
+
+    // Studio 54 Disco Club Backdrop: Faceted 3D Mirrorball + DJ Turntable Booth + Twin Speaker Stacks!
+    const mirrorBall = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(1.45, 2),
+      new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, metalness: 0.96, roughness: 0.08, clearcoat: 1.0, flatShading: true })
+    );
+    mirrorBall.position.set(0, 6.2, -D / 2 - 0.6);
+    const ballRod = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.0, 8), new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.85 }));
+    ballRod.position.set(0, 8.2, -D / 2 - 0.6);
+    // DJ Booth + Twin Turntable Platters
+    const djDesk = new THREE.Mesh(
+      new THREE.BoxGeometry(5.2, 1.5, 1.6),
+      new THREE.MeshPhysicalMaterial({ color: 0x0f172a, emissive: 0xec4899, emissiveIntensity: 0.25, roughness: 0.2, clearcoat: 0.9 })
+    );
+    djDesk.position.set(0, 0.75, -D / 2 - 1.15);
+    const platMat = new THREE.MeshPhysicalMaterial({ color: 0x00e5ff, emissive: 0x00e5ff, emissiveIntensity: 0.45, metalness: 0.8, roughness: 0.15 });
+    [-1.25, 1.25].forEach((px) => {
+      const platter = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 0.14, 16), platMat);
+      platter.position.set(px, 1.58, -D / 2 - 1.15);
+      ctrl.scene.minigameGroup.add(platter);
+    });
+    // Twin Giant Concert Speaker Towers
+    const spkMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.55 });
+    const woofMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.6, roughness: 0.3 });
+    [-6.2, 6.2].forEach((sx) => {
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(2.1, 4.2, 1.6), spkMat);
+      cab.position.set(sx, 2.1, -D / 2 - 1.2);
+      const w1 = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.12, 8, 18), woofMat);
+      w1.position.set(sx, 1.2, -D / 2 - 0.35);
+      const w2 = w1.clone();
+      w2.position.y = 3.0;
+      ctrl.scene.minigameGroup.add(cab, w1, w2);
+    });
+    ctrl.scene.minigameGroup.add(mirrorBall, ballRod, djDesk);
 
     // 3 Glowing Disco Spotlight Pads that relocate every round!
     const spots = [0, 1, 2].map(() => {
@@ -1155,19 +1213,53 @@ export const GAMES_GROUP_H = {
     ctrl.scene.enterMinigameStage({ x: 0, y: 18.5, z: 18.5 }, { x: 0, y: 0.4, z: 0 }, ctrl.allPilots);
     ctrl._buildStadiumBackdrop(15.5, pal);
 
-    // 3 Giant Interlocking Counter-Rotating 3D Clockwork Gears!
+    // 3 Giant Interlocking Counter-Rotating Toothed 3D Clockwork Gears + Steampunk Clocktower Dial!
+    const brassClockMat = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, metalness: 0.85, roughness: 0.2, clearcoat: 0.9 });
+    const clockFace = new THREE.Group();
+    const dial = new THREE.Mesh(
+      new THREE.CylinderGeometry(4.4, 4.4, 0.5, 28),
+      new THREE.MeshPhysicalMaterial({ color: 0xfef3c7, roughness: 0.35, clearcoat: 0.6 })
+    );
+    dial.rotation.x = Math.PI / 2;
+    const dialRim = new THREE.Mesh(new THREE.TorusGeometry(4.45, 0.28, 10, 28), brassClockMat);
+    const handH = new THREE.Mesh(new THREE.BoxGeometry(0.26, 2.4, 0.16), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+    handH.position.set(0, 1.0, 0.35);
+    const handM = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3.4, 0.16), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+    handM.rotation.z = -0.85;
+    handM.position.set(1.2, 0.95, 0.38);
+    clockFace.add(dial, dialRim, handH, handM);
+    for (let h = 0; h < 12; h++) {
+      const ha = (h / 12) * Math.PI * 2;
+      const tick = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.55, 0.12), brassClockMat);
+      tick.position.set(Math.cos(ha) * 3.65, Math.sin(ha) * 3.65, 0.3);
+      tick.rotation.z = ha - Math.PI / 2;
+      clockFace.add(tick);
+    }
+    clockFace.position.set(0, 4.4, -10.8);
+    ctrl.scene.minigameGroup.add(clockFace);
+
     const gears = [
       { x: -5.2, z: 0, r: 4.8, dir: 1, col: 0xf59e0b },
       { x: 0, z: -4.2, r: 4.6, dir: -1, col: 0x00e5ff },
       { x: 5.2, z: 0, r: 4.8, dir: 1, col: 0xec4899 }
     ].map((g) => {
-      const m = new THREE.Mesh(
-        new THREE.CylinderGeometry(g.r, g.r * 0.96, 1.0, 12),
-        new THREE.MeshStandardMaterial({ color: g.col, emissive: g.col, emissiveIntensity: 0.35, roughness: 0.3, metalness: 0.5 })
-      );
-      m.position.set(g.x, -0.5, g.z);
-      ctrl.scene.minigameGroup.add(m);
-      return { ...g, mesh: m };
+      const grp = new THREE.Group();
+      const gearMat = new THREE.MeshPhysicalMaterial({ color: g.col, emissive: g.col, emissiveIntensity: 0.22, roughness: 0.24, metalness: 0.62, clearcoat: 0.85 });
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(g.r, g.r * 0.96, 1.0, 24), gearMat);
+      body.position.y = -0.5;
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.25, 0.26, 16), brassClockMat);
+      hub.position.y = 0.08;
+      grp.add(body, hub);
+      for (let t = 0; t < 12; t++) {
+        const ta = (t / 12) * Math.PI * 2;
+        const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.92, 0.95), gearMat);
+        tooth.position.set(Math.cos(ta) * (g.r + 0.28), -0.5, Math.sin(ta) * (g.r + 0.28));
+        tooth.rotation.y = -ta;
+        grp.add(tooth);
+      }
+      grp.position.set(g.x, 0, g.z);
+      ctrl.scene.minigameGroup.add(grp);
+      return { ...g, mesh: grp };
     });
 
     const cogs = [];

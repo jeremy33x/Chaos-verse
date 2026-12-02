@@ -660,3 +660,91 @@ export function createGoldIdol3D(scale = 1.0) {
   g.scale.setScalar(scale);
   return enableShadows(g);
 }
+
+// 21. Sculpted Clearcoat 3D Hero Hats & Head Accessories (Mario / LEGO Party Character Customization!)
+export function createHeroHat3D(hatId = 'NONE') {
+  if (!hatId || hatId === 'NONE') return null;
+  const g = new THREE.Group();
+  const goldMat = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, emissive: 0xb45309, emissiveIntensity: 0.25, metalness: 0.85, roughness: 0.16, clearcoat: 1.0 });
+
+  if (hatId === 'CROWN') {
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.22, 12), goldMat);
+    band.position.y = 0.1;
+    g.add(band);
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const pt = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22, 6), goldMat);
+      pt.position.set(Math.cos(a) * 0.27, 0.28, Math.sin(a) * 0.27);
+      const gem = new THREE.Mesh(
+        new THREE.SphereGeometry(0.05, 8, 8),
+        new THREE.MeshPhysicalMaterial({ color: i % 2 === 0 ? 0xef4444 : 0x00e5ff, emissive: i % 2 === 0 ? 0xef4444 : 0x00e5ff, emissiveIntensity: 0.6, clearcoat: 1.0 })
+      );
+      gem.position.set(Math.cos(a) * 0.31, 0.12, Math.sin(a) * 0.31);
+      g.add(pt, gem);
+    }
+  } else if (hatId === 'COWBOY') {
+    const leather = new THREE.MeshPhysicalMaterial({ color: 0x92400e, roughness: 0.45, clearcoat: 0.35 });
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.54, 0.06, 18), leather);
+    brim.scale.set(1.12, 1, 0.92);
+    brim.position.y = 0.04;
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 0.34, 14), leather);
+    crown.position.y = 0.22;
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.305, 0.305, 0.08, 14), goldMat);
+    band.position.y = 0.1;
+    g.add(brim, crown, band);
+  } else if (hatId === 'PARTY') {
+    const coneMat = new THREE.MeshPhysicalMaterial({ color: 0xec4899, emissive: 0xbe185d, emissiveIntensity: 0.22, roughness: 0.24, clearcoat: 0.85 });
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.64, 14), coneMat);
+    cone.position.y = 0.32;
+    const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.035, 8, 16), goldMat);
+    stripe.rotation.x = Math.PI / 2;
+    stripe.position.y = 0.2;
+    const pom = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), new THREE.MeshPhysicalMaterial({ color: 0x00e5ff, emissive: 0x00e5ff, emissiveIntensity: 0.45, clearcoat: 0.9 }));
+    pom.position.y = 0.66;
+    g.add(cone, stripe, pom);
+  } else if (hatId === 'PIRATE') {
+    const cloth = new THREE.MeshPhysicalMaterial({ color: 0x1e293b, roughness: 0.42, clearcoat: 0.35 });
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.46, 0.14, 3), cloth);
+    brim.position.y = 0.08;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), cloth);
+    dome.position.y = 0.08;
+    const badge = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), goldMat);
+    badge.position.set(0, 0.22, 0.28);
+    g.add(brim, dome, badge);
+  } else if (hatId === 'SHADES') {
+    const frameMat = new THREE.MeshPhysicalMaterial({ color: 0x111827, roughness: 0.12, metalness: 0.7, clearcoat: 1.0 });
+    const lensMat = new THREE.MeshPhysicalMaterial({ color: 0x00e5ff, emissive: 0x00e5ff, emissiveIntensity: 0.65, roughness: 0.06, clearcoat: 1.0 });
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.06, 0.08), frameMat);
+    const lL = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.17, 0.09), lensMat);
+    lL.position.set(-0.18, -0.02, 0.02);
+    const lR = lL.clone();
+    lR.position.x = 0.18;
+    g.add(bar, lL, lR);
+    g.position.set(0, -0.26, 0.34);
+  } else if (hatId === 'VIKING') {
+    const iron = new THREE.MeshPhysicalMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.24, clearcoat: 0.75 });
+    const hornMat = new THREE.MeshPhysicalMaterial({ color: 0xfef3c7, roughness: 0.3, clearcoat: 0.65 });
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.34, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), iron);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.05, 8, 18), goldMat);
+    rim.rotation.x = Math.PI / 2;
+    g.add(dome, rim);
+    for (const sx of [-1, 1]) {
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.44, 10), hornMat);
+      horn.position.set(sx * 0.36, 0.24, 0);
+      horn.rotation.z = -sx * 0.78;
+      g.add(horn);
+    }
+  } else if (hatId === 'TOPHAT') {
+    const felt = new THREE.MeshPhysicalMaterial({ color: 0x0f172a, roughness: 0.35, clearcoat: 0.6 });
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.05, 18), felt);
+    brim.position.y = 0.04;
+    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.27, 0.52, 16), felt);
+    cyl.position.y = 0.3;
+    const ribbon = new THREE.Mesh(new THREE.CylinderGeometry(0.285, 0.285, 0.1, 16), new THREE.MeshPhysicalMaterial({ color: 0xef4444, emissive: 0x991b1b, emissiveIntensity: 0.25, clearcoat: 0.8 }));
+    ribbon.position.y = 0.12;
+    g.add(brim, cyl, ribbon);
+  } else {
+    return null;
+  }
+  return enableShadows(g);
+}

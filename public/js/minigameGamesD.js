@@ -248,8 +248,46 @@ export const GAMES_GROUP_D = {
     const pal = ctrl._mats();
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 22.5, z: 22.8 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
-    ctrl._buildArenaFloor(W, D, { ...pal, deck: 0x160d2b, deckAlt: 0x1f123d, rim: 0x4ade80 }, 'checker');
+    ctrl._buildArenaFloor(W, D, { ...pal, deck: 0x3b2219, deckAlt: 0x261510, rim: 0x4ade80 }, 'court');
     ctrl._buildStadiumBackdrop(18.5, pal);
+
+    // Luigi's Mansion Haunted Library Backdrop: Mahogany Bookshelves + Stone Fireplace + Golden Candelabras!
+    const woodMat = new THREE.MeshPhysicalMaterial({ color: 0x451a03, roughness: 0.52, clearcoat: 0.35 });
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.82 });
+    const bookCols = [0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b, 0xa855f7];
+    [-8.4, -4.4, 4.4, 8.4].forEach((bx, bi) => {
+      const shelf = new THREE.Group();
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(3.2, 5.2, 1.0), woodMat);
+      frame.position.y = 2.6;
+      shelf.add(frame);
+      for (let row = 0; row < 3; row++) {
+        const books = new THREE.Mesh(
+          new THREE.BoxGeometry(2.7, 0.9, 0.85),
+          new THREE.MeshStandardMaterial({ color: bookCols[(bi + row) % bookCols.length], roughness: 0.5 })
+        );
+        books.position.set(0, 1.15 + row * 1.35, 0.16);
+        shelf.add(books);
+      }
+      shelf.position.set(bx, 0, -D / 2 - 1.2);
+      ctrl.scene.minigameGroup.add(shelf);
+    });
+    // Center Gothic Stone Hearth Fireplace with spooky green spectral flame!
+    const hearth = new THREE.Mesh(new THREE.BoxGeometry(3.8, 4.2, 1.3), stoneMat);
+    hearth.position.set(0, 2.1, -D / 2 - 1.2);
+    const mantle = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.36, 1.55), woodMat);
+    mantle.position.set(0, 4.25, -D / 2 - 1.15);
+    const fire = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.55, 10), new THREE.MeshBasicMaterial({ color: 0x4ade80 }));
+    fire.position.set(0, 1.05, -D / 2 - 0.55);
+    ctrl.scene.minigameGroup.add(hearth, mantle, fire);
+    // Twin brass candelabras flanking the library
+    const brassMat = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, metalness: 0.85, roughness: 0.2, clearcoat: 0.9 });
+    [-W / 2 - 0.9, W / 2 + 0.9].forEach((cx) => {
+      const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.38, 3.1, 10), brassMat);
+      stand.position.set(cx, 1.55, -2.5);
+      const flame = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      flame.position.set(cx, 3.35, -2.5);
+      ctrl.scene.minigameGroup.add(stand, flame);
+    });
 
     // Hunters equipped with glowing translucent 3D Flashlight Cones!
     const hunters = ctrl.allPilots.map((p, i) => {

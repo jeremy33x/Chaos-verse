@@ -8,7 +8,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { getBoard, TILE_TYPES } from './boardData.js';
 import { gamepad } from './gamepad.js';
 import { getPBRTextures } from './minigameTextures.js';
-import { createGem3D } from './minigameModels.js';
+import { createGem3D, createHeroHat3D } from './minigameModels.js';
 
 // ==================== PROCEDURAL TEXTURES ====================
 function createTileLabelTexture(text, hexColor, bgHex = '#0d1226') {
@@ -3092,9 +3092,17 @@ export class ChaosScene {
     nameSprite.visible = false;
     group.add(nameSprite);
 
+    // Selectable 3D Hero Hat / Head Accessory Slot (mounted on chassis so it bounces & leans with every hop!)
+    const hatSlot = new THREE.Group();
+    hatSlot.position.set(0, 1.44, 0);
+    const initialHat = createHeroHat3D(player.hat || 'NONE');
+    if (initialHat) hatSlot.add(initialHat);
+    chassis.add(hatSlot);
+
     return {
       group,
       chassis,
+      hatSlot,
       wingGroup,
       eyeGroup,
       leftArm,
@@ -3165,9 +3173,16 @@ export class ChaosScene {
         }
       });
 
-      // Hide fallback procedural children & mount sculpted .glb
+      // Hide fallback procedural children & mount sculpted .glb (keep 3D Hat Slot visible & snapped to .glb crown!)
       targetGroup.children.forEach((c) => (c.visible = false));
       targetGroup.add(root);
+      if (vis.hatSlot) {
+        vis.hatSlot.visible = true;
+        const scaledBox = new THREE.Box3().setFromObject(root);
+        if (Number.isFinite(scaledBox.max.y)) {
+          vis.hatSlot.position.set(0, scaledBox.max.y - 0.05, 0);
+        }
+      }
 
       // Re-bind live procedural animation pivots (run legs, arm swings, punches, eye blinks, held mallets/gloves/swords!)
       const findNode = (n) => root.getObjectByName(n) || null;

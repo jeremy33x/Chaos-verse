@@ -1076,8 +1076,35 @@ export const GAMES_GROUP_F = {
     const pal = ctrl._mats();
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 18.5, z: 18.8 }, { x: 0, y: 0.4, z: 0 }, ctrl.allPilots);
-    ctrl._buildArenaFloor(W, D, pal, 'checker');
+    ctrl._buildArenaFloor(W, D, { ...pal, deck: 0x1e293b, deckAlt: 0x0f172a, rim: 0x00e5ff }, 'checker');
     ctrl._buildStadiumBackdrop(15.5, pal);
+
+    // Massive Brushed-Steel Circular Bank Vault Door & Brass Museum Stanchions behind Diamond Core!
+    const steelMat = new THREE.MeshPhysicalMaterial({ color: 0x94a3b8, metalness: 0.88, roughness: 0.22, clearcoat: 0.8 });
+    const brassVaultMat = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, metalness: 0.88, roughness: 0.18, clearcoat: 1.0 });
+    const vaultDoor = new THREE.Group();
+    const doorDisc = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 0.8, 28), steelMat);
+    doorDisc.rotation.x = Math.PI / 2;
+    const doorRim = new THREE.Mesh(new THREE.TorusGeometry(3.42, 0.26, 10, 28), brassVaultMat);
+    const lockWheel = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.16, 10, 20), brassVaultMat);
+    lockWheel.position.z = 0.56;
+    vaultDoor.add(doorDisc, doorRim, lockWheel);
+    for (let sp = 0; sp < 6; sp++) {
+      const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.7, 8), brassVaultMat);
+      spoke.rotation.z = (sp / 6) * Math.PI;
+      spoke.position.z = 0.56;
+      vaultDoor.add(spoke);
+    }
+    vaultDoor.position.set(0, 3.3, -D / 2 - 1.1);
+    ctrl.scene.minigameGroup.add(vaultDoor);
+    // Crimson Velvet Museum Stanchion Posts flanking the diamond pedestal
+    [-2.4, 2.4].forEach((sx) => {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.24, 1.35, 10), brassVaultMat);
+      post.position.set(sx, 0.68, -6.2);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), brassVaultMat);
+      knob.position.set(sx, 1.42, -6.2);
+      ctrl.scene.minigameGroup.add(post, knob);
+    });
 
     // Sculpted Velvet Vault Pedestal + Brilliant-Cut Giant Diamond Core at back (-6.2)!
     const ped = new THREE.Mesh(

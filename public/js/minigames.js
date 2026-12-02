@@ -1346,6 +1346,14 @@ export class ArcadeMinigameController {
         if (this.active && intensity >= 0.4) {
           this._hitStopTimer = Math.max(this._hitStopTimer, 0.042);
         }
+        if (this.active && intensity >= 0.22) {
+          const dur = Math.min(200, Math.round(65 + intensity * 110));
+          const str = Math.min(0.9, intensity * 0.78);
+          const wk = Math.min(0.75, intensity * 0.58);
+          for (let s = 0; s < Math.max(1, gamepad.connectedCount || 1); s++) {
+            gamepad.rumble(dur, str, wk, s);
+          }
+        }
       };
     }
 
@@ -1362,6 +1370,78 @@ export class ArcadeMinigameController {
         ? `🤠 WAIT FOR DRAW — THEN TAP [A]!`
         : `🕹️ MOVE + [A] ${actLbl}`;
 
+    // Nintendo-Style Pre-Minigame Briefing & Ready-Up Phase (skipped automatically in headless tests!)
+    let briefingActive = Boolean(this.dom.briefingCard && this.localHumans.length > 0);
+    let briefingTimer = 6.5;
+    let briefingClock = 0;
+    const readySet = new Set();
+    const renderBriefingPlayers = () => {
+      if (!this.dom.briefingPlayers) return;
+      this.dom.briefingPlayers.innerHTML = this.allPilots
+        .map((p) => {
+          const isReady = p.isBot || readySet.has(p.id);
+          return `
+            <div class="mg-ready-chip ${isReady ? 'is-ready' : ''}">
+              <div class="mg-ready-name" style="color:${p.hex}">${p.name}</div>
+              <div class="mg-ready-state">${p.isBot ? '🤖 READY' : isReady ? '✅ READY!' : '⏳ TAP A'}</div>
+            </div>`;
+        })
+        .join('');
+    };
+
+    const endBriefing = () => {
+      if (!briefingActive) return;
+      briefingActive = false;
+      this.dom.briefingCard?.classList.add('hidden');
+      this.remoteInputs.forEach((r) => { r.dashPressed = false; });
+      if (this.phoneMeta) {
+        this.phoneMeta = { ...this.phoneMeta, briefing: false };
+        this.onPhoneMetaChange?.(this.phoneMeta);
+      }
+      sfx.click();
+    };
+
+    if (briefingActive) {
+      if (this.dom.briefingIcon) this.dom.briefingIcon.textContent = this.gameMeta?.icon || '🎮';
+      if (this.dom.briefingKicker) this.dom.briefingKicker.textContent = `${this.gameMeta?.badge || '3D SHOWDOWN'} · RULES & CONTROLS`;
+      if (this.dom.briefingTitle) {
+        this.dom.briefingTitle.textContent = this.gameMeta?.title || '3D SHOWDOWN';
+        this.dom.briefingTitle.style.color = this.gameMeta?.color || '#ffe600';
+      }
+      if (this.dom.briefingDesc) this.dom.briefingDesc.textContent = this.gameMeta?.subtitle || '';
+      if (this.dom.briefingCtrls) {
+        const pills =
+          mode === 'TRIVIA'
+            ? [`<span class="mg-briefing-ctrl-pill act">🎮 4-Color Pad · Xbox X/Y/A/B · Keys 1–4</span>`]
+            : mode === 'JUMP'
+            ? [`<span class="mg-briefing-ctrl-pill act">⚡ Tap Xbox A · Space · Phone Pad: ${actLbl}</span>`]
+            : mode === 'SPRINT'
+            ? [`<span class="mg-briefing-ctrl-pill act">🟢 Hold Xbox A · Space · Phone Pad on GREEN!</span>`]
+            : mode === 'DRAW'
+            ? [`<span class="mg-briefing-ctrl-pill act">🤠 Wait for DRAW! then Tap Xbox A · Space · Phone</span>`]
+            : [
+                `<span class="mg-briefing-ctrl-pill">🕹️ Move: Left Stick · Phone Stick · WASD</span>`,
+                `<span class="mg-briefing-ctrl-pill act">⚡ ${actLbl}: Xbox A · Space · Phone A</span>`
+              ];
+        this.dom.briefingCtrls.innerHTML = pills.join('');
+      }
+      renderBriefingPlayers();
+      this.dom.briefingCard.classList.remove('hidden');
+      this.dom.signalBanner?.classList.add('hidden');
+      if (this.dom.btnReady) {
+        this.dom.btnReady.onclick = () => {
+          this.localHumans.forEach((h) => readySet.add(h.id));
+          renderBriefingPlayers();
+          sfx.coin();
+          endBriefing();
+        };
+      }
+      if (this.phoneMeta) {
+        this.phoneMeta = { ...this.phoneMeta, briefing: true };
+        this.onPhoneMetaChange?.(this.phoneMeta);
+      }
+    }
+
     this.scene.onMinigameTick = (dt, elapsed) => {
       if (!this.active) return;
       if (this._hitStopTimer > 0) {
@@ -1369,6 +1449,51 @@ export class ArcadeMinigameController {
         return;
       }
       this._tickJuice(dt, elapsed);
+
+      if (briefingActive) {
+        briefingClock += dt;
+        briefingTimer -= dt;
+        // Smooth scenic preview orbit over the live 3D arena while reading controls!
+        if (targetCamPos && this.scene.minigameCamera) {
+          this.scene.minigameCamera.pos.set(
+            targetCamPos.x + Math.sin(briefingClock * 0.55) * 4.2,
+            targetCamPos.y + 3.2,
+            targetCamPos.z + 3.8
+          );
+        }
+        if (this.dom.briefingAuto) {
+          this.dom.briefingAuto.textContent = `Auto-starting in ${Math.max(1, Math.ceil(briefingTimer))}s...`;
+        }
+        // Check keyboard Space/Enter, Xbox A, or Phone Ready tap (ignore first 0.25s to avoid carryover press)
+        if (briefingClock > 0.25) {
+          let changed = false;
+          if (this.keys.has('Space') || this.keys.has('Enter')) {
+            this.localHumans.forEach((h) => {
+              if (!readySet.has(h.id)) { readySet.add(h.id); changed = true; }
+            });
+          }
+          this.localHumans.forEach((h, seat) => {
+            if (readySet.has(h.id)) return;
+            const padA = gamepad.getPadState(seat)?.aHeld;
+            const phoneTap = this.remoteInputs[h.id]?.dashPressed;
+            if (padA || phoneTap) {
+              if (this.remoteInputs[h.id]) this.remoteInputs[h.id].dashPressed = false;
+              readySet.add(h.id);
+              changed = true;
+              gamepad.rumble(65, 0.25, 0.35, seat);
+            }
+          });
+          if (changed) {
+            sfx.coin();
+            renderBriefingPlayers();
+          }
+        }
+        const allReady = this.localHumans.every((h) => readySet.has(h.id));
+        if (allReady || briefingTimer <= 0) {
+          endBriefing();
+        }
+        return;
+      }
       if (cd > 0) {
         cd -= dt;
         // Dramatic Mario-Party intro camera glide-in!
@@ -1545,9 +1670,10 @@ export class ArcadeMinigameController {
       }
     }
 
-    // Dramatic Final-5-Seconds Heartbeat Tick + Stadium Hype Mode!
+    // Dramatic Final-5-Seconds Heartbeat Tick + Music Speedup + Stadium Hype Mode!
     const isUrgent = timeLeft > 0 && timeLeft <= 5.0;
     this._urgentMode = isUrgent;
+    sfx.setUrgent?.(isUrgent);
     if (isUrgent) {
       const sec = Math.ceil(timeLeft);
       if (sec < this._lastUrgentSec && sec >= 1 && sec <= 5) {
@@ -1591,6 +1717,8 @@ export class ArcadeMinigameController {
     this.scene.onMinigameTick = null;
     this.padAnswerHandler = null;
     this._urgentMode = false;
+    sfx.setUrgent?.(false);
+    this.dom.briefingCard?.classList.add('hidden');
     this.dom.triviaDeck?.classList.add('hidden');
     this.dom.timer?.classList?.remove('urgent');
     if (this.dom.signalBanner) {
@@ -1728,6 +1856,8 @@ export class ArcadeMinigameController {
     this.padAnswerHandler = null;
     this.phoneMeta = null;
     this.onPhoneMetaChange?.(null);
+    sfx.setUrgent?.(false);
+    this.dom.briefingCard?.classList.add('hidden');
     this.dom.triviaDeck?.classList.add('hidden');
     this.dom.signalBanner?.classList.add('hidden');
     this.dom.timer?.classList?.remove('urgent');

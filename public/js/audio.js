@@ -8,6 +8,7 @@ class SoundEngine {
     this.voiceEnabled = false;
     this.musicMode = 'lobby'; // 'lobby' | 'board' | 'overdrive' | 'showdown'
     this.biome = 'tropical';
+    this.urgent = false;
     this._seqTimer = null;
     this._step = 0;
   }
@@ -71,7 +72,18 @@ class SoundEngine {
   setMusicMode(mode) {
     if (this.musicMode === mode) return;
     this.musicMode = mode;
+    if (mode !== 'showdown') this.urgent = false;
     if (this._seqTimer) {
+      this._stopSequencer();
+      if (this.musicEnabled && !this.muted) this._startSequencer();
+    }
+  }
+
+  setUrgent(isUrgent) {
+    const next = Boolean(isUrgent);
+    if (this.urgent === next) return;
+    this.urgent = next;
+    if (this._seqTimer && this.musicMode === 'showdown') {
       this._stopSequencer();
       if (this.musicEnabled && !this.muted) this._startSequencer();
     }
@@ -88,10 +100,10 @@ class SoundEngine {
     this._stopSequencer();
     if (this.muted || !this.musicEnabled || !this.ctx) return;
 
-    // 16th-note interval per mode
+    // 16th-note interval per mode (Final-5-Seconds Urgent Frenzy boosts Showdown to 166 BPM!)
     const bpm =
       this.musicMode === 'showdown'
-        ? 136
+        ? (this.urgent ? 166 : 136)
         : this.musicMode === 'overdrive'
         ? 128
         : this.musicMode === 'board'

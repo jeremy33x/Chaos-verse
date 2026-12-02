@@ -76,6 +76,7 @@ export const PLAYER_PRESETS = [
     color: 0xff2a54,
     hex: '#ff2a54',
     shape: 'valkyrie',
+    hat: 'CROWN',
     isBot: false,
     passiveName: 'Overclocked 6',
     passiveDesc: 'Rolling a 6 (or 10+ Dual) awards +3⚡.',
@@ -90,6 +91,7 @@ export const PLAYER_PRESETS = [
     color: 0x00e5ff,
     hex: '#00e5ff',
     shape: 'sentinel',
+    hat: 'SHADES',
     isBot: true,
     passiveName: 'Firewall Core',
     passiveDesc: 'Starts with an active Shield.',
@@ -104,6 +106,7 @@ export const PLAYER_PRESETS = [
     color: 0xffe600,
     hex: '#ffe600',
     shape: 'striker',
+    hat: 'COWBOY',
     isBot: true,
     passiveName: 'Flux Harvester',
     passiveDesc: '+1⚡ extra on every Flux & Vault space.',
@@ -118,6 +121,7 @@ export const PLAYER_PRESETS = [
     color: 0xbd00ff,
     hex: '#bd00ff',
     shape: 'phantom',
+    hat: 'TOPHAT',
     isBot: true,
     passiveName: 'Rift Walker',
     passiveDesc: '+2⚡ extra on Hubs & Warp Gates.',
@@ -141,6 +145,17 @@ export const CHASSIS_OPTIONS = [
     ultIcon: '🧊',
     ultDesc: 'Instant +6⚡ Flux, activates Dual Dice (2d6) AND rockets +3 spaces!'
   }
+];
+
+export const HAT_OPTIONS = [
+  { id: 'NONE', label: '— No Hat' },
+  { id: 'CROWN', label: '👑 Crown' },
+  { id: 'COWBOY', label: '🤠 Cowboy' },
+  { id: 'PARTY', label: '🥳 Party' },
+  { id: 'PIRATE', label: '🏴‍☠️ Pirate' },
+  { id: 'SHADES', label: '😎 Shades' },
+  { id: 'VIKING', label: '⚔️ Viking' },
+  { id: 'TOPHAT', label: '🎩 Top Hat' }
 ];
 
 export const BOSS_EVENTS = [

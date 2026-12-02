@@ -453,19 +453,46 @@ export const GAMES_GROUP_C = {
     ctrl._buildArenaFloor(W, D, pal, 'checker');
     ctrl._buildStadiumBackdrop(20.5, pal);
 
-    // 4 Tactical Cover Blocks that shells ricochet off!
+    // 4 Sculpted Sandbag Bunker Cover Walls that tank shells ricochet off!
     const walls = [
       { x: -6.8, z: -4.2, hw: 2.0, hd: 0.85 },
       { x: 6.8, z: -4.2, hw: 2.0, hd: 0.85 },
       { x: -6.8, z: 4.2, hw: 2.0, hd: 0.85 },
       { x: 6.8, z: 4.2, hw: 2.0, hd: 0.85 }
     ];
-    const blockMat = new THREE.MeshStandardMaterial({ color: pal.pillar, emissive: pal.rim, emissiveIntensity: 0.35, roughness: 0.3, metalness: 0.55 });
+    const sandbagMat = new THREE.MeshPhysicalMaterial({ color: 0xd6b98c, roughness: 0.78, clearcoat: 0.15 });
+    const oliveMat = new THREE.MeshPhysicalMaterial({ color: 0x3f6212, roughness: 0.45, clearcoat: 0.35 });
+    const trimMetal = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.72, roughness: 0.28 });
     walls.forEach((b) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(b.hw * 2, 1.8, b.hd * 2), blockMat);
-      m.position.set(b.x, 0.9, b.z);
-      m.castShadow = true;
-      ctrl.scene.minigameGroup.add(m);
+      const grp = new THREE.Group();
+      const core = new THREE.Mesh(new THREE.BoxGeometry(b.hw * 1.92, 1.55, b.hd * 1.85), oliveMat);
+      core.position.y = 0.78;
+      core.castShadow = true;
+      grp.add(core);
+      for (let row = 0; row < 2; row++) {
+        for (let sx = -1; sx <= 1; sx++) {
+          const bag = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.38, 1.28, 10), sandbagMat);
+          bag.rotation.z = Math.PI / 2;
+          bag.position.set(sx * 1.24, 0.36 + row * 0.62, b.hd * 0.92);
+          const bagB = bag.clone();
+          bagB.position.z = -b.hd * 0.92;
+          grp.add(bag, bagB);
+        }
+      }
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(b.hw * 2.02, 0.18, b.hd * 2.02), trimMetal);
+      cap.position.y = 1.62;
+      grp.add(cap);
+      grp.position.set(b.x, 0, b.z);
+      ctrl.scene.minigameGroup.add(grp);
+    });
+    // Back-corner toybox radar towers & wooden ammo crates
+    [-W / 2 + 2.2, W / 2 - 2.2].forEach((rx) => {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, 3.2, 10), trimMetal);
+      post.position.set(rx, 1.6, -D / 2 - 1.2);
+      const dish = new THREE.Mesh(new THREE.ConeGeometry(1.15, 0.55, 14), oliveMat);
+      dish.rotation.x = 0.75;
+      dish.position.set(rx, 3.35, -D / 2 - 1.1);
+      ctrl.scene.minigameGroup.add(post, dish);
     });
 
     const tanks = ctrl.allPilots.map((p, i) => {

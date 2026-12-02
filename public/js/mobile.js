@@ -395,6 +395,30 @@ function renderMinigameController(mg, me = null) {
     return;
   }
 
+  // 0. PRE-MINIGAME BRIEFING READY-UP PAD (Nintendo-Style Sync Start!)
+  if (mg?.briefing) {
+    if (renderedMgMode !== 'BRIEFING') {
+      renderedMgMode = 'BRIEFING';
+      box.innerHTML = `
+        <div class="nf-single-wrap">
+          <button class="nf-mega-pad" id="m-ready-pad" style="background:linear-gradient(155deg,#10b981,#047857); border-color:#6ee7b7; box-shadow:0 12px 34px rgba(16,185,129,0.45);">
+            <span id="m-ready-lbl">✅ TAP TO READY UP!</span>
+            <small style="font-size:12.5px; opacity:0.9; letter-spacing:0.6px;">${mg.icon || '🎮'} ${mg.title || '3D SHOWDOWN'} · ${mg.actionLabel || 'ACTION'}</small>
+          </button>
+        </div>`;
+      const btn = $('m-ready-pad');
+      btn?.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        buzz([20, 25, 35]);
+        socket.emit('mobile:mg_input', { fire: true });
+        const lbl = $('m-ready-lbl');
+        if (lbl) lbl.textContent = '🎉 READY! STARTING...';
+        btn.style.opacity = '0.78';
+      });
+    }
+    return;
+  }
+
   // 1. FULL-SCREEN 2×2 NETFLIX / JACKBOX TRIVIA, FLAG SIGNAL & BEAT-DROP DECK
   if ((gameId === 'TRIVIA_BLITZ' || gameId === 'SHY_FLAG_COPY' || gameId === 'RHYTHM_BEATS') && mg?.trivia) {
     if (gameId === 'RHYTHM_BEATS' && renderedMgMode === 'RHYTHM') return;

@@ -471,8 +471,29 @@ export const GAMES_GROUP_E = {
     const pal = ctrl._mats();
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 18.2, z: 18.2 }, { x: 0, y: 0.4, z: 0 }, ctrl.allPilots);
-    ctrl._buildArenaFloor(W, D, pal, 'checker');
+    ctrl._buildArenaFloor(W, D, { ...pal, deck: 0xd97706, deckAlt: 0xb45309, rim: 0xfacc15 }, 'court');
     ctrl._buildStadiumBackdrop(14.5, pal);
+
+    // Carnival Midway Whack-a-Mole Booth Canopy & Marquee Lights behind back edge!
+    const canopyPostMat = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, metalness: 0.72, roughness: 0.25, clearcoat: 0.8 });
+    [-W / 2 + 0.8, W / 2 - 0.8].forEach((px) => {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 5.4, 12), canopyPostMat);
+      post.position.set(px, 2.7, -D / 2 - 0.85);
+      ctrl.scene.minigameGroup.add(post);
+    });
+    const redMat = new THREE.MeshPhysicalMaterial({ color: 0xef4444, roughness: 0.3, clearcoat: 0.7 });
+    const whtMat = new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, roughness: 0.3, clearcoat: 0.7 });
+    for (let s = 0; s < 9; s++) {
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry((W - 0.6) / 9, 0.42, 2.4), s % 2 === 0 ? redMat : whtMat);
+      stripe.position.set(-W / 2 + 0.3 + ((s + 0.5) * (W - 0.6)) / 9, 5.35, -D / 2 - 0.35);
+      stripe.rotation.x = 0.28;
+      ctrl.scene.minigameGroup.add(stripe);
+    }
+    for (let b = -6; b <= 6; b += 2) {
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      bulb.position.set(b * 1.15, 4.95, -D / 2 + 0.85);
+      ctrl.scene.minigameGroup.add(bulb);
+    }
 
     // 9 Illuminated 3D Bot Holes in a 3×3 Carnival Grid!
     const holes = [];
@@ -1328,10 +1349,29 @@ export const GAMES_GROUP_E = {
     const pal = ctrl._mats();
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 19.0, z: 18.8 }, { x: 0, y: 0, z: 0.5 }, ctrl.allPilots);
-    ctrl._buildArenaFloor(W, D, pal, 'rings');
+    ctrl._buildArenaFloor(W, D, { ...pal, deck: 0x1e1b4b, deckAlt: 0x312e81, rim: 0xfacc15 }, 'rings');
     ctrl._buildStadiumBackdrop(16.0, pal);
 
-    // 5 Glowing Neon Pinball Jackpot Bumpers across the upper playfield!
+    // 3D Retro Arcade Pinball Cabinet Rails & Illuminated Upright Backglass Marquee!
+    const chromeRailMat = new THREE.MeshPhysicalMaterial({ color: 0xe2e8f0, metalness: 0.92, roughness: 0.14, clearcoat: 1.0 });
+    [-W / 2 - 0.2, W / 2 + 0.2].forEach((rx) => {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.1, D + 0.6), chromeRailMat);
+      rail.position.set(rx, 0.55, 0);
+      ctrl.scene.minigameGroup.add(rail);
+    });
+    const backbox = new THREE.Mesh(
+      new THREE.BoxGeometry(W + 1.0, 5.2, 1.3),
+      new THREE.MeshPhysicalMaterial({ color: 0x0f172a, roughness: 0.28, metalness: 0.5, clearcoat: 0.8 })
+    );
+    backbox.position.set(0, 2.6, -D / 2 - 0.9);
+    const backglass = new THREE.Mesh(
+      new THREE.BoxGeometry(W - 0.6, 3.8, 0.2),
+      new THREE.MeshPhysicalMaterial({ color: 0xf43f5e, emissive: 0xbd00ff, emissiveIntensity: 0.65, roughness: 0.1, clearcoat: 1.0 })
+    );
+    backglass.position.set(0, 2.75, -D / 2 - 0.2);
+    ctrl.scene.minigameGroup.add(backbox, backglass);
+
+    // 5 Sculpted Mushroom Pop-Bumpers with clearcoat dome caps & neon rings!
     const bumpers = [
       { x: 0, z: -4.2, r: 1.45, pts: 22, col: 0xffe600 },
       { x: -4.2, z: -2.2, r: 1.2, pts: 12, col: 0x00e5ff },
@@ -1339,13 +1379,26 @@ export const GAMES_GROUP_E = {
       { x: -2.6, z: 1.2, r: 1.15, pts: 14, col: 0xff2a54 },
       { x: 2.6, z: 1.2, r: 1.15, pts: 14, col: 0x00ff9d }
     ].map((b) => {
-      const m = new THREE.Mesh(
-        new THREE.CylinderGeometry(b.r, b.r * 1.08, 0.9, 18),
-        new THREE.MeshStandardMaterial({ color: b.col, emissive: b.col, emissiveIntensity: 1.1, roughness: 0.2 })
+      const grp = new THREE.Group();
+      const skirt = new THREE.Mesh(
+        new THREE.CylinderGeometry(b.r * 0.72, b.r * 0.95, 0.62, 18),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25 })
       );
-      m.position.set(b.x, 0.45, b.z);
-      ctrl.scene.minigameGroup.add(m);
-      return { ...b, mesh: m, pop: 0 };
+      skirt.position.y = 0.31;
+      const cap = new THREE.Mesh(
+        new THREE.CylinderGeometry(b.r, b.r * 1.06, 0.42, 18),
+        new THREE.MeshPhysicalMaterial({ color: b.col, emissive: b.col, emissiveIntensity: 0.55, roughness: 0.14, clearcoat: 1.0 })
+      );
+      cap.position.y = 0.78;
+      const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(b.r * 0.55, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5),
+        new THREE.MeshPhysicalMaterial({ color: 0xffffff, emissive: b.col, emissiveIntensity: 0.5, clearcoat: 1.0 })
+      );
+      dome.position.y = 0.98;
+      grp.add(skirt, cap, dome);
+      grp.position.set(b.x, 0, b.z);
+      ctrl.scene.minigameGroup.add(grp);
+      return { ...b, mesh: grp, pop: 0 };
     });
 
     // 4 Player Flipper Paddles along the lower rail (z = 6.6)!

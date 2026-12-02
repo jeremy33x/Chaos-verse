@@ -1975,6 +1975,131 @@ body {
   color: var(--gold);
 }
 
+/* ==================== PRE-MINIGAME BRIEFING & READY-UP CARD ==================== */
+.mg-briefing-card {
+  position: fixed;
+  left: 50%;
+  top: 52%;
+  transform: translate(-50%, -50%);
+  width: min(560px, 92vw);
+  padding: 20px 24px;
+  border-radius: 22px;
+  background: linear-gradient(155deg, rgba(12, 18, 38, 0.92), rgba(20, 28, 56, 0.88));
+  border: 2px solid rgba(255, 230, 0, 0.72);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), 0 0 38px rgba(255, 230, 0, 0.24);
+  backdrop-filter: blur(14px);
+  z-index: 46;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: rouletteSlam 0.34s cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+.mg-briefing-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.mg-briefing-icon {
+  font-size: 42px;
+  line-height: 1;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.45));
+}
+.mg-briefing-kicker {
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 1.8px;
+  color: var(--gold);
+  text-transform: uppercase;
+}
+.mg-briefing-title {
+  font-size: 24px;
+  font-weight: 900;
+  color: #fff;
+  letter-spacing: 0.6px;
+}
+.mg-briefing-desc {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #e2e8f0;
+  font-weight: 600;
+}
+.mg-briefing-ctrls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mg-briefing-ctrl-pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fff;
+  background: rgba(0, 229, 255, 0.16);
+  border: 1.5px solid rgba(0, 229, 255, 0.55);
+}
+.mg-briefing-ctrl-pill.act {
+  background: rgba(255, 230, 0, 0.18);
+  border-color: rgba(255, 230, 0, 0.72);
+  color: #fef08a;
+}
+.mg-briefing-players {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.mg-ready-chip {
+  padding: 8px 6px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  text-align: center;
+  transition: all 0.2s ease;
+}
+.mg-ready-chip.is-ready {
+  background: rgba(16, 185, 129, 0.24);
+  border-color: #34d399;
+  box-shadow: 0 0 16px rgba(52, 211, 153, 0.35);
+}
+.mg-ready-name {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mg-ready-state {
+  font-size: 10.5px;
+  font-weight: 800;
+  margin-top: 3px;
+  color: #94a3b8;
+}
+.mg-ready-chip.is-ready .mg-ready-state {
+  color: #6ee7b7;
+}
+.mg-briefing-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 2px;
+}
+.mg-briefing-ready-btn {
+  width: auto !important;
+  margin-top: 0 !important;
+  padding: 10px 20px !important;
+  font-size: 13px !important;
+  background: linear-gradient(135deg, #10b981, #059669) !important;
+  color: #fff !important;
+  box-shadow: 0 6px 22px rgba(16, 185, 129, 0.42);
+}
+.mg-briefing-auto {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #cbd5e1;
+}
+
 @media (max-width: 860px) {
   #lobby-screen { padding: 10px; justify-content: center; }
   .lobby-card { padding: 16px 14px; max-height: calc(100vh - 20px); }

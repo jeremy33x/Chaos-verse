@@ -386,6 +386,7 @@ export class GameEngine {
         color: p.color,
         hex: p.hex,
         shape: p.shape || 'valkyrie',
+        hat: p.hat || 'NONE',
         auraId: p.auraId || 'DEFAULT',
         passiveName: p.passiveName || '',
         passiveDesc: p.passiveDesc || '',
