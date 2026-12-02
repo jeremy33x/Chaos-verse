@@ -342,6 +342,8 @@ export class ChaosScene {
 
     this.tileMeshes = [];
     this.highlightedTileIds = new Set();
+    this.branchArrows = [];
+    this.ambientProps = [];
     this.playerVisuals = [];
     this.activeAnimations = [];
     this.particles = [];
@@ -3539,7 +3541,10 @@ export class ChaosScene {
   }
 
   _clearBranchArrows() {
-    if (!this.branchArrows) return;
+    if (!Array.isArray(this.branchArrows)) {
+      this.branchArrows = [];
+      return;
+    }
     this.branchArrows.forEach((a) => {
       this.scene.remove(a.group);
     });
