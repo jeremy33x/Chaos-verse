@@ -590,11 +590,13 @@ export class GameEngine {
       starTileId: this.starTileId,
       overdriveActive: this.overdriveActive,
       starMarketCrashRounds: this.starMarketCrashRounds,
+      bankJackpot: this.bankJackpot ?? 6,
       worldState: { ...(this.worldState || this._initWorldState()) },
       minigameCounter: this.minigameCounter,
       minigameOrderIds: this.minigameOrder.map((m) => m.id),
       tileMines: Array.from(this.tileMines.entries()),
       fluxCaches: Array.from(this.fluxCaches.values()),
+      usedHiddenTiles: Array.from(this.usedHiddenTiles || []),
       players: this.players.map((p) => ({
         ...p,
         items: [...p.items],
@@ -657,8 +659,9 @@ export class GameEngine {
     this.currentShopStock = [];
     this.tileMines = new Map(Array.isArray(save.tileMines) ? save.tileMines : []);
     this.fluxCaches = new Set(Array.isArray(save.fluxCaches) ? save.fluxCaches : []);
-    this.usedHiddenTiles = new Set();
+    this.usedHiddenTiles = new Set(Array.isArray(save.usedHiddenTiles) ? save.usedHiddenTiles : []);
     this.starMarketCrashRounds = save.starMarketCrashRounds || 0;
+    this.bankJackpot = Number.isFinite(save.bankJackpot) ? save.bankJackpot : 6;
     this.worldState = { ...this._initWorldState(), ...(save.worldState || {}) };
     this.starTileId = save.starTileId ?? this._pickNextStarTile(null);
 
@@ -803,6 +806,7 @@ export class GameEngine {
       worldEventColor: worldMeta.color,
       worldState: { ...(this.worldState || this._initWorldState()) },
       starMarketCrash: this.starMarketCrashRounds > 0,
+      bankJackpot: this.bankJackpot ?? 6,
       round: this.round,
       maxRounds: this.maxRounds,
       turnIndex: this.turnIndex,
@@ -1312,7 +1316,7 @@ export class GameEngine {
         } else {
           target.frozenTurns = 1;
           this.scene.updateShields(this.players);
-          sfx.trap();
+          sfx.freeze?.();
           this.scene.spawnBurst(target.tileId, 0x7dd3fc, 28);
           this.scene.spawnShockwave(target.tileId, '#7dd3fc');
           this.scene.spawnFloatingText(target.tileId, '❄️ FROZEN (MAX 3)!', '#7dd3fc', target.id);
@@ -1342,13 +1346,15 @@ export class GameEngine {
           const loss = this._addFlux(target, -8, target.tileId);
           const knockTile = this._findPrevTile(this._findPrevTile(target.tileId));
           target.tileId = knockTile;
-          sfx.mineExplode();
+          sfx.missileLaunch?.();
           this.scene.spawnFloatingText(target.tileId, `🔫 -${loss}⚡ & -2 TILES!`, '#ff5e00', target.id);
           this.ui.showBanner(`🔫 PLASMA CANNON BLASTED ${target.name} (-${loss}⚡ & -2 SPACES)!`, '#ff5e00');
           this.ui.log(`🔫 PLASMA CANNON: ${player.name} blasted ${target.name} for -${loss}⚡ Flux & knocked them back 2 tiles!`, '#ff5e00');
           if (this.scene.playPlasmaMissileCutscene) {
             await this.scene.playPlasmaMissileCutscene(player.id, target.id, knockTile, this.hostFastForward ? 3.2 : 1.0);
+            sfx.missileImpact?.();
           } else {
+            sfx.missileImpact?.();
             this.scene.triggerShake(0.6, 0.42);
             this.scene.spawnBurst(target.tileId, 0xff5e00, 34);
           }
@@ -1499,6 +1505,7 @@ export class GameEngine {
     if (sid !== this.sessionId) return;
 
     if (wasFrozen) {
+      sfx.iceShatter?.();
       this.scene.updateShields(this.players);
       this.scene.spawnBurst(player.tileId, 0x7dd3fc, 28);
       this.scene.spawnFloatingText(player.tileId, `❄️ ICE SHATTERED → ${totalRoll}`, '#7dd3fc', player.id);
@@ -1875,7 +1882,7 @@ export class GameEngine {
         if (deposit > 0) {
           player.flux -= deposit;
           this.bankJackpot = (this.bankJackpot || 0) + deposit;
-          sfx.coin();
+          sfx.bankDeposit?.();
           this.scene.spawnBurst(nextId, 0xfacc15, 16);
           this.scene.spawnFloatingText(nextId, `🏦 -${deposit}⚡ (POT ${this.bankJackpot}⚡)`, '#facc15', player.id);
           this.scene.updateBankJackpot?.(this.bankJackpot);
@@ -2027,7 +2034,7 @@ export class GameEngine {
         this.bankJackpot = 3;
         this._addFlux(player, payout, tile.id);
         this._chargeUlt(player, 20);
-        sfx.star();
+        sfx.bankJackpot?.();
         this.scene.updateBankJackpot?.(this.bankJackpot);
         this.scene.triggerShake(0.42, 0.3);
         this.scene.spawnBurst(tile.id, 0xffe600, 40);
@@ -2069,7 +2076,7 @@ export class GameEngine {
           this._addFlux(player, amt, tile.id);
           outcome = `Won +${amt}⚡ Lucky Flux!`;
         }
-        sfx.bonus();
+        sfx.luckySpin?.();
         this.scene.spawnBurst(tile.id, 0x22c55e, 30);
         this.scene.spawnFluxOrbs?.(tile.id, 8);
         this.scene.spawnFloatingText(tile.id, `🍀 ${outcome}`, '#22c55e', player.id);
@@ -3184,6 +3191,7 @@ export class GameEngine {
 
     setTimeout(() => {
       sfx.victory();
+      sfx.setMusicMode('victory');
       sfx.announce(winnerAnnounce);
     }, 350);
     this.ui.log(`🏆 BONUS STARS AWARDED — ${winnerAnnounce.toUpperCase()}`, '#ffe600');

@@ -698,8 +698,11 @@ const uiCallbacks = {
   setCutsceneMode(active, title = '🎬 CHAOS VERSE LIVE', accent = '#ffe600') {
     const bars = $('cinema-bars');
     const pill = $('cinema-title-pill');
+    const wasActive = document.body.classList.contains('cutscene-active');
+    sfx.setDucking?.(active);
     if (active) {
       document.body.classList.add('cutscene-active');
+      if (!wasActive) sfx.cutsceneWhoosh?.();
       if (pill) {
         pill.textContent = title;
         pill.style.borderColor = accent;
