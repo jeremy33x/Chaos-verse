@@ -1803,6 +1803,37 @@ $('btn-reroll-map')?.addEventListener('click', () => {
   uiCallbacks.showBanner(`🎲 NEW RANDOM LAYOUT #${previewBoardSeed}!`, '#00e5ff');
 });
 
+const PARTY_PRESETS = {
+  CLASSIC: { label: '🏆 CLASSIC PARTY', size: 'standard', rounds: 10, every: 2, team: false, muts: { highRoller: false, alwaysDual: false, cheapStars: false, chaosFrenzy: false } },
+  BLITZ: { label: '⚡ 5-MIN BLITZ', size: 'compact', rounds: 5, every: 1, team: false, muts: { highRoller: false, alwaysDual: true, cheapStars: true, chaosFrenzy: false } },
+  HIGH_ROLLER: { label: '💰 HIGH-ROLLER CHAOS', size: 'standard', rounds: 10, every: 2, team: false, muts: { highRoller: true, alwaysDual: false, cheapStars: false, chaosFrenzy: true } },
+  TEAM_PRO: { label: '🤝 2v2 PRO CLASH', size: 'standard', rounds: 10, every: 2, team: true, muts: { highRoller: false, alwaysDual: false, cheapStars: false, chaosFrenzy: false } }
+};
+
+$('local-preset-picker')?.querySelectorAll('.round-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const p = PARTY_PRESETS[btn.dataset.preset];
+    if (!p) return;
+    sfx.bonus();
+    selectedBoardSize = p.size;
+    localMaxRounds = p.rounds;
+    localShowdownEvery = p.every;
+    localTeamMode = p.team;
+    localMutators = { ...p.muts };
+    $('local-preset-picker').querySelectorAll('.round-btn').forEach((b) => b.classList.toggle('active', b === btn));
+    $('local-size-picker')?.querySelectorAll('.round-btn').forEach((b) => b.classList.toggle('active', b.dataset.size === selectedBoardSize));
+    $('local-round-picker')?.querySelectorAll('.round-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.rounds) === localMaxRounds));
+    $('local-showdown-picker')?.querySelectorAll('.round-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.every) === localShowdownEvery));
+    $('local-mode-picker')?.querySelectorAll('.round-btn').forEach((b) => b.classList.toggle('active', (b.dataset.team === '1') === localTeamMode));
+    renderMutatorPicker();
+    renderLocalSetup();
+    renderBoardPickers();
+    refreshLobbyPreview(selectedBoardId, selectedBoardSize, previewBoardSeed);
+    broadcastTvStateToPhones(engine.getSnapshot());
+    uiCallbacks.showBanner(`PRESET: ${p.label}!`, '#ffe600');
+  });
+});
+
 $('local-round-picker').querySelectorAll('.round-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     sfx.click();
@@ -2530,6 +2561,8 @@ function broadcastTvStateToPhones(state) {
       shape: p.shape,
       stars: p.stars || 0,
       flux: p.flux ?? 12,
+      hasShield: Boolean(p.hasShield),
+      frozenTurns: p.frozenTurns || 0,
       distToStar: state.starDistances?.[idx] ?? null,
       ultCharge: p.ultCharge || 0,
       ultName: p.ultName || 'ULTIMATE',

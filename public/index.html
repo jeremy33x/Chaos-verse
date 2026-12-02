@@ -77,7 +77,13 @@
           <div class="section-label">Pilot Roster &amp; Signature Passives</div>
           <div class="pilot-setup-list" id="local-pilots-list"></div>
 
-          <div class="section-label">Match Format &amp; Custom Rule Mutators</div>
+          <div class="section-label">1-Click Party Presets &amp; Match Format</div>
+          <div class="round-picker" id="local-preset-picker" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 8px;">
+            <button class="round-btn active" data-preset="CLASSIC" style="font-size:11px; padding:7px 4px;">🏆 Classic<br /><small>10R · Balanced</small></button>
+            <button class="round-btn" data-preset="BLITZ" style="font-size:11px; padding:7px 4px;">⚡ Blitz<br /><small>5R · Fast</small></button>
+            <button class="round-btn" data-preset="HIGH_ROLLER" style="font-size:11px; padding:7px 4px;">💰 High-Roller<br /><small>35⚡ · Frenzy</small></button>
+            <button class="round-btn" data-preset="TEAM_PRO" style="font-size:11px; padding:7px 4px;">🤝 2v2 Pro<br /><small>Alpha vs Omega</small></button>
+          </div>
           <div class="round-picker" id="local-mode-picker" style="grid-template-columns: 1fr 1fr; margin-bottom: 8px;">
             <button class="round-btn active" data-team="0">⚔️ Free-For-All<br /><small>Every Pilot Solo</small></button>
             <button class="round-btn" data-team="1">🤝 2v2 Team Battle<br /><small>Alpha vs Omega</small></button>

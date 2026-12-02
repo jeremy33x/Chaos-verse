@@ -1306,6 +1306,7 @@ export class GameEngine {
           this.ui.log(`🛡️ ${target.name}'s Shield blocked ${player.name}'s Cryo Shackle!`, '#00e5ff');
         } else {
           target.frozenTurns = 1;
+          this.scene.updateShields(this.players);
           sfx.trap();
           this.scene.spawnBurst(target.tileId, 0x7dd3fc, 28);
           this.scene.spawnShockwave(target.tileId, '#7dd3fc');
@@ -1334,15 +1335,18 @@ export class GameEngine {
           this.ui.log(`🛡️ ${target.name}'s Shield deflected ${player.name}'s Plasma Cannon!`, '#00e5ff');
         } else {
           const loss = this._addFlux(target, -8, target.tileId);
-          target.tileId = this._findPrevTile(this._findPrevTile(target.tileId));
+          const knockTile = this._findPrevTile(this._findPrevTile(target.tileId));
+          target.tileId = knockTile;
           sfx.mineExplode();
-          this.scene.triggerShake(0.6, 0.42);
-          this.scene.spawnBurst(target.tileId, 0xff5e00, 34);
-          this.scene.spawnShockwave(target.tileId, '#ff5e00');
           this.scene.spawnFloatingText(target.tileId, `🔫 -${loss}⚡ & -2 TILES!`, '#ff5e00', target.id);
           this.ui.showBanner(`🔫 PLASMA CANNON BLASTED ${target.name} (-${loss}⚡ & -2 SPACES)!`, '#ff5e00');
           this.ui.log(`🔫 PLASMA CANNON: ${player.name} blasted ${target.name} for -${loss}⚡ Flux & knocked them back 2 tiles!`, '#ff5e00');
-          await this.scene.playSiphonBeamCutscene?.(player.id, target.id, '#ff5e00', false, this.hostFastForward ? 3.2 : 1.0);
+          if (this.scene.playPlasmaMissileCutscene) {
+            await this.scene.playPlasmaMissileCutscene(player.id, target.id, knockTile, this.hostFastForward ? 3.2 : 1.0);
+          } else {
+            this.scene.triggerShake(0.6, 0.42);
+            this.scene.spawnBurst(target.tileId, 0xff5e00, 34);
+          }
           if (sid !== this.sessionId) return;
           this.scene.syncAllPositions(this.players);
         }
@@ -1490,8 +1494,10 @@ export class GameEngine {
     if (sid !== this.sessionId) return;
 
     if (wasFrozen) {
-      this.scene.spawnFloatingText(player.tileId, `❄️ FROZEN → ${totalRoll}`, '#7dd3fc', player.id);
-      this.ui.log(`❄️ ${player.name}'s Cryo Shackle halved their roll to ${totalRoll}!`, '#7dd3fc');
+      this.scene.updateShields(this.players);
+      this.scene.spawnBurst(player.tileId, 0x7dd3fc, 28);
+      this.scene.spawnFloatingText(player.tileId, `❄️ ICE SHATTERED → ${totalRoll}`, '#7dd3fc', player.id);
+      this.ui.log(`❄️ ${player.name} shattered the Cryo Shackle — roll halved to ${totalRoll}!`, '#7dd3fc');
     }
 
     this.lastDiceValue = totalRoll;

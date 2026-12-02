@@ -3236,6 +3236,29 @@ export class ChaosScene {
     shield.visible = false;
     group.add(shield);
 
+    // Persistent 3D Crystalline Ice Prism Cage (visible while hero is Cryo-Shackled!)
+    const iceCage = new THREE.Group();
+    const icePrism = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.84, 0.96, 2.05, 6),
+      new THREE.MeshPhysicalMaterial({
+        color: 0xbae6fd,
+        emissive: 0x38bdf8,
+        emissiveIntensity: 0.45,
+        transparent: true,
+        opacity: 0.44,
+        roughness: 0.08,
+        clearcoat: 1.0
+      })
+    );
+    const iceWire = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.CylinderGeometry(0.86, 0.98, 2.08, 6)),
+      new THREE.LineBasicMaterial({ color: 0xe0f2fe })
+    );
+    iceCage.add(icePrism, iceWire);
+    iceCage.position.y = 1.04;
+    iceCage.visible = false;
+    group.add(iceCage);
+
     // Floating 3D Golden Leader Crown (visible on 1st-place player!)
     const leaderCrown = new THREE.Group();
     const crownGoldMat = new THREE.MeshStandardMaterial({
@@ -3303,6 +3326,7 @@ export class ChaosScene {
       turnBeacon,
       arrow,
       shield,
+      iceCage,
       leaderCrown,
       nameSprite,
       poseMode: 'idle',
@@ -3481,7 +3505,10 @@ export class ChaosScene {
   updateShields(players) {
     players.forEach((p, idx) => {
       const pv = this.playerVisuals[idx];
-      if (pv) pv.shield.visible = Boolean(p.hasShield);
+      if (pv) {
+        pv.shield.visible = Boolean(p.hasShield);
+        if (pv.iceCage) pv.iceCage.visible = Boolean(!this.minigameActive && (p.frozenTurns || 0) > 0);
+      }
     });
     this.updateLeaderCrown(players);
   }
@@ -3943,6 +3970,7 @@ export class ChaosScene {
       pv.group.scale.setScalar(1.28);
       pv.turnBeacon.visible = false;
       pv.shield.visible = false;
+      if (pv.iceCage) pv.iceCage.visible = false;
       // Hide sci-fi hover rings/flames during mini-games so heroes stand on articulated boots like Mario/LEGO toys!
       if (pv.hoverRing) pv.hoverRing.visible = false;
       if (pv.jetFlame) pv.jetFlame.visible = false;
@@ -5276,6 +5304,83 @@ export class ChaosScene {
           pvTo.poseMode = 'idle';
           this._spawnBurstAt(b, 0xffe600, isStarHeist ? 38 : 22);
           this.spawn3DShockwave(pvTo.group.position, '#ffe600');
+          resolve();
+        }
+      });
+    });
+  }
+
+  // ==================== 3D BALLISTIC PLASMA MISSILE KNOCKBACK CUTSCENE ====================
+  async playPlasmaMissileCutscene(fromPlayerIdx, toPlayerIdx, knockbackTileId, pace = 1.0) {
+    const pvFrom = this.playerVisuals[fromPlayerIdx];
+    const pvTo = this.playerVisuals[toPlayerIdx];
+    const destTile = this.board.tiles[knockbackTileId];
+    if (!pvFrom || !pvTo) return;
+    const dur = Math.max(480, Math.round(1150 / pace));
+
+    const startPos = pvFrom.group.position.clone().add(new THREE.Vector3(0, 1.4, 0));
+    const impactPos = pvTo.group.position.clone().add(new THREE.Vector3(0, 1.1, 0));
+    const endPos = destTile ? new THREE.Vector3(destTile.x, destTile.y + 0.22, destTile.z) : pvTo.group.position.clone();
+
+    // Sculpted 3D Glowing Plasma Warhead Missile!
+    const missile = new THREE.Group();
+    const nose = new THREE.Mesh(
+      new THREE.ConeGeometry(0.32, 0.95, 12),
+      new THREE.MeshPhysicalMaterial({ color: 0xff5e00, emissive: 0xff2200, emissiveIntensity: 1.5, clearcoat: 0.9 })
+    );
+    nose.rotation.x = Math.PI / 2;
+    const tail = new THREE.Mesh(
+      new THREE.SphereGeometry(0.34, 12, 10),
+      new THREE.MeshBasicMaterial({ color: 0xffe600 })
+    );
+    tail.position.z = -0.5;
+    missile.add(nose, tail);
+    missile.position.copy(startPos);
+    this.scene.add(missile);
+
+    this.cinematicFocus = {
+      pos: impactPos.clone(),
+      startTime: performance.now(),
+      endTime: performance.now() + dur,
+      startYaw: this.userYaw,
+      dist: 12.0,
+      height: 5.2,
+      orbitRange: 0.9
+    };
+
+    let detonated = false;
+    const victimStart = pvTo.group.position.clone();
+    await new Promise((resolve) => {
+      this.activeAnimations.push({
+        startTime: performance.now(),
+        duration: dur,
+        update: (t) => {
+          if (t < 0.58) {
+            const p = t / 0.58;
+            const prev = missile.position.clone();
+            missile.position.lerpVectors(startPos, impactPos, p);
+            missile.position.y += Math.sin(p * Math.PI) * 5.2;
+            missile.lookAt(missile.position.clone().add(missile.position.clone().sub(prev)));
+          } else {
+            if (!detonated) {
+              detonated = true;
+              missile.visible = false;
+              pvTo.poseMode = 'hit';
+              this.triggerShake(0.65, 0.35);
+              this._spawnBurstAt(impactPos, 0xff5e00, 38);
+              this.spawn3DShockwave(victimStart, '#ff5e00');
+            }
+            const kp = (t - 0.58) / 0.42;
+            pvTo.group.position.lerpVectors(victimStart, endPos, kp);
+            pvTo.group.position.y += Math.sin(kp * Math.PI) * 2.2;
+            pvTo.group.rotation.z = Math.sin(kp * Math.PI) * 1.4;
+          }
+        },
+        done: () => {
+          this.scene.remove(missile);
+          pvTo.group.position.copy(endPos);
+          pvTo.group.rotation.z = 0;
+          pvTo.poseMode = 'idle';
           resolve();
         }
       });
