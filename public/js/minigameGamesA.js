@@ -327,6 +327,7 @@ export const GAMES_GROUP_A = {
             a.z -= nz * overlap * 0.5;
             b.x += nx * overlap * 0.5;
             b.z += nz * overlap * 0.5;
+            if (ctrl.areTeammates(a.pilot, b.pilot)) continue;
             const relV = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
             const baseImp = Math.max(13.5, relV * 1.55);
             const impOnB = baseImp * (a.turboTimer > 0 ? 1.55 : 1.0);
@@ -1917,11 +1918,12 @@ export const GAMES_GROUP_A = {
         ctrl._syncDropShadow(r.shadow, r.x, r.z, 0);
       });
 
-      // Pass Bomb on Contact!
+      // Pass Bomb on Contact (skip teammates in 2v2)!
       if (passCd <= 0) {
         for (let i = 0; i < racers.length; i++) {
           if (i === holderIdx) continue;
           const o = racers[i];
+          if (ctrl.areTeammates(holder.pilot, o.pilot)) continue;
           if (Math.hypot(o.x - holder.x, o.z - holder.z) < 1.9) {
             holderIdx = i;
             passCd = 0.62;

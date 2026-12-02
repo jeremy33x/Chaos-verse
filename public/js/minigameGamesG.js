@@ -1113,7 +1113,7 @@ export const GAMES_GROUP_G = {
           dz = v.dz;
           wantSpin = ctrl._consumeDash(w.pilot.id);
         } else {
-          const foe = warriors.find((o) => o !== w && o.alive);
+          const foe = warriors.find((o) => o !== w && o.alive && !ctrl.areTeammates(w.pilot, o.pilot));
           if (foe) {
             const ox = foe.x - w.x, oz = foe.z - w.z;
             const d = Math.max(0.1, Math.hypot(ox, oz));
@@ -1132,7 +1132,7 @@ export const GAMES_GROUP_G = {
           w.spinAnim = 0.28;
           sfx.boost();
           warriors.forEach((o) => {
-            if (o === w || !o.alive) return;
+            if (o === w || !o.alive || ctrl.areTeammates(w.pilot, o.pilot)) return;
             const od = Math.hypot(o.x - w.x, o.z - w.z);
             if (od > 0.01 && od < 3.1) {
               o.vx += ((o.x - w.x) / od) * 21;

@@ -1256,6 +1256,18 @@ export class ArcadeMinigameController {
     });
   }
 
+  areTeammates(a, b) {
+    if (!this.teamMode) return false;
+    const ia = typeof a === 'number' ? a : (a?.idx ?? a?.id);
+    const ib = typeof b === 'number' ? b : (b?.idx ?? b?.id);
+    if (ia == null || ib == null || ia === ib) return false;
+    const pa = this.allPilots?.[ia];
+    const pb = this.allPilots?.[ib];
+    const ta = pa?.teamId ?? (ia < 2 ? 0 : 1);
+    const tb = pb?.teamId ?? (ib < 2 ? 0 : 1);
+    return ta === tb;
+  }
+
   // ==================== LAUNCH & PRACTICE ====================
   start(gameId, allPlayers, localHumans, onSubmit, biome = 'tropical', teamMode = false) {
     this.practiceMode = false;

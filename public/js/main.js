@@ -501,6 +501,7 @@ const uiCallbacks = {
       const ultBtn = $('btn-unleash-ult');
       if (ultBtn) ultBtn.addEventListener('click', () => engine.requestUseUltimate());
 
+      const TARGETED_ITEMS = new Set(['FLUX_SIPHON', 'CRYO_SHACKLE', 'PLASMA_CANNON', 'WARP_SWAP', 'PHANTOM_CLAW']);
       itemBar.querySelectorAll('.item-chip').forEach((btn) => {
         btn.addEventListener('click', () => {
           const idx = Number(btn.dataset.itemIdx);
@@ -509,6 +510,8 @@ const uiCallbacks = {
             sfx.click();
             pendingPrecisionItemIdx = idx;
             $('precision-modal').classList.remove('hidden');
+          } else if (TARGETED_ITEMS.has(id)) {
+            openTargetPicker(idx, id);
           } else {
             engine.requestUseItem(idx);
           }
@@ -1299,6 +1302,7 @@ function returnToLobby() {
   duelUI.hide();
   $('tile-inspector').classList.add('hidden');
   $('precision-modal').classList.add('hidden');
+  $('target-modal')?.classList.add('hidden');
   $('shop-modal').classList.add('hidden');
   $('branch-modal').classList.add('hidden');
   $('star-modal').classList.add('hidden');
@@ -1976,20 +1980,32 @@ function renderOnlineRoom(room) {
 
   $('online-members-list').innerHTML = PLAYER_PRESETS.map((preset, slot) => {
     const member = room.members.find((m) => m.slot === slot);
+    const isMe = member && socket && member.socketId === socket.id;
+    const hatId = member ? (member.hat || 'NONE') : (preset.hat || 'NONE');
+    const hatLabel = HAT_OPTIONS.find((h) => h.id === hatId)?.label || '🎩 Hat';
     const label = member
       ? `${member.name}${member.socketId === room.hostId ? ' (HOST)' : ''}`
       : `${preset.defaultName} (AI Bot)`;
     const tag = member ? 'PILOT' : 'AI FILL';
+    const hatHtml = isMe
+      ? `<select class="online-hat-select" style="background:rgba(15,23,42,0.85); color:var(--gold); border:1px solid rgba(255,230,0,0.45); border-radius:8px; padding:3px 6px; font-size:11px; font-weight:800; cursor:pointer;">${HAT_OPTIONS.map((h) => `<option value="${h.id}" ${h.id === hatId ? 'selected' : ''}>${h.label}</option>`).join('')}</select>`
+      : `<span style="font-size:11px; color:var(--gold); font-weight:800;">${hatLabel}</span>`;
     return `
       <div class="pilot-row">
         <div class="pilot-row-top">
           <span class="pilot-dot" style="background:${preset.hex}; color:${preset.hex}"></span>
           <div style="flex:1; font-weight:800; font-size:13px; color:${member ? '#fff' : 'var(--muted)'}">${label}</div>
+          ${hatHtml}
           <span class="role-toggle ${member ? '' : 'bot'}" style="cursor:default; text-align:center;">${tag}</span>
         </div>
         <div class="pilot-passive-line"><strong>${preset.passiveName}:</strong> ${preset.passiveDesc}</div>
       </div>`;
   }).join('');
+
+  $('online-members-list').querySelector('.online-hat-select')?.addEventListener('change', (e) => {
+    sfx.click();
+    socket?.emit('room:set_hat', { hat: e.target.value });
+  });
 }
 
 $('btn-create-room').addEventListener('click', () => {
@@ -2000,7 +2016,7 @@ $('btn-create-room').addEventListener('click', () => {
   const name = $('online-name').value.trim() || 'NOVA';
   socket.emit(
     'room:create',
-    { name, maxRounds: 10, boardId: selectedBoardId, auraId: profile.equippedAura },
+    { name, maxRounds: 10, boardId: selectedBoardId, auraId: profile.equippedAura, hat: localConfig[0]?.hat || 'CROWN' },
     (res) => {
       if (res?.ok) renderOnlineRoom(res.room);
       else $('online-error').textContent = res?.error || 'Could not create room.';
@@ -2019,7 +2035,7 @@ $('btn-join-room').addEventListener('click', () => {
     $('online-error').textContent = 'Enter a 4-character room code.';
     return;
   }
-  socket.emit('room:join', { code, name, auraId: profile.equippedAura }, (res) => {
+  socket.emit('room:join', { code, name, auraId: profile.equippedAura, hat: localConfig[0]?.hat || 'CROWN' }, (res) => {
     if (res?.ok) renderOnlineRoom(res.room);
     else $('online-error').textContent = res?.error || 'Could not join room.';
   });
@@ -2129,6 +2145,67 @@ $('btn-precision-cancel').addEventListener('click', () => {
   sfx.click();
   pendingPrecisionItemIdx = null;
   $('precision-modal').classList.add('hidden');
+});
+
+let pendingTargetItemIdx = null;
+function openTargetPicker(itemIdx, itemId) {
+  const active = engine.getActivePlayer();
+  const it = ITEMS[itemId];
+  if (!active || !it) return;
+  const snap = engine.getSnapshot();
+  const requireStar = itemId === 'PHANTOM_CLAW';
+  const rivals = snap.players.filter(
+    (p) =>
+      p.id !== active.id &&
+      !(snap.teamMode && p.teamId === active.teamId) &&
+      (!requireStar || p.stars > 0)
+  );
+  if (rivals.length <= 1) {
+    engine.requestUseItem(itemIdx, null, rivals[0]?.id ?? null);
+    return;
+  }
+  sfx.click();
+  pendingTargetItemIdx = itemIdx;
+  if ($('target-badge')) {
+    $('target-badge').textContent = `${it.icon} ${it.name.toUpperCase()}`;
+    $('target-badge').style.color = it.color;
+    $('target-badge').style.borderColor = it.color;
+  }
+  if ($('target-title')) $('target-title').textContent = `PICK A TARGET FOR ${it.name.toUpperCase()}`;
+  if ($('target-desc')) $('target-desc').textContent = it.desc;
+  const grid = $('target-grid');
+  if (grid) {
+    grid.innerHTML = rivals
+      .map((r) => {
+        const dist = snap.starDistances?.[r.id];
+        const shieldTag = r.hasShield ? ' · 🛡️ SHIELDED' : '';
+        return `
+          <button class="shop-card" style="--item-color:${r.hex}; border-color:${r.hex};" data-target-pid="${r.id}">
+            <div class="shop-card-top">
+              <span style="color:${r.hex};">🎯 ${r.name}</span>
+              <span style="color:var(--gold);">★ ${r.stars} · ⚡ ${r.flux}</span>
+            </div>
+            <small>${typeof dist === 'number' && dist < 99 ? `★ ${dist} spaces from Star` : 'On Board'}${shieldTag}</small>
+          </button>`;
+      })
+      .join('');
+    grid.querySelectorAll('[data-target-pid]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tid = Number(btn.dataset.targetPid);
+        const idx = pendingTargetItemIdx;
+        pendingTargetItemIdx = null;
+        $('target-modal')?.classList.add('hidden');
+        if (idx != null) engine.requestUseItem(idx, null, tid);
+      });
+    });
+  }
+  $('target-modal')?.classList.remove('hidden');
+}
+
+$('btn-target-cancel')?.addEventListener('click', () => {
+  sfx.click();
+  pendingTargetItemIdx = null;
+  $('target-modal')?.classList.add('hidden');
 });
 
 document.querySelectorAll('.emote-btn').forEach((btn) => {
@@ -2721,7 +2798,7 @@ if (socket) {
     if (engine.turnIndex !== cmd.slot) return;
     if (cmd.action === 'ROLL') engine.requestRoll();
     else if (cmd.action === 'ULTIMATE') engine.requestUseUltimate();
-    else if (cmd.action === 'USE_ITEM') engine.requestUseItem(cmd.itemIndex, cmd.precisionValue || 5);
+    else if (cmd.action === 'USE_ITEM') engine.requestUseItem(cmd.itemIndex, cmd.precisionValue || 5, cmd.targetPlayerId ?? null);
     else if (cmd.action === 'BRANCH') engine.requestBranchChoice(cmd.targetTileId);
     else if (cmd.action === 'STAR') engine.requestStarDecision(Boolean(cmd.buy));
     else if (cmd.action === 'SHOP') engine.requestShopDecision(cmd.itemId || null);

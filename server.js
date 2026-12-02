@@ -160,6 +160,7 @@ function serializeRoom(room) {
       name: m.name,
       slot: m.slot,
       auraId: m.auraId || 'DEFAULT',
+      hat: m.hat || 'NONE',
       hex: SLOT_COLORS[m.slot].hex
     })),
     crowd: serializeCrowd(room)
@@ -586,7 +587,10 @@ io.on('connection', (socket) => {
   });
 
   // ==================== STANDARD ONLINE ROOMS ====================
-  socket.on('room:create', ({ name, maxRounds, boardId, auraId }, cb) => {
+  const VALID_HATS = ['NONE', 'CROWN', 'PARTY', 'TOPHAT', 'WIZARD', 'SHADES', 'VIKING', 'HALO'];
+  const DEFAULT_SLOT_HATS = ['CROWN', 'SHADES', 'PARTY', 'WIZARD'];
+
+  socket.on('room:create', ({ name, maxRounds, boardId, auraId, hat }, cb) => {
     // Clean up any auto-created couch room first
     if (socket.data.roomCode && rooms.has(socket.data.roomCode)) {
       const prev = rooms.get(socket.data.roomCode);
@@ -596,13 +600,14 @@ io.on('connection', (socket) => {
 
     const code = generateRoomCode();
     const cleanName = (name || 'NOVA').trim().slice(0, 12).toUpperCase() || 'NOVA';
+    const cleanHat = VALID_HATS.includes(hat) ? hat : DEFAULT_SLOT_HATS[0];
     const room = createRoomObject({
       code,
       hostId: socket.id,
       maxRounds,
       boardId,
       couchMode: false,
-      firstMember: { socketId: socket.id, name: cleanName, slot: 0, auraId: auraId || 'DEFAULT' }
+      firstMember: { socketId: socket.id, name: cleanName, slot: 0, auraId: auraId || 'DEFAULT', hat: cleanHat }
     });
     rooms.set(code, room);
     socket.join(code);
@@ -611,7 +616,7 @@ io.on('connection', (socket) => {
     if (cb) cb({ ok: true, room: serializeRoom(room) });
   });
 
-  socket.on('room:join', ({ code, name, auraId }, cb) => {
+  socket.on('room:join', ({ code, name, auraId, hat }, cb) => {
     const cleanCode = (code || '').trim().toUpperCase();
     const room = rooms.get(cleanCode);
     if (!room) {
@@ -631,8 +636,9 @@ io.on('connection', (socket) => {
     const slot = [0, 1, 2, 3].find((s) => !usedSlots.has(s));
     const fallback = SLOT_COLORS[slot].fallbackName;
     const cleanName = (name || fallback).trim().slice(0, 12).toUpperCase() || fallback;
+    const cleanHat = VALID_HATS.includes(hat) ? hat : (DEFAULT_SLOT_HATS[slot] || 'NONE');
 
-    room.members.push({ socketId: socket.id, name: cleanName, slot, auraId: auraId || 'DEFAULT' });
+    room.members.push({ socketId: socket.id, name: cleanName, slot, auraId: auraId || 'DEFAULT', hat: cleanHat });
     socket.join(cleanCode);
     socket.data.roomCode = cleanCode;
     socket.data.role = 'member';
@@ -645,6 +651,16 @@ io.on('connection', (socket) => {
       text: `${cleanName} docked into the lobby.`
     });
     if (cb) cb({ ok: true, room: snapshot });
+  });
+
+  socket.on('room:set_hat', ({ hat }) => {
+    const code = socket.data.roomCode;
+    const room = rooms.get(code);
+    if (!room || room.started || !VALID_HATS.includes(hat)) return;
+    const member = room.members.find((m) => m.socketId === socket.id);
+    if (!member) return;
+    member.hat = hat;
+    io.to(code).emit('room:update', serializeRoom(room));
   });
 
   socket.on('room:set_rounds', ({ maxRounds }) => {
@@ -714,6 +730,7 @@ io.on('connection', (socket) => {
         hex: preset.hex,
         shape: preset.shape,
         auraId: member ? member.auraId : 'DEFAULT',
+        hat: member ? (member.hat || DEFAULT_SLOT_HATS[idx]) : (DEFAULT_SLOT_HATS[idx] || 'NONE'),
         isBot: !member,
         socketId: member ? member.socketId : null
       };

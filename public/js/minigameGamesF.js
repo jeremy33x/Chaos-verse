@@ -856,7 +856,7 @@ export const GAMES_GROUP_F = {
             let best = null;
             let bestD = Infinity;
             boxers.forEach((o) => {
-              if (o === b) return;
+              if (o === b || ctrl.areTeammates(b.pilot, o.pilot)) return;
               const d = Math.hypot(o.x - b.x, o.z - b.z) * (o.dizzyTimer > 0 ? 0.5 : 1.0);
               if (d < bestD) { bestD = d; best = o; }
             });
@@ -887,7 +887,7 @@ export const GAMES_GROUP_F = {
           ctrl.scene.spawn3DShockwave({ x: b.x, y: 0.95, z: b.z }, b.pilot.hex);
           let landed = false;
           boxers.forEach((o) => {
-            if (o === b) return;
+            if (o === b || ctrl.areTeammates(b.pilot, o.pilot)) return;
             const od = Math.hypot(o.x - b.x, o.z - b.z);
             if (od > 0.01 && od < 2.95) {
               landed = true;

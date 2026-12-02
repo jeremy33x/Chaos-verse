@@ -437,6 +437,7 @@ export const GAMES_GROUP_E = {
           } else {
             for (const f of fighters) {
               if (!f.alive || f === b.owner || f.invuln > 0) continue;
+              if (b.owner && ctrl.areTeammates(b.owner.pilot, f.pilot)) continue;
               if (Math.hypot(f.x - b.x, f.z - b.z) < 1.25) {
                 f.hp -= 1;
                 f.invuln = 1.0;

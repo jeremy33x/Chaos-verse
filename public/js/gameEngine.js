@@ -827,7 +827,7 @@ export class GameEngine {
     } else if (action.type === 'ULTIMATE' && this.phase === 'WAIT_ROLL' && action.playerId === this.turnIndex) {
       this._executeUltimate(sid);
     } else if (action.type === 'USE_ITEM' && this.phase === 'WAIT_ROLL' && action.playerId === this.turnIndex) {
-      this._executeUseItem(action.itemIndex, action.precisionValue, sid);
+      this._executeUseItem(action.itemIndex, action.precisionValue, sid, action.targetPlayerId ?? null);
     } else if (action.type === 'ROLL' && this.phase === 'WAIT_ROLL' && action.playerId === this.turnIndex) {
       this._executeRoll(sid);
     } else if (action.type === 'BRANCH' && this.phase === 'WAIT_BRANCH' && this._pendingBranchResolver) {
@@ -939,15 +939,15 @@ export class GameEngine {
     }
   }
 
-  requestUseItem(itemIndex, precisionValue = null) {
+  requestUseItem(itemIndex, precisionValue = null, targetPlayerId = null) {
     if (this.phase !== 'WAIT_ROLL' || this.usedItemThisTurn || !this.canLocalControl()) return;
     const player = this.getActivePlayer();
     if (!player.items[itemIndex]) return;
 
     if (this.mode === 'online' && this.sendOnlineAction) {
-      this.sendOnlineAction({ type: 'USE_ITEM', playerId: this.turnIndex, itemIndex, precisionValue });
+      this.sendOnlineAction({ type: 'USE_ITEM', playerId: this.turnIndex, itemIndex, precisionValue, targetPlayerId });
     } else {
-      this._executeUseItem(itemIndex, precisionValue, this.sessionId);
+      this._executeUseItem(itemIndex, precisionValue, this.sessionId, targetPlayerId);
     }
   }
 
@@ -1171,12 +1171,20 @@ export class GameEngine {
     if (this.phase === 'WAIT_ROLL') this._executeRoll(sid);
   }
 
-  async _executeUseItem(itemIndex, precisionValue, sid) {
+  async _executeUseItem(itemIndex, precisionValue, sid, targetPlayerId = null) {
     if (this.phase !== 'WAIT_ROLL' || this.usedItemThisTurn) return;
     const player = this.getActivePlayer();
     const itemId = player.items[itemIndex];
     const item = ITEMS[itemId];
     if (!item) return;
+
+    const pickTarget = (rivals) => {
+      if (targetPlayerId != null) {
+        const chosen = rivals.find((r) => r.id === Number(targetPlayerId));
+        if (chosen) return chosen;
+      }
+      return rivals[0] || null;
+    };
 
     player.items.splice(itemIndex, 1);
     player.stats.chaosAndItems += 1;
@@ -1261,7 +1269,7 @@ export class GameEngine {
         const rivals = this.players
           .filter((p) => p.id !== player.id && !this._areTeammates(player, p))
           .sort((a, b) => b.flux - a.flux);
-        const target = rivals[0];
+        const target = pickTarget(rivals);
         if (!target) break;
         if (target.hasShield) {
           target.hasShield = false;
@@ -1288,7 +1296,7 @@ export class GameEngine {
               shortestDistance(this.board, a.tileId, this.starTileId) -
               shortestDistance(this.board, b.tileId, this.starTileId)
           );
-        const target = rivals[0];
+        const target = pickTarget(rivals);
         if (!target) break;
         if (target.hasShield) {
           target.hasShield = false;
@@ -1314,7 +1322,7 @@ export class GameEngine {
         const rivals = this.players
           .filter((p) => p.id !== player.id && !this._areTeammates(player, p))
           .sort((a, b) => b.stars - a.stars || b.flux - a.flux);
-        const target = rivals[0];
+        const target = pickTarget(rivals);
         if (!target) break;
         if (target.hasShield) {
           target.hasShield = false;
@@ -1371,7 +1379,7 @@ export class GameEngine {
               shortestDistance(this.board, a.tileId, this.starTileId) -
               shortestDistance(this.board, b.tileId, this.starTileId)
           );
-        const target = rivals[0];
+        const target = pickTarget(rivals);
         if (!target) break;
         const tmp = player.tileId;
         player.tileId = target.tileId;
@@ -1393,7 +1401,7 @@ export class GameEngine {
         const starRivals = this.players
           .filter((p) => p.id !== player.id && !this._areTeammates(player, p) && p.stars > 0)
           .sort((a, b) => b.stars - a.stars || b.flux - a.flux);
-        const target = starRivals[0];
+        const target = pickTarget(starRivals);
         if (!target) {
           this._addFlux(player, 12, player.tileId);
           this.ui.log(`🪝 No rival holds a Star — Star Siphon converted into +12⚡ Flux!`, '#ff00c8');
@@ -2201,7 +2209,7 @@ export class GameEngine {
         const rivals = this.players
           .filter((p) => p.id !== player.id && !this._areTeammates(player, p))
           .sort((a, b) => b.flux - a.flux);
-        const target = rivals[0];
+        const target = pickTarget(rivals);
         if (!target) break;
         if (target.hasShield) {
           target.hasShield = false;

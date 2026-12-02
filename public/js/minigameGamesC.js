@@ -629,6 +629,7 @@ export const GAMES_GROUP_C = {
         for (const t of tanks) {
           if (t.hp <= 0 || t.invuln > 0) continue;
           if (t.pilot.id === sh.ownerId && sh.life > 2.65) continue;
+          if (ctrl.areTeammates(sh.ownerId, t.pilot.id)) continue;
           if (Math.hypot(sh.x - t.x, sh.z - t.z) < 1.25) {
             t.hp -= 1;
             t.invuln = 1.0;
@@ -671,7 +672,7 @@ export const GAMES_GROUP_C = {
           dz = v.dz;
           wantFire = ctrl._consumeDash(t.pilot.id);
         } else {
-          const target = tanks.find((o) => o !== t && o.hp > 0);
+          const target = tanks.find((o) => o !== t && o.hp > 0 && !ctrl.areTeammates(t.pilot, o.pilot));
           if (target) {
             const ox = target.x - t.x, oz = target.z - t.z;
             const d = Math.max(0.1, Math.hypot(ox, oz));

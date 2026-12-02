@@ -422,7 +422,7 @@ export const GAMES_GROUP_B = {
             dz = (zoneZ - r.z) / distZ;
           } else {
             // Shove nearest rival inside the zone!
-            const rival = racers.find((o) => o !== r && Math.hypot(o.x - zoneX, o.z - zoneZ) < ZONE_R + 0.5);
+            const rival = racers.find((o) => o !== r && !ctrl.areTeammates(r.pilot, o.pilot) && Math.hypot(o.x - zoneX, o.z - zoneZ) < ZONE_R + 0.5);
             if (rival) {
               const rd = Math.max(0.1, Math.hypot(rival.x - r.x, rival.z - r.z));
               dx = (rival.x - r.x) / rd;
@@ -456,6 +456,7 @@ export const GAMES_GROUP_B = {
         for (let j = i + 1; j < racers.length; j++) {
           const a = racers[i];
           const b = racers[j];
+          if (ctrl.areTeammates(a.pilot, b.pilot)) continue;
           const dx = b.x - a.x;
           const dz = b.z - a.z;
           const d = Math.hypot(dx, dz);

@@ -944,11 +944,13 @@ function updateFromTvState(state) {
             `<button class="btn btn-ghost" style="padding:10px 6px; font-size:12px;" data-use-idx="${idx}" data-use-id="${it.id}">${it.icon} ${it.name}</button>`
         )
         .join('');
+      const TARGETED = new Set(['FLUX_SIPHON', 'CRYO_SHACKLE', 'PLASMA_CANNON', 'WARP_SWAP', 'PHANTOM_CLAW']);
       itemsBox.querySelectorAll('button').forEach((b) => {
         b.addEventListener('click', () => {
           buzz(18);
           const itemIndex = Number(b.dataset.useIdx);
-          if (b.dataset.useId === 'PRECISION_DIE') {
+          const itemId = b.dataset.useId;
+          if (itemId === 'PRECISION_DIE') {
             dynBox.classList.remove('hidden');
             dynBox.innerHTML = `
               <div class="field-label" style="margin-top:0; color:var(--gold); text-align:center;">🎯 PRECISION RIG — PICK ROLL (1–6)</div>
@@ -961,6 +963,33 @@ function updateFromTvState(state) {
               pb.addEventListener('click', () => {
                 buzz(22);
                 socket.emit('mobile:control', { action: 'USE_ITEM', itemIndex, precisionValue: Number(pb.dataset.prec) });
+                dynBox.classList.add('hidden');
+              });
+            });
+          } else if (TARGETED.has(itemId)) {
+            const needStar = itemId === 'PHANTOM_CLAW';
+            const rivals = (state.players || []).filter(
+              (p) => p.id !== mySlot && (!needStar || (p.stars || 0) > 0)
+            );
+            if (rivals.length <= 1) {
+              socket.emit('mobile:control', { action: 'USE_ITEM', itemIndex, targetPlayerId: rivals[0]?.id ?? null });
+              return;
+            }
+            dynBox.classList.remove('hidden');
+            dynBox.innerHTML = `
+              <div class="field-label" style="margin-top:0; color:#ff2a54; text-align:center;">🎯 CHOOSE TARGET</div>
+              <div style="display:grid; grid-template-columns:1fr; gap:6px; margin-bottom:8px;">
+                ${rivals
+                  .map(
+                    (r) =>
+                      `<button class="btn btn-ghost" style="border-color:${r.hex}; color:${r.hex}; padding:10px; font-size:13px;" data-tgt="${r.id}">🎯 ${r.name} (★${r.stars} · ⚡${r.flux}${r.hasShield ? ' · 🛡️' : ''})</button>`
+                  )
+                  .join('')}
+              </div>`;
+            dynBox.querySelectorAll('[data-tgt]').forEach((tb) => {
+              tb.addEventListener('click', () => {
+                buzz(24);
+                socket.emit('mobile:control', { action: 'USE_ITEM', itemIndex, targetPlayerId: Number(tb.dataset.tgt) });
                 dynBox.classList.add('hidden');
               });
             });
