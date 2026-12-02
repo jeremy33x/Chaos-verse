@@ -418,6 +418,23 @@ class SoundEngine {
     });
   }
 
+  victoryFanfare() {
+    // Console-style celebratory brassy synth triad + golden arpeggio flourish!
+    const seq = [
+      [523.25, 0.0, 0.14],
+      [659.25, 0.13, 0.14],
+      [783.99, 0.26, 0.16],
+      [1046.5, 0.42, 0.55],
+      [783.99, 0.42, 0.52],
+      [659.25, 0.42, 0.52],
+      [1318.5, 0.62, 0.45],
+      [1567.98, 0.78, 0.65]
+    ];
+    seq.forEach(([f, t, dur]) => {
+      this._tone(f, dur, 'triangle', 0.11, t);
+    });
+  }
+
   bossAlarm() {
     [180, 140, 180, 120].forEach((f, i) => {
       this._tone(f, 0.24, 'sawtooth', 0.12, i * 0.18, f * 0.85);

@@ -807,6 +807,28 @@ export const MINIGAME_ROSTER = [
     color: '#00ffea',
     controlMode: 'STICK',
     actionLabel: '⚡ FIRE / SHIELD'
+  },
+  {
+    id: 'COOP_PIZZA_RELAY',
+    title: 'BURGER ASSEMBLY RELAY (2v2)',
+    shortName: 'Burger Relay',
+    icon: '🍔',
+    subtitle: '2v2 CO-OP! Chef grills 3D burgers & passes over the counter while Server delivers HOT combos!',
+    badge: '2v2 · CO-OP',
+    color: '#f97316',
+    controlMode: 'STICK',
+    actionLabel: '💨 DASH'
+  },
+  {
+    id: 'COOP_BRIDGE_BUILD',
+    title: 'SKY-BRIDGE BUILDERS (2v2)',
+    shortName: 'Sky-Bridge 2v2',
+    icon: '🌉',
+    subtitle: '2v2 CO-OP! Haul glossy 3D LEGO bridge planks together — synced drops trigger ⚡ Double-Build (+2)!',
+    badge: '2v2 · CO-OP',
+    color: '#ffe600',
+    controlMode: 'STICK',
+    actionLabel: '💨 DASH'
   }
 ];
 

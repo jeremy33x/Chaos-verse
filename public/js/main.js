@@ -1104,6 +1104,7 @@ const uiCallbacks = {
 
     $('btn-play-again').classList.toggle('hidden', engine.mode !== 'local');
     $('btn-play-random-world')?.classList.toggle('hidden', engine.mode !== 'local');
+    sfx.victoryFanfare?.();
     $('victory-modal').classList.remove('hidden');
   }
 };
@@ -2390,7 +2391,7 @@ gamepad.onEvent((evt) => {
       ? count > 1
         ? `🎮 ${count} XBOX CONTROLLERS CONNECTED`
         : '🎮 XBOX CONTROLLER CONNECTED'
-      : '8 Worlds · 73 3D Mini-Games · FFA, 2v2 & 1v3';
+      : '8 Worlds · 75 3D Mini-Games · FFA, 2v2 & 1v3';
     if (evt.connected) {
       uiCallbacks.showBanner(count > 1 ? `🎮 ${count} CONTROLLERS CONNECTED!` : '🎮 CONTROLLER CONNECTED!', '#00ff9d');
     }

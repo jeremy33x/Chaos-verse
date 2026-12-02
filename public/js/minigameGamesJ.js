@@ -1,8 +1,10 @@
-// Chaos Verse — Full-Screen 3D WebGL Party Mini-Games (Group J: True 2v2 Cooperative Showdowns, Games 71–73)
+// Chaos Verse — Full-Screen 3D WebGL Party Mini-Games (Group J: True 2v2 Cooperative Showdowns, Games 71–75)
 // Genuine Partner Coordination Mechanics (Team Alpha [P0+P1] vs Team Omega [P2+P3])!
 // 71. COOP_TANDEM_ROW    — 🚣 Tandem Rapids Relay (2v2): Co-steer a 3D outrigger canoe & time synced paddle strokes for Turbo Surge!
 // 72. COOP_BOMB_PASS     — 🏀 Alley-Oop Streetball (2v2): Pass to your partner for a 2× Golden Alley-Oop Dunk on opposing 3D hoops!
 // 73. COOP_SHIELD_CANNON — 🛡️ Aegis & Cannon (2v2): Defend your Team Reactor — Shielder reflects meteors to overcharge Partner's Blaster!
+// 74. COOP_PIZZA_RELAY   — 🍔 Burger Assembly Relay (2v2): Chef cooks sizzling 3D Burgers & passes across the counter to Server!
+// 75. COOP_BRIDGE_BUILD  — 🌉 Sky-Bridge Builders (2v2): Team up hauling glossy 3D LEGO Bridge Planks across the sky canyon!
 
 import * as THREE from 'three';
 import { sfx } from './audio.js';
@@ -639,6 +641,376 @@ export const GAMES_GROUP_J = {
         });
         const winLabel = cores[0].pts >= cores[1].pts ? '🔵 TEAM ALPHA DEFENDED THE REACTOR!' : '🔴 TEAM OMEGA DEFENDED THE REACTOR!';
         ctrl._finishPartyMatch(scores, `🛡️ ${winLabel}`);
+      }
+    });
+  },
+
+  // ==================== 74. BURGER ASSEMBLY RELAY (2v2 CHEF & SERVER CO-OP) ====================
+  COOP_PIZZA_RELAY(ctrl) {
+    const DURATION = 32.0;
+    const W = 20.0;
+    const D = 14.0;
+    const pal = ctrl._mats();
+
+    ctrl.scene.enterMinigameStage({ x: 0, y: 17.2, z: 17.2 }, { x: 0, y: 0.8, z: 0.2 }, ctrl.allPilots);
+    ctrl._buildArenaFloor(W, D, pal, 'checker');
+    ctrl._buildStadiumBackdrop(18.0, pal);
+
+    // Center divider between Team Alpha Diner (left) & Team Omega Diner (right)
+    const centerWall = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.3, D), new THREE.MeshBasicMaterial({ color: 0xffe600 }));
+    centerWall.position.set(0, 0.65, 0);
+    ctrl.scene.minigameGroup.add(centerWall);
+
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.6 });
+    const grillMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.75, roughness: 0.3 });
+
+    const makeBurger3D = () => {
+      const g = new THREE.Group();
+      const bunBot = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.42, 0.16, 12), new THREE.MeshStandardMaterial({ color: 0xd97706 }));
+      const patty = new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.47, 0.14, 12), new THREE.MeshStandardMaterial({ color: 0x7c2d12 }));
+      patty.position.y = 0.14;
+      const cheese = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.06, 0.75), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+      cheese.position.y = 0.24;
+      const bunTop = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), new THREE.MeshStandardMaterial({ color: 0xea580c }));
+      bunTop.position.y = 0.26;
+      g.add(bunBot, patty, cheese, bunTop);
+      return g;
+    };
+
+    const kitchens = [0, 1].map((tid) => {
+      const cx = tid === 0 ? -5.0 : 5.0;
+      const col = tid === 0 ? 0x00e5ff : 0xff2a54;
+      // North Grill Station (Chef picks up sizzling burgers here)
+      const grill = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.9, 1.4), grillMat);
+      grill.position.set(cx, 0.45, -D / 2 + 1.1);
+      // Center Pass-Through Counter separating Chef (north) & Server (south)
+      const passCounter = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.85, 0.75), woodMat);
+      passCounter.position.set(cx, 0.42, -0.2);
+      const passGlow = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.12, 0.88), new THREE.MeshBasicMaterial({ color: col }));
+      passGlow.position.set(cx, 0.88, -0.2);
+      // 2 South Customer Tables (one lights up as active hungry order!)
+      const tables = [-2.3, 2.3].map((ox) => {
+        const tbl = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.85, 16), woodMat);
+        tbl.position.set(cx + ox, 0.42, D / 2 - 1.5);
+        const orderRing = new THREE.Mesh(
+          new THREE.TorusGeometry(1.22, 0.1, 8, 24),
+          new THREE.MeshBasicMaterial({ color: 0xffe600 })
+        );
+        orderRing.rotation.x = Math.PI / 2;
+        orderRing.position.set(cx + ox, 0.9, D / 2 - 1.5);
+        ctrl.scene.minigameGroup.add(tbl, orderRing);
+        return { x: cx + ox, z: D / 2 - 1.5, ring: orderRing };
+      });
+      ctrl.scene.minigameGroup.add(grill, passCounter, passGlow);
+
+      const counterBurger = makeBurger3D();
+      counterBurger.position.set(cx, 0.98, -0.2);
+      counterBurger.visible = false;
+      ctrl.scene.minigameGroup.add(counterBurger);
+
+      return {
+        tid, cx, col, grillX: cx, grillZ: -D / 2 + 1.4,
+        passX: cx, passZ: -0.2,
+        counterHasBurger: false,
+        counterAge: 0,
+        counterBurger,
+        tables,
+        activeTable: 0,
+        pts: 0
+      };
+    });
+
+    const staff = ctrl.allPilots.map((p, idx) => {
+      const tid = teamOf(idx);
+      const isChef = idx % 2 === 0;
+      const cx = tid === 0 ? -5.0 : 5.0;
+      const burger = makeBurger3D();
+      burger.visible = false;
+      ctrl.scene.minigameGroup.add(burger);
+      return {
+        pilot: p, idx, teamId: tid, isChef,
+        seatIdx: ctrl._humanSeatOf(p.id),
+        minX: tid === 0 ? -W / 2 + 0.9 : 0.9,
+        maxX: tid === 0 ? -0.9 : W / 2 - 0.9,
+        minZ: isChef ? -D / 2 + 2.1 : 0.9,
+        maxZ: isChef ? -1.2 : D / 2 - 2.3,
+        x: cx, z: isChef ? -3.2 : 2.6,
+        vx: 0, vz: 0, dashCd: 0, carrying: false, burger,
+        shadow: ctrl._createDropShadow(0.82)
+      };
+    });
+
+    showCoopBanner(ctrl, '🍔 2v2 DINER RELAY: CHEF GRILLS & PASSES OVER COUNTER → SERVER DELIVERS HOT!', '#ffe600');
+
+    let elapsed = 0;
+    ctrl._startWith3DCountdown((dt) => {
+      elapsed += dt;
+      kitchens.forEach((k) => {
+        if (k.counterHasBurger) {
+          k.counterAge += dt;
+          k.counterBurger.rotation.y += dt * 2.5;
+        }
+        k.tables.forEach((t, ti) => {
+          t.ring.visible = ti === k.activeTable;
+          if (t.ring.visible) t.ring.scale.setScalar(0.95 + Math.sin(elapsed * 8) * 0.12);
+        });
+      });
+
+      staff.forEach((s) => {
+        if (s.dashCd > 0) s.dashCd -= dt;
+        const k = kitchens[s.teamId];
+        let dx = 0, dz = 0, wantDash = false;
+
+        if (s.seatIdx !== -1) {
+          const v = ctrl._readHumanVector3D(s.pilot.id, s.seatIdx, s);
+          dx = v.dx; dz = v.dz; wantDash = ctrl._consumeDash(s.pilot.id);
+        } else if (s.isChef) {
+          const tx = s.carrying ? k.passX : k.grillX;
+          const tz = s.carrying ? -1.3 : k.grillZ + 0.9;
+          const d = Math.max(0.1, Math.hypot(tx - s.x, tz - s.z));
+          dx = (tx - s.x) / d; dz = (tz - s.z) / d;
+          if (d > 2.0 && s.dashCd <= 0) wantDash = true;
+        } else {
+          const tbl = k.tables[k.activeTable];
+          const tx = s.carrying ? tbl.x : k.passX;
+          const tz = s.carrying ? tbl.z - 1.1 : 1.0;
+          const d = Math.max(0.1, Math.hypot(tx - s.x, tz - s.z));
+          dx = (tx - s.x) / d; dz = (tz - s.z) / d;
+          if (d > 2.2 && s.dashCd <= 0) wantDash = true;
+        }
+
+        if (wantDash && s.dashCd <= 0) {
+          s.dashCd = 1.05;
+          const l = Math.max(0.1, Math.hypot(dx, dz));
+          s.vx += (dx / l) * 16.5; s.vz += (dz / l) * 16.5;
+          sfx.boost();
+        }
+
+        s.vx += dx * 32 * dt; s.vz += dz * 32 * dt;
+        s.vx *= Math.pow(0.08, dt); s.vz *= Math.pow(0.08, dt);
+        s.x = Math.max(s.minX, Math.min(s.maxX, s.x + s.vx * dt));
+        s.z = Math.max(s.minZ, Math.min(s.maxZ, s.z + s.vz * dt));
+
+        // Chef picks up burger from Grill & places onto Center Pass Counter!
+        if (s.isChef) {
+          if (!s.carrying && Math.hypot(s.x - k.grillX, s.z - (k.grillZ + 0.8)) < 1.95) {
+            s.carrying = true;
+            sfx.hop();
+            ctrl._spawnPopup(s.x, 2.3, s.z, '🍔 COOKED!', '#f97316');
+          } else if (s.carrying && !k.counterHasBurger && Math.hypot(s.x - k.passX, s.z - (-1.2)) < 1.75) {
+            s.carrying = false;
+            k.counterHasBurger = true;
+            k.counterAge = 0;
+            k.counterBurger.visible = true;
+            sfx.coin();
+            ctrl._spawnPopup(k.passX, 2.3, k.passZ, '🍽️ ORDER UP!', '#00ff9d');
+          }
+        } else {
+          // Server grabs from Pass Counter & serves active glowing Customer Booth!
+          const tbl = k.tables[k.activeTable];
+          if (!s.carrying && k.counterHasBurger && Math.hypot(s.x - k.passX, s.z - 1.0) < 1.75) {
+            s.carrying = true;
+            k.counterHasBurger = false;
+            k.counterBurger.visible = false;
+            s.hotBonus = k.counterAge < 2.4;
+            sfx.hop();
+          } else if (s.carrying && Math.hypot(s.x - tbl.x, s.z - (tbl.z - 1.0)) < 1.85) {
+            s.carrying = false;
+            const gain = s.hotBonus ? 30 : 20;
+            k.pts += gain;
+            k.activeTable = 1 - k.activeTable;
+            sfx.star();
+            ctrl.scene.spawn3DBurst({ x: tbl.x, y: 1.4, z: tbl.z }, 0xffe600, 22);
+            ctrl._spawnPopup(tbl.x, 2.6, tbl.z, s.hotBonus ? '🔥 HOT +30!' : '🍔 +20!', '#ffe600');
+          }
+        }
+
+        s.burger.visible = s.carrying;
+        if (s.carrying) s.burger.position.set(s.x, 1.95, s.z);
+        ctrl._syncMech3D(s, dt, 0.2);
+        ctrl._syncDropShadow(s.shadow, s.x, s.z, 0);
+      });
+
+      ctrl._updateLiveHUD(
+        DURATION - elapsed,
+        [
+          { name: '🔵 ALPHA DINER', hex: '#00e5ff', val: `🍔 ${kitchens[0].pts}` },
+          { name: '🔴 OMEGA DINER', hex: '#ff2a54', val: `🍔 ${kitchens[1].pts}` }
+        ]
+      );
+
+      if (elapsed >= DURATION) {
+        const maxP = Math.max(20, kitchens[0].pts, kitchens[1].pts);
+        const scores = new Map();
+        staff.forEach((s) => {
+          scores.set(s.pilot.id, Math.max(15, Math.min(100, Math.round((kitchens[s.teamId].pts / maxP) * 100))));
+        });
+        const winLabel = kitchens[0].pts >= kitchens[1].pts ? '🔵 TEAM ALPHA SERVED UP VICTORY!' : '🔴 TEAM OMEGA SERVED UP VICTORY!';
+        ctrl._finishPartyMatch(scores, `🍔 ${winLabel}`);
+      }
+    });
+  },
+
+  // ==================== 75. SKY-BRIDGE BUILDERS (2v2 LEGO PLANK CHASM RACE) ====================
+  COOP_BRIDGE_BUILD(ctrl) {
+    const DURATION = 32.0;
+    const PLANKS_TO_WIN = 12;
+    const pal = ctrl._mats();
+
+    ctrl.scene.enterMinigameStage({ x: 0, y: 17.0, z: 18.2 }, { x: 0, y: 0.6, z: -0.5 }, ctrl.allPilots);
+    ctrl._buildStadiumBackdrop(19.0, pal);
+
+    // South Starting Cliff + North Victory Cliff separated by a glowing Golden Sky Chasm!
+    const cliffMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 });
+    const southDeck = new THREE.Mesh(new THREE.BoxGeometry(20.0, 1.2, 7.2), cliffMat);
+    southDeck.position.set(0, -0.6, 4.8);
+    const northDeck = new THREE.Mesh(new THREE.BoxGeometry(20.0, 1.2, 4.2), cliffMat);
+    northDeck.position.set(0, -0.6, -7.8);
+    ctrl.scene.minigameGroup.add(southDeck, northDeck);
+
+    const teams = [0, 1].map((tid) => {
+      const cx = tid === 0 ? -5.0 : 5.0;
+      const col = tid === 0 ? 0x00e5ff : 0xff2a54;
+      const flag = createStar3D(1.1);
+      flag.position.set(cx, 1.5, -7.2);
+      const buildPad = new THREE.Mesh(
+        new THREE.BoxGeometry(3.2, 0.14, 1.8),
+        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.72 })
+      );
+      buildPad.position.set(cx, 0.08, 1.8);
+      ctrl.scene.minigameGroup.add(flag, buildPad);
+
+      // Pre-create 12 glossy LEGO-style Bridge Planks that snap into place across the chasm!
+      const plankMat = new THREE.MeshPhysicalMaterial({ color: col, emissive: col, emissiveIntensity: 0.25, roughness: 0.2, clearcoat: 0.9 });
+      const planks = [];
+      for (let i = 0; i < PLANKS_TO_WIN; i++) {
+        const pl = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.36, 0.62), plankMat);
+        pl.position.set(cx, -0.1, 0.9 - i * 0.62);
+        pl.visible = false;
+        ctrl.scene.minigameGroup.add(pl);
+        planks.push(pl);
+      }
+      return { tid, cx, col, flag, planks, built: 0, lastBuildAt: -9, supplyPads: [cx - 2.8, cx + 2.8] };
+    });
+
+    // Glowing Brick Supply Crates on the South Cliff!
+    const supplies = [];
+    teams.forEach((tm) => {
+      tm.supplyPads.forEach((sx) => {
+        const brick = new THREE.Mesh(
+          new THREE.BoxGeometry(1.15, 0.65, 0.75),
+          new THREE.MeshPhysicalMaterial({ color: 0xffe600, emissive: 0xd97706, emissiveIntensity: 0.45, clearcoat: 0.9 })
+        );
+        brick.position.set(sx, 0.55, 6.6);
+        ctrl.scene.minigameGroup.add(brick);
+        supplies.push({ tid: tm.tid, x: sx, z: 6.6, mesh: brick });
+      });
+    });
+
+    const builders = ctrl.allPilots.map((p, idx) => {
+      const tid = teamOf(idx);
+      const tm = teams[tid];
+      const brick = new THREE.Mesh(
+        new THREE.BoxGeometry(1.0, 0.45, 0.55),
+        new THREE.MeshPhysicalMaterial({ color: tm.col, emissive: tm.col, emissiveIntensity: 0.5, clearcoat: 0.9 })
+      );
+      brick.visible = false;
+      ctrl.scene.minigameGroup.add(brick);
+      return {
+        pilot: p, idx, teamId: tid, seatIdx: ctrl._humanSeatOf(p.id),
+        minX: tid === 0 ? -9.2 : 0.8,
+        maxX: tid === 0 ? -0.8 : 9.2,
+        x: tm.cx + (idx % 2 === 0 ? -1.8 : 1.8),
+        z: 4.5,
+        vx: 0, vz: 0, dashCd: 0, carrying: false, brick,
+        shadow: ctrl._createDropShadow(0.84)
+      };
+    });
+
+    showCoopBanner(ctrl, '🌉 2v2 BRIDGE BUILDERS: HAUL BRICKS TOGETHER FOR ⚡ DOUBLE-BUILD (+2 PLANKS)!', '#ffe600');
+
+    let elapsed = 0;
+    ctrl._startWith3DCountdown((dt) => {
+      elapsed += dt;
+      teams.forEach((tm) => { tm.flag.rotation.y += dt * 2.6; });
+      supplies.forEach((sp) => { sp.mesh.rotation.y += dt * 1.8; });
+
+      builders.forEach((b) => {
+        if (b.dashCd > 0) b.dashCd -= dt;
+        const tm = teams[b.teamId];
+        let dx = 0, dz = 0, wantDash = false;
+
+        if (b.seatIdx !== -1) {
+          const v = ctrl._readHumanVector3D(b.pilot.id, b.seatIdx, b);
+          dx = v.dx; dz = v.dz; wantDash = ctrl._consumeDash(b.pilot.id);
+        } else {
+          const mySup = supplies.filter((sp) => sp.tid === b.teamId)[b.idx % 2];
+          const tx = b.carrying ? tm.cx : mySup.x;
+          const tz = b.carrying ? 1.8 : mySup.z;
+          const d = Math.max(0.1, Math.hypot(tx - b.x, tz - b.z));
+          dx = (tx - b.x) / d; dz = (tz - b.z) / d;
+          if (d > 2.2 && b.dashCd <= 0) wantDash = true;
+        }
+
+        if (wantDash && b.dashCd <= 0) {
+          b.dashCd = 1.1;
+          const l = Math.max(0.1, Math.hypot(dx, dz));
+          b.vx += (dx / l) * 17.5; b.vz += (dz / l) * 17.5;
+          sfx.boost();
+          ctrl.scene.spawn3DShockwave({ x: b.x, y: 0.16, z: b.z }, b.pilot.hex);
+        }
+
+        b.vx += dx * 32 * dt; b.vz += dz * 32 * dt;
+        b.vx *= Math.pow(0.09, dt); b.vz *= Math.pow(0.09, dt);
+        b.x = Math.max(b.minX, Math.min(b.maxX, b.x + b.vx * dt));
+        b.z = Math.max(1.5, Math.min(7.8, b.z + b.vz * dt));
+
+        // Pick up brick from supply pad
+        if (!b.carrying) {
+          for (const sp of supplies) {
+            if (sp.tid === b.teamId && Math.hypot(b.x - sp.x, b.z - sp.z) < 1.55) {
+              b.carrying = true;
+              sfx.hop();
+              break;
+            }
+          }
+        } else if (Math.hypot(b.x - tm.cx, b.z - 1.8) < 2.0) {
+          // Slam brick onto the Sky-Bridge! Synced drop with partner = +2 DOUBLE BUILD!
+          b.carrying = false;
+          const isDouble = elapsed - tm.lastBuildAt < 0.85;
+          tm.lastBuildAt = elapsed;
+          const add = isDouble ? 2 : 1;
+          for (let k = 0; k < add && tm.built < PLANKS_TO_WIN; k++) {
+            tm.planks[tm.built].visible = true;
+            tm.built += 1;
+          }
+          sfx[isDouble ? 'star' : 'coin']();
+          ctrl.scene.spawn3DBurst({ x: tm.cx, y: 0.7, z: 0.9 - (tm.built - 1) * 0.62 }, isDouble ? 0xffe600 : tm.col, isDouble ? 24 : 14);
+          ctrl._spawnPopup(tm.cx, 2.4, 1.5, isDouble ? '⚡ DOUBLE BUILD +2!' : '🧱 +1 PLANK!', isDouble ? '#ffe600' : '#00ff9d');
+        }
+
+        b.brick.visible = b.carrying;
+        if (b.carrying) b.brick.position.set(b.x, 1.95, b.z);
+        ctrl._syncMech3D(b, dt, 0.2);
+        ctrl._syncDropShadow(b.shadow, b.x, b.z, 0);
+      });
+
+      ctrl._updateLiveHUD(
+        DURATION - elapsed,
+        [
+          { name: '🔵 ALPHA BRIDGE', hex: '#00e5ff', val: `🌉 ${teams[0].built}/${PLANKS_TO_WIN}` },
+          { name: '🔴 OMEGA BRIDGE', hex: '#ff2a54', val: `🌉 ${teams[1].built}/${PLANKS_TO_WIN}` }
+        ]
+      );
+
+      if (elapsed >= DURATION || teams[0].built >= PLANKS_TO_WIN || teams[1].built >= PLANKS_TO_WIN) {
+        const maxB = Math.max(1, teams[0].built, teams[1].built);
+        const scores = new Map();
+        builders.forEach((b) => {
+          scores.set(b.pilot.id, Math.max(20, Math.min(100, Math.round((teams[b.teamId].built / maxB) * 100))));
+        });
+        const winLabel = teams[0].built >= teams[1].built ? '🔵 TEAM ALPHA BRIDGED THE CHASM!' : '🔴 TEAM OMEGA BRIDGED THE CHASM!';
+        ctrl._finishPartyMatch(scores, `🌉 ${winLabel}`);
       }
     });
   }

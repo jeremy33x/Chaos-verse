@@ -268,6 +268,7 @@ function renderLobbyRemote(state) {
                <div style="display:flex; gap:5px; flex-wrap:wrap;">
                  <button class="ctrl-chip" style="border-color:var(--pink); color:#fff; background:rgba(255,42,84,0.3); padding:4px 9px; font-size:11px;" data-start-cup="5" data-cup-theme="ALL">🏆 5-Game Cup</button>
                  <button class="ctrl-chip" style="border-color:#ff2a54; color:#fff; background:rgba(255,42,84,0.38); padding:4px 9px; font-size:11px;" data-start-cup="5" data-cup-theme="BOSS">👑 1v3 Boss Cup</button>
+                 <button class="ctrl-chip" style="border-color:#00e5ff; color:#fff; background:rgba(0,229,255,0.28); padding:4px 9px; font-size:11px;" data-start-cup="5" data-cup-theme="COOP">🤝 2v2 Co-Op Cup</button>
                  <button class="ctrl-chip" style="border-color:#bd00ff; color:#fff; background:rgba(189,0,255,0.28); padding:4px 9px; font-size:11px;" data-start-cup="7" data-cup-theme="ALL">🏆 7-Game</button>
                  <button class="ctrl-chip" style="border-color:#f97316; color:#fff; background:rgba(249,115,22,0.25); padding:4px 9px; font-size:11px;" data-start-cup="5" data-cup-theme="BATTLE">⚔️ Battle</button>
                  <button class="ctrl-chip" style="border-color:#10b981; color:#fff; background:rgba(16,185,129,0.25); padding:4px 9px; font-size:11px;" data-start-cup="5" data-cup-theme="SPORTS">🎯 Sports</button>

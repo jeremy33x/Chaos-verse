@@ -1,4 +1,4 @@
-// Chaos Verse — Full-Screen 3D WebGL Party Mini-Game Engine (73 Distinct 3D Games · FFA, 2v2 Co-Op & 1v3 Boss!)
+// Chaos Verse — Full-Screen 3D WebGL Party Mini-Game Engine (75 Distinct 3D Games · FFA, 2v2 Co-Op & 1v3 Boss!)
 // Inspired by Mario Party, LEGO Party, Pummel Party & Jackbox Party Pack
 // Zero 2D Flash boxes · Procedural 3D Stadiums, Textures, Drop Shadows, Jump Physics & Multi-Controller Support!
 
