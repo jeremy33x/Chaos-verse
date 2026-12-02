@@ -579,10 +579,10 @@ export const GAMES_GROUP_H = {
     const pal = ctrl._mats();
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 23.5, z: 23.5 }, { x: 0, y: 0.4, z: 0 }, ctrl.allPilots);
-    ctrl._buildArenaFloor(W, D, pal, 'checker');
+    ctrl._buildArenaFloor(W, D, { ...pal, deck: 0xd6d3d1, deckAlt: 0xa8a29e, rim: 0x22c55e }, 'checker');
     ctrl._buildStadiumBackdrop(19.5, pal);
 
-    // Glowing Symmetric Neon Maze Walls (spacious passable corridors!)
+    // Royal Garden Sculpted Topiary Hedge-Maze Walls + Blooming Golden Flowers + Ivory Stone Archway!
     const walls = [
       { x: -6.4, z: -3.6, w: 0.85, d: 6.2 },
       { x: 6.4, z: -3.6, w: 0.85, d: 6.2 },
@@ -591,12 +591,32 @@ export const GAMES_GROUP_H = {
       { x: 0, z: -4.6, w: 6.0, d: 0.85 },
       { x: 0, z: 4.6, w: 6.0, d: 0.85 }
     ];
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, emissive: pal.rim, emissiveIntensity: 0.45, roughness: 0.3 });
+    const hedgeMat = new THREE.MeshPhysicalMaterial({ color: 0x15803d, roughness: 0.72, clearcoat: 0.25 });
+    const stoneTrim = new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.55 });
+    const flowerMat = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, emissive: 0xf59e0b, emissiveIntensity: 0.3, clearcoat: 0.9 });
     walls.forEach((wl) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(wl.w, 1.8, wl.d), wallMat);
-      m.position.set(wl.x, 0.9, wl.z);
-      ctrl.scene.minigameGroup.add(m);
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(wl.w + 0.18, 0.34, wl.d + 0.18), stoneTrim);
+      curb.position.set(wl.x, 0.17, wl.z);
+      const bush = new THREE.Mesh(new THREE.BoxGeometry(wl.w, 1.55, wl.d), hedgeMat);
+      bush.position.set(wl.x, 1.05, wl.z);
+      bush.castShadow = true;
+      ctrl.scene.minigameGroup.add(curb, bush);
+      const blossoms = wl.w > wl.d ? 3 : 3;
+      for (let f = -1; f <= 1; f++) {
+        const fl = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), flowerMat);
+        fl.position.set(wl.x + (wl.w > wl.d ? f * 1.9 : 0), 1.88, wl.z + (wl.d > wl.w ? f * 2.1 : 0));
+        ctrl.scene.minigameGroup.add(fl);
+      }
     });
+    // Grand Ivory Garden Stone Archway behind North edge
+    [-2.4, 2.4].forEach((ax) => {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 4.4, 12), stoneTrim);
+      col.position.set(ax, 2.2, -D / 2 - 0.95);
+      ctrl.scene.minigameGroup.add(col);
+    });
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.75, 1.15), stoneTrim);
+    lintel.position.set(0, 4.55, -D / 2 - 0.95);
+    ctrl.scene.minigameGroup.add(lintel);
 
     // Spawning Golden Vault Keys inside the Labyrinth!
     const keys = [];

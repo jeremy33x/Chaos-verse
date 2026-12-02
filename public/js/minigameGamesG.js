@@ -238,7 +238,23 @@ export const GAMES_GROUP_G = {
       new THREE.MeshStandardMaterial({ map: ctrl._makeFloorTexture('rings', 0x2b120e, 0x1c0a07, 0xff5500), roughness: 0.55 })
     );
     disc.position.y = -0.55;
-    ctrl.scene.minigameGroup.add(disc);
+    // Glowing Molten Magma Caldera Moat + Jagged Obsidian Crags around the back/side perimeter!
+    const lavaMoat = new THREE.Mesh(
+      new THREE.RingGeometry(ARENA_R - 0.1, ARENA_R + 6.5, 40),
+      new THREE.MeshBasicMaterial({ color: 0xff4500, side: THREE.DoubleSide })
+    );
+    lavaMoat.rotation.x = -Math.PI / 2;
+    lavaMoat.position.y = -0.95;
+    ctrl.scene.minigameGroup.add(disc, lavaMoat);
+    const obsidianMat = new THREE.MeshPhysicalMaterial({ color: 0x1e1b24, emissive: 0x9a3412, emissiveIntensity: 0.22, roughness: 0.45, clearcoat: 0.5, flatShading: true });
+    for (let c = 0; c < 7; c++) {
+      const ca = -Math.PI * 0.92 + (c / 6) * (Math.PI * 0.84);
+      const h = 3.2 + (c % 3) * 1.45;
+      const crag = new THREE.Mesh(new THREE.ConeGeometry(1.8 + (c % 2) * 0.5, h, 6), obsidianMat);
+      crag.position.set(Math.cos(ca) * (ARENA_R + 2.4), h * 0.42 - 0.8, Math.sin(ca) * (ARENA_R + 2.4));
+      crag.rotation.y = c * 0.9;
+      ctrl.scene.minigameGroup.add(crag);
+    }
 
     // 7 Glowing Magma Vent Fissures that Telegraph then Erupt!
     const vents = [

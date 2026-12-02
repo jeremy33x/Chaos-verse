@@ -24,12 +24,33 @@ export const GAMES_GROUP_C = {
     slope.receiveShadow = true;
     ctrl.scene.minigameGroup.add(slope);
 
-    // Glowing Side Snow-Barriers
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.9 });
-    [-W / 2 - 0.25, W / 2 + 0.25].forEach((wx) => {
+    // Alpine Ski Slalom Side Barriers, Red/Blue Slalom Gate Flags & Snow-Capped Evergreen Pines!
+    const wallMat = new THREE.MeshPhysicalMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.35, roughness: 0.2, clearcoat: 0.85 });
+    const pineGreen = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.72 });
+    const snowCap = new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, roughness: 0.28, clearcoat: 0.65 });
+    const woodTrunk = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.85 });
+    [-W / 2 - 0.25, W / 2 + 0.25].forEach((wx, sideIdx) => {
       const bar = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.9, D + 14), wallMat);
       bar.position.set(wx, 0.45, -3.0);
       ctrl.scene.minigameGroup.add(bar);
+      for (let gz = -13; gz <= 4; gz += 4.2) {
+        const isRed = (Math.abs(Math.round(gz)) + sideIdx) % 2 === 0;
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.2, 8), new THREE.MeshStandardMaterial({ color: isRed ? 0xef4444 : 0x2563eb }));
+        pole.position.set(wx * 0.96, 1.1, gz);
+        const pennant = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.55, 0.08), new THREE.MeshStandardMaterial({ color: isRed ? 0xef4444 : 0x2563eb }));
+        pennant.position.set(wx * 0.96 + (sideIdx === 0 ? -0.35 : 0.35), 1.85, gz);
+        ctrl.scene.minigameGroup.add(pole, pennant);
+      }
+      for (let pz = -14; pz <= 2; pz += 5.4) {
+        const px = wx + (sideIdx === 0 ? -2.0 : 2.0);
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 1.2, 8), woodTrunk);
+        trunk.position.set(px, 0.6, pz);
+        const b1 = new THREE.Mesh(new THREE.ConeGeometry(1.3, 2.2, 8), pineGreen);
+        b1.position.set(px, 2.1, pz);
+        const b2 = new THREE.Mesh(new THREE.ConeGeometry(0.92, 1.7, 8), snowCap);
+        b2.position.set(px, 3.25, pz);
+        ctrl.scene.minigameGroup.add(trunk, b1, b2);
+      }
     });
 
     const boulders = [];

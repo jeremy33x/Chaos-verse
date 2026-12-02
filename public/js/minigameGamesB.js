@@ -761,20 +761,40 @@ export const GAMES_GROUP_B = {
     ctrl.scene.enterMinigameStage({ x: 0, y: 6.2, z: 16.5 }, { x: 0, y: 3.6, z: -2.0 }, ctrl.allPilots);
     ctrl._buildStadiumBackdrop(15.0, pal);
 
-    // 3D Carnival Range Floor & Backdrop Wall
+    // Pirate Galleon Timber Deck + Tall Mast & Billowing Canvas Sail behind Target Wall!
+    const deckWood = ctrl._makeFloorPBR('wood', 0x92400e, 0x78350f, 0xd97706);
     const floor = new THREE.Mesh(
       new THREE.BoxGeometry(20, 0.8, 16),
-      new THREE.MeshStandardMaterial({ map: ctrl._makeFloorTexture('checker', pal.deck, pal.deckAlt, pal.rim), roughness: 0.4 })
+      new THREE.MeshStandardMaterial({ map: deckWood?.map || null, bumpMap: deckWood?.bumpMap || null, bumpScale: 0.06, color: 0xffffff, roughness: 0.62 })
     );
     floor.position.set(0, -0.4, 2);
     ctrl.scene.minigameGroup.add(floor);
 
     const wall = new THREE.Mesh(
       new THREE.BoxGeometry(RANGE_W + 2.5, RANGE_H + 2.0, 0.6),
-      new THREE.MeshStandardMaterial({ color: 0x111827, emissive: pal.rim, emissiveIntensity: 0.18, roughness: 0.5 })
+      new THREE.MeshPhysicalMaterial({ color: 0x0f172a, emissive: 0x0284c7, emissiveIntensity: 0.18, roughness: 0.35, clearcoat: 0.45 })
     );
     wall.position.set(0, RANGE_H / 2 + 0.5, -5.8);
-    ctrl.scene.minigameGroup.add(wall);
+    // Pirate Galleon Timber Mast, Crossbeam Yardarm, Canvas Sail & Wooden Gunwale Rails!
+    const mastMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.78 });
+    const sailMat = new THREE.MeshPhysicalMaterial({ color: 0xfef3c7, roughness: 0.55, clearcoat: 0.25 });
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.44, 13.5, 12), mastMat);
+    mast.position.set(0, 6.75, -6.55);
+    const yard = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 13.0, 10), mastMat);
+    yard.rotation.z = Math.PI / 2;
+    yard.position.set(0, 10.6, -6.45);
+    const sail = new THREE.Mesh(new THREE.BoxGeometry(11.6, 2.5, 0.18), sailMat);
+    sail.position.set(0, 9.6, -6.3);
+    const flag = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.1, 0.08), new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5 }));
+    flag.position.set(1.2, 12.8, -6.5);
+    ctrl.scene.minigameGroup.add(wall, mast, yard, sail, flag);
+    [-9.6, 9.6].forEach((rx) => {
+      const gunwale = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.05, 15.6), mastMat);
+      gunwale.position.set(rx, 0.52, 2.0);
+      const keg = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 1.0, 12), new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.7 }));
+      keg.position.set(rx * 0.88, 0.5, -3.4);
+      ctrl.scene.minigameGroup.add(gunwale, keg);
+    });
 
     // Place 4 Mechs + Swiveling 3D Plasma Turret Cannons at the firing line!
     const shooters = ctrl.allPilots.map((p, i) => {
@@ -1779,8 +1799,45 @@ export const GAMES_GROUP_B = {
     const pal = ctrl._mats();
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 7.2, z: 15.8 }, { x: 0, y: 1.6, z: 0 }, ctrl.allPilots);
-    ctrl._buildArenaFloor(20.0, 12.0, pal, 'rings');
+    ctrl._buildArenaFloor(20.0, 12.0, { ...pal, deck: 0xd99b56, deckAlt: 0xc4823e, rim: 0xf59e0b }, 'rings');
     ctrl._buildStadiumBackdrop(14.5, pal);
+
+    // Spaghetti-Western High-Noon Main Street: Timber Saloon Facade + Swinging Doors + Saguaro Cacti!
+    const saloonWood = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.78 });
+    const darkWood = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.82 });
+    const saloonSignMat = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, metalness: 0.55, roughness: 0.25, clearcoat: 0.7 });
+    const saloonWall = new THREE.Mesh(new THREE.BoxGeometry(10.5, 4.6, 1.4), saloonWood);
+    saloonWall.position.set(0, 2.3, -6.5);
+    const saloonRoof = new THREE.Mesh(new THREE.BoxGeometry(11.4, 1.15, 1.55), darkWood);
+    saloonRoof.position.set(0, 5.15, -6.45);
+    const saloonSign = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.85, 0.24), saloonSignMat);
+    saloonSign.position.set(0, 5.15, -5.65);
+    const awning = new THREE.Mesh(new THREE.BoxGeometry(11.0, 0.24, 2.2), darkWood);
+    awning.rotation.x = 0.2;
+    awning.position.set(0, 3.25, -5.2);
+    const doorL = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.75, 0.16), darkWood);
+    doorL.position.set(-0.62, 1.25, -5.75);
+    const doorR = doorL.clone();
+    doorR.position.x = 0.62;
+    ctrl.scene.minigameGroup.add(saloonWall, saloonRoof, saloonSign, awning, doorL, doorR);
+    // 3D Saguaro Cacti with classic outstretched arms flanking the dusty street!
+    const cactusMat = new THREE.MeshPhysicalMaterial({ color: 0x15803d, roughness: 0.55, clearcoat: 0.3 });
+    [[-8.2, -4.8], [8.2, -4.8], [-9.2, -1.2], [9.2, -1.2]].forEach(([cx, cz]) => {
+      const cac = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 3.2, 10), cactusMat);
+      trunk.position.y = 1.6;
+      const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 1.15, 8), cactusMat);
+      armL.position.set(-0.56, 2.1, 0);
+      const bridgeL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.28, 0.28), cactusMat);
+      bridgeL.position.set(-0.34, 1.65, 0);
+      const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.22, 1.0, 8), cactusMat);
+      armR.position.set(0.54, 1.75, 0);
+      const bridgeR = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.28, 0.28), cactusMat);
+      bridgeR.position.set(0.34, 1.35, 0);
+      cac.add(trunk, armL, bridgeL, armR, bridgeR);
+      cac.position.set(cx, 0, cz);
+      ctrl.scene.minigameGroup.add(cac);
+    });
 
     // 4 Contestants lined up in dramatic standoff pose
     const duelists = ctrl.allPilots.map((p, i) => {

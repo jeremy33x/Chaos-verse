@@ -462,7 +462,37 @@ export const GAMES_GROUP_D = {
     const pal = ctrl._mats();
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 23.5, z: 22.5 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
-    ctrl._buildArenaFloor(SIZE, SIZE, { ...pal, deck: 0x0f172a, deckAlt: 0x1e293b, rim: 0x38bdf8 }, 'rings');
+    // Scratched Clearcoat Ice Hockey Rink Surface + Red/Blue Zone Lines + Frosted Plexiglass Dasher Boards!
+    const icePbr = ctrl._makeFloorPBR('ice', 0xe0f2fe, 0xbae6fd, 0x38bdf8);
+    const rinkDeck = new THREE.Mesh(
+      new THREE.BoxGeometry(SIZE, 1.0, SIZE),
+      new THREE.MeshPhysicalMaterial({ map: icePbr?.map || null, bumpMap: icePbr?.bumpMap || null, bumpScale: 0.05, roughness: 0.14, clearcoat: 1.0, clearcoatRoughness: 0.08 })
+    );
+    rinkDeck.position.y = -0.5;
+    rinkDeck.receiveShadow = true;
+    const redLine = new THREE.Mesh(new THREE.BoxGeometry(SIZE - 0.6, 0.03, 0.26), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+    redLine.position.y = 0.025;
+    const blue1 = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.03, SIZE - 0.6), new THREE.MeshBasicMaterial({ color: 0x2563eb }));
+    blue1.position.set(0, 0.025, 0);
+    const faceoff = new THREE.Mesh(new THREE.RingGeometry(2.6, 2.88, 36), new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide }));
+    faceoff.rotation.x = -Math.PI / 2;
+    faceoff.position.y = 0.03;
+    ctrl.scene.minigameGroup.add(rinkDeck, redLine, blue1, faceoff);
+    // Frosted Plexiglass Rink Dasher Walls along North/East/West perimeters
+    const dasherMat = new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, roughness: 0.22, clearcoat: 0.85 });
+    const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.28, roughness: 0.08, clearcoat: 1.0 });
+    const northBoard = new THREE.Mesh(new THREE.BoxGeometry(SIZE + 0.6, 0.72, 0.36), dasherMat);
+    northBoard.position.set(0, 0.36, -SIZE / 2 - 0.18);
+    const northGlass = new THREE.Mesh(new THREE.BoxGeometry(SIZE + 0.6, 1.35, 0.12), glassMat);
+    northGlass.position.set(0, 1.38, -SIZE / 2 - 0.18);
+    ctrl.scene.minigameGroup.add(northBoard, northGlass);
+    [-SIZE / 2 - 0.18, SIZE / 2 + 0.18].forEach((sx) => {
+      const sideBoard = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.72, SIZE + 0.4), dasherMat);
+      sideBoard.position.set(sx, 0.36, 0);
+      const sideGlass = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.35, SIZE + 0.4), glassMat);
+      sideGlass.position.set(sx, 1.38, 0);
+      ctrl.scene.minigameGroup.add(sideBoard, sideGlass);
+    });
     ctrl._buildStadiumBackdrop(18.5, pal);
 
     // 4 Side Goals (0=North, 1=East, 2=South, 3=West) colored to each pilot!
@@ -644,8 +674,21 @@ export const GAMES_GROUP_D = {
     const pal = ctrl._mats();
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 8.5, z: 16.5 }, { x: 0, y: 3.4, z: 0 }, ctrl.allPilots);
-    ctrl._buildArenaFloor(19.0, 10.0, pal, 'rings');
+    ctrl._buildArenaFloor(19.0, 10.0, { ...pal, deck: 0x334155, deckAlt: 0x1e293b, rim: 0xfacc15 }, 'rings');
     ctrl._buildStadiumBackdrop(14.5, pal);
+
+    // NASA Space Launchpad Complex: Red-Steel Lattice Gantry Towers + White Spherical Fuel Tanks!
+    const gantryMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.42, metalness: 0.58 });
+    const tankWhite = new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, roughness: 0.2, clearcoat: 0.88 });
+    [-8.2, 8.2].forEach((gx) => {
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(1.15, 7.6, 1.15), gantryMat);
+      tower.position.set(gx, 3.8, -4.1);
+      const sphere = new THREE.Mesh(new THREE.SphereGeometry(1.35, 16, 14), tankWhite);
+      sphere.position.set(gx * 1.06, 1.35, -1.8);
+      const cross = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.25, 0.35), gantryMat);
+      cross.position.set(gx - Math.sign(gx) * 1.2, 5.4, -3.6);
+      ctrl.scene.minigameGroup.add(tower, sphere, cross);
+    });
 
     const pilots = ctrl.allPilots.map((p, i) => {
       const px = (i - 1.5) * 4.0;
@@ -759,13 +802,26 @@ export const GAMES_GROUP_D = {
     ctrl.scene.enterMinigameStage({ x: 0, y: 6.2, z: 18.8 }, { x: 0, y: 4.8, z: 0 }, ctrl.allPilots);
     ctrl._buildStadiumBackdrop(15.5, pal);
 
-    // Angled Glowing Backboard + Peg Matrix!
+    // Game-Show Plinko Cabinet Frame + Illuminated Gold Marquee Crown + Warm Carnival Bulbs!
     const boardMesh = new THREE.Mesh(
       new THREE.BoxGeometry(W + 1.2, TOP_Y + 1.8, 0.5),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a, emissive: pal.rim, emissiveIntensity: 0.16, roughness: 0.4 })
+      new THREE.MeshPhysicalMaterial({ color: 0x0f172a, emissive: pal.rim, emissiveIntensity: 0.16, roughness: 0.3, clearcoat: 0.7 })
     );
     boardMesh.position.set(0, TOP_Y / 2 + 0.5, -0.6);
-    ctrl.scene.minigameGroup.add(boardMesh);
+    const goldFrame = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, metalness: 0.85, roughness: 0.18, clearcoat: 1.0 });
+    const header = new THREE.Mesh(new THREE.BoxGeometry(W + 2.2, 1.15, 0.9), goldFrame);
+    header.position.set(0, TOP_Y + 1.55, -0.45);
+    ctrl.scene.minigameGroup.add(boardMesh, header);
+    [-W / 2 - 0.85, W / 2 + 0.85].forEach((sx) => {
+      const sidePillar = new THREE.Mesh(new THREE.BoxGeometry(0.65, TOP_Y + 2.4, 0.9), goldFrame);
+      sidePillar.position.set(sx, TOP_Y / 2 + 0.65, -0.45);
+      ctrl.scene.minigameGroup.add(sidePillar);
+    });
+    for (let bx = -7.0; bx <= 7.0; bx += 1.4) {
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      bulb.position.set(bx, TOP_Y + 1.55, 0.08);
+      ctrl.scene.minigameGroup.add(bulb);
+    }
 
     const pegs = [];
     const pegMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, emissive: 0x00e5ff, emissiveIntensity: 0.8 });
@@ -1076,18 +1132,42 @@ export const GAMES_GROUP_D = {
     ctrl.scene.enterMinigameStage({ x: 0, y: 17.5, z: 18.0 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
     ctrl._buildStadiumBackdrop(15.0, pal);
 
-    // Sparkling Water Lagoon + Wooden Pier
+    // Sparkling Clearcoat Water Lagoon + Wooden Timber Pier + Red/White Striped Harbor Lighthouse!
     const water = new THREE.Mesh(
       new THREE.BoxGeometry(W, 0.5, D),
-      new THREE.MeshStandardMaterial({ color: 0x0284c7, emissive: 0x0369a1, emissiveIntensity: 0.4, roughness: 0.2 })
+      new THREE.MeshPhysicalMaterial({ color: 0x0284c7, emissive: 0x0369a1, emissiveIntensity: 0.25, roughness: 0.08, clearcoat: 1.0 })
     );
     water.position.set(0, -0.35, -1.2);
+    const pierWood = ctrl._makeFloorPBR('wood', 0x92400e, 0x78350f, 0xd97706);
     const pier = new THREE.Mesh(
       new THREE.BoxGeometry(W, 0.7, 3.2),
-      new THREE.MeshStandardMaterial({ color: 0x8d5524, roughness: 0.75 })
+      new THREE.MeshStandardMaterial({ map: pierWood?.map || null, bumpMap: pierWood?.bumpMap || null, bumpScale: 0.06, color: 0xffffff, roughness: 0.7 })
     );
     pier.position.set(0, 0.1, 6.4);
     ctrl.scene.minigameGroup.add(water, pier);
+    // Wooden Harbor Bollards & Pilings along the pier edge
+    const postWood = new THREE.MeshStandardMaterial({ color: 0x5c3415, roughness: 0.85 });
+    for (let px = -8.5; px <= 8.5; px += 4.25) {
+      const piling = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 1.3, 10), postWood);
+      piling.position.set(px, 0.65, 4.95);
+      ctrl.scene.minigameGroup.add(piling);
+    }
+    // Red-and-White Striped Coastal Lighthouse on Rocky Outcrop behind the lagoon!
+    const lh = new THREE.Group();
+    const rock = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.8, 1.2, 12), new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.88 }));
+    rock.position.y = 0.2;
+    const lhRed = new THREE.MeshPhysicalMaterial({ color: 0xef4444, roughness: 0.3, clearcoat: 0.75 });
+    const lhWht = new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, roughness: 0.28, clearcoat: 0.75 });
+    const t1 = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.35, 1.8, 14), lhRed); t1.position.y = 1.6;
+    const t2 = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, 1.8, 14), lhWht); t2.position.y = 3.4;
+    const t3 = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.9, 1.5, 14), lhRed); t3.position.y = 5.05;
+    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.95, 12), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+    lamp.position.y = 6.2;
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.82, 0.95, 12), lhRed);
+    roof.position.y = 7.1;
+    lh.add(rock, t1, t2, t3, lamp, roof);
+    lh.position.set(-7.2, 0, -9.2);
+    ctrl.scene.minigameGroup.add(lh);
 
     // 4 Anglers on the Pier controlling glowing 3D Bobbers across the pool!
     const anglers = ctrl.allPilots.map((p, i) => {

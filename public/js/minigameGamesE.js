@@ -250,8 +250,29 @@ export const GAMES_GROUP_E = {
     const pal = ctrl._mats();
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 22.5, z: 23.0 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
-    ctrl._buildArenaFloor(W, D, pal, 'court');
+    ctrl._buildArenaFloor(W, D, { ...pal, deck: 0xd99b52, deckAlt: 0xc2813d, rim: 0xef4444 }, 'court');
     ctrl._buildStadiumBackdrop(19.0, pal);
+
+    // School Gymnasium Court Lines + 3-Tier Wooden Bleachers + Overhead Gym Scoreboard!
+    const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const midLine = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.03, D - 0.6), lineMat);
+    midLine.position.y = 0.03;
+    const midCircle = new THREE.Mesh(new THREE.RingGeometry(2.8, 3.04, 36), new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide }));
+    midCircle.rotation.x = -Math.PI / 2;
+    midCircle.position.y = 0.035;
+    ctrl.scene.minigameGroup.add(midLine, midCircle);
+    const benchWood = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.65 });
+    const metalFrame = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.35 });
+    for (let tier = 0; tier < 3; tier++) {
+      const bench = new THREE.Mesh(new THREE.BoxGeometry(W - 3.0, 0.28, 0.85), benchWood);
+      bench.position.set(0, 0.65 + tier * 0.85, -D / 2 - 1.15 - tier * 0.95);
+      const riser = new THREE.Mesh(new THREE.BoxGeometry(W - 3.4, 0.5, 0.14), metalFrame);
+      riser.position.set(0, 0.35 + tier * 0.85, -D / 2 - 0.82 - tier * 0.95);
+      ctrl.scene.minigameGroup.add(bench, riser);
+    }
+    const scoreBox = new THREE.Mesh(new THREE.BoxGeometry(6.2, 2.2, 0.55), new THREE.MeshPhysicalMaterial({ color: 0x0f172a, emissive: 0xef4444, emissiveIntensity: 0.25, clearcoat: 0.8 }));
+    scoreBox.position.set(0, 5.1, -D / 2 - 3.2);
+    ctrl.scene.minigameGroup.add(scoreBox);
 
     const fighters = ctrl.allPilots.map((p, i) => {
       const a = (i / Math.max(1, ctrl.allPilots.length)) * Math.PI * 2 + Math.PI / 4;
@@ -889,8 +910,31 @@ export const GAMES_GROUP_E = {
     const pal = ctrl._mats();
 
     ctrl.scene.enterMinigameStage({ x: 0, y: 8.5, z: 16.8 }, { x: 0, y: 3.0, z: 0 }, ctrl.allPilots);
-    ctrl._buildArenaFloor(19.0, 10.0, pal, 'rings');
+    ctrl._buildArenaFloor(19.0, 10.0, { ...pal, deck: 0xdc2626, deckAlt: 0xfef3c7, rim: 0xfacc15 }, 'rings');
     ctrl._buildStadiumBackdrop(15.0, pal);
+
+    // Circus Big-Top Ring Poles & Colorful Triangular Carnival Bunting Banner!
+    const circusPoleMat = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, metalness: 0.78, roughness: 0.22, clearcoat: 0.9 });
+    [-8.6, 8.6].forEach((px) => {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 7.2, 12), circusPoleMat);
+      pole.position.set(px, 3.6, -4.4);
+      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 10), new THREE.MeshPhysicalMaterial({ color: 0xef4444, clearcoat: 1.0 }));
+      finial.position.set(px, 7.35, -4.4);
+      ctrl.scene.minigameGroup.add(pole, finial);
+    });
+    const buntCols = [0xef4444, 0xfacc15, 0x00e5ff, 0xec4899, 0x10b981];
+    for (let bi = 0; bi < 13; bi++) {
+      const frac = bi / 12;
+      const bx = -7.8 + frac * 15.6;
+      const sag = Math.sin(frac * Math.PI) * 1.15;
+      const flag = new THREE.Mesh(
+        new THREE.ConeGeometry(0.55, 1.05, 3),
+        new THREE.MeshPhysicalMaterial({ color: buntCols[bi % buntCols.length], roughness: 0.28, clearcoat: 0.75 })
+      );
+      flag.rotation.x = Math.PI;
+      flag.position.set(bx, 6.45 - sag, -4.35);
+      ctrl.scene.minigameGroup.add(flag);
+    }
 
     const pumpers = ctrl.allPilots.map((p, i) => {
       const px = (i - 1.5) * 4.1;

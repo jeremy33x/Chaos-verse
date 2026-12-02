@@ -1956,10 +1956,29 @@ export const GAMES_GROUP_A = {
 
     const backdrop = new THREE.Mesh(
       new THREE.BoxGeometry(16.5, 6.2, 0.45),
-      new THREE.MeshStandardMaterial({ color: 0x1e103d, emissive: 0x6d28d9, emissiveIntensity: 0.48, roughness: 0.35 })
+      new THREE.MeshPhysicalMaterial({ color: 0x1e103d, emissive: 0x6d28d9, emissiveIntensity: 0.45, roughness: 0.25, clearcoat: 0.8 })
     );
     backdrop.position.set(0, 3.6, -5.2);
-    ctrl.scene.minigameGroup.add(backdrop);
+    // Gold Game-Show Marquee Frame + Warm Studio Bulbs + Flanking Neon Quiz Columns!
+    const marqueeMat = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, metalness: 0.85, roughness: 0.18, clearcoat: 1.0 });
+    const topArch = new THREE.Mesh(new THREE.BoxGeometry(17.4, 0.55, 0.72), marqueeMat);
+    topArch.position.set(0, 6.85, -5.15);
+    const botArch = topArch.clone();
+    botArch.position.y = 0.45;
+    ctrl.scene.minigameGroup.add(backdrop, topArch, botArch);
+    for (let bx = -7.5; bx <= 7.5; bx += 1.5) {
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      bulb.position.set(bx, 6.85, -4.75);
+      ctrl.scene.minigameGroup.add(bulb);
+    }
+    [-8.6, 8.6].forEach((cx) => {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.52, 7.2, 14), marqueeMat);
+      col.position.set(cx, 3.6, -5.0);
+      const glow = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.08, 8, 18), new THREE.MeshBasicMaterial({ color: 0x00e5ff }));
+      glow.rotation.x = Math.PI / 2;
+      glow.position.set(cx, 5.4, -5.0);
+      ctrl.scene.minigameGroup.add(col, glow);
+    });
 
     // Animated Studio Spotlight Cones
     const spotCones = [-5, 0, 5].map((sx, idx) => {
