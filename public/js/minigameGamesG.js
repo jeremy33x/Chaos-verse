@@ -226,11 +226,11 @@ export const GAMES_GROUP_G = {
   // ==================== 50. MAGMA GEYSER HOP (Mario Party / LEGO Party Erupting Vents!) ====================
   VOLCANO_JUMP(ctrl) {
     const DURATION = 20.0;
-    const ARENA_R = 10.0;
+    const ARENA_R = 13.0;
     const pal = ctrl._mats();
 
-    ctrl.scene.enterMinigameStage({ x: 0, y: 18.0, z: 18.8 }, { x: 0, y: 0.6, z: 0 }, ctrl.allPilots);
-    ctrl._buildStadiumBackdrop(15.0, pal);
+    ctrl.scene.enterMinigameStage({ x: 0, y: 21.0, z: 22.0 }, { x: 0, y: 0.6, z: 0 }, ctrl.allPilots);
+    ctrl._buildStadiumBackdrop(17.5, pal);
 
     const disc = new THREE.Mesh(
       new THREE.CylinderGeometry(ARENA_R, ARENA_R * 0.94, 1.1, 36),
@@ -412,13 +412,13 @@ export const GAMES_GROUP_G = {
   // ==================== 51. ALIEN TRACTOR-BEAM DODGE (Mario Party / Pummel UFO Abduction!) ====================
   UFO_ABDUCTION(ctrl) {
     const DURATION = 20.0;
-    const W = 18.0;
-    const D = 14.0;
+    const W = 25.0;
+    const D = 19.0;
     const pal = ctrl._mats();
 
-    ctrl.scene.enterMinigameStage({ x: 0, y: 18.5, z: 18.5 }, { x: 0, y: 0.6, z: 0 }, ctrl.allPilots);
+    ctrl.scene.enterMinigameStage({ x: 0, y: 22.5, z: 23.0 }, { x: 0, y: 0.6, z: 0 }, ctrl.allPilots);
     ctrl._buildArenaFloor(W, D, pal, 'rings');
-    ctrl._buildStadiumBackdrop(15.0, pal);
+    ctrl._buildStadiumBackdrop(19.0, pal);
 
     // 3 Hovering Neon 3D UFO Saucers sweeping green Tractor Beams!
     const ufos = [0, 1, 2].map((i) => {
@@ -796,11 +796,11 @@ export const GAMES_GROUP_G = {
   // ==================== 54. GLADIATOR SWORD-SPIN RING (Mario Party / Pummel Melee Ring-Out!) ====================
   SUMO_BLADE(ctrl) {
     const DURATION = 20.0;
-    const ARENA_R = 9.4;
+    const ARENA_R = 12.6;
     const pal = ctrl._mats();
 
-    ctrl.scene.enterMinigameStage({ x: 0, y: 17.5, z: 18.2 }, { x: 0, y: 0.4, z: 0 }, ctrl.allPilots);
-    ctrl._buildStadiumBackdrop(15.0, pal);
+    ctrl.scene.enterMinigameStage({ x: 0, y: 20.5, z: 21.5 }, { x: 0, y: 0.4, z: 0 }, ctrl.allPilots);
+    ctrl._buildStadiumBackdrop(17.5, pal);
 
     const disc = new THREE.Mesh(
       new THREE.CylinderGeometry(ARENA_R, ARENA_R * 0.9, 1.1, 36),
@@ -945,13 +945,13 @@ export const GAMES_GROUP_G = {
   // ==================== 55. CYBER-FREEWAY CROSSY DASH (Mario Party / LEGO Frogger Crossing!) ====================
   TRAFFIC_FROGGER(ctrl) {
     const DURATION = 22.0;
-    const W = 19.0;
-    const D = 15.0;
+    const W = 25.0;
+    const D = 19.0;
     const pal = ctrl._mats();
 
-    ctrl.scene.enterMinigameStage({ x: 0, y: 18.5, z: 18.8 }, { x: 0, y: 0.4, z: 0 }, ctrl.allPilots);
-    ctrl._buildArenaFloor(W, D, { ...pal, deck: 0x1e293b, deckAlt: 0x0f172a, rim: 0xffe600 }, 'checker');
-    ctrl._buildStadiumBackdrop(15.5, pal);
+    ctrl.scene.enterMinigameStage({ x: 0, y: 22.5, z: 23.0 }, { x: 0, y: 0.4, z: 0 }, ctrl.allPilots);
+    ctrl._buildArenaFloor(W, D, { ...pal, deck: 0x1e293b, deckAlt: 0x0f172a, rim: 0xffe600 }, 'track');
+    ctrl._buildStadiumBackdrop(19.0, pal);
 
     // 4 Lanes of Zooming 3D Neon Hover-Trucks!
     const LANES = [

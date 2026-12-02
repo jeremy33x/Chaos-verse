@@ -448,20 +448,20 @@ export const GAMES_GROUP_C = {
   // ==================== 19. RICOCHET HOVER-TANKS (Mario Party Shell Shocked / Pummel Tanks!) ====================
   TANK_ARENA(ctrl) {
     const DURATION = 22.0;
-    const W = 20.0;
-    const D = 15.0;
+    const W = 28.0;
+    const D = 21.0;
     const pal = ctrl._mats();
 
-    ctrl.scene.enterMinigameStage({ x: 0, y: 19.0, z: 18.8 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
+    ctrl.scene.enterMinigameStage({ x: 0, y: 24.0, z: 24.0 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
     ctrl._buildArenaFloor(W, D, pal, 'checker');
-    ctrl._buildStadiumBackdrop(15.0, pal);
+    ctrl._buildStadiumBackdrop(20.5, pal);
 
     // 4 Tactical Cover Blocks that shells ricochet off!
     const walls = [
-      { x: -4.8, z: -2.8, hw: 1.5, hd: 0.7 },
-      { x: 4.8, z: -2.8, hw: 1.5, hd: 0.7 },
-      { x: -4.8, z: 2.8, hw: 1.5, hd: 0.7 },
-      { x: 4.8, z: 2.8, hw: 1.5, hd: 0.7 }
+      { x: -6.8, z: -4.2, hw: 2.0, hd: 0.85 },
+      { x: 6.8, z: -4.2, hw: 2.0, hd: 0.85 },
+      { x: -6.8, z: 4.2, hw: 2.0, hd: 0.85 },
+      { x: 6.8, z: 4.2, hw: 2.0, hd: 0.85 }
     ];
     const blockMat = new THREE.MeshStandardMaterial({ color: pal.pillar, emissive: pal.rim, emissiveIntensity: 0.35, roughness: 0.3, metalness: 0.55 });
     walls.forEach((b) => {
@@ -671,19 +671,19 @@ export const GAMES_GROUP_C = {
   // ==================== 20. NEON LIGHT-CYCLES (Tron / Pummel Party Trail Survival!) ====================
   LIGHTNING_SNAKE(ctrl) {
     const DURATION = 20.0;
-    const W = 21.0;
-    const D = 16.0;
+    const W = 30.0;
+    const D = 23.0;
     const pal = ctrl._mats();
 
-    ctrl.scene.enterMinigameStage({ x: 0, y: 20.0, z: 18.5 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
+    ctrl.scene.enterMinigameStage({ x: 0, y: 26.0, z: 24.5 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
     ctrl._buildArenaFloor(W, D, { ...pal, deck: 0x0b1020, deckAlt: 0x111933, rim: 0x00e5ff }, 'checker');
-    ctrl._buildStadiumBackdrop(15.5, pal);
+    ctrl._buildStadiumBackdrop(22.0, pal);
 
     const starts = [
-      { x: -7.5, z: -5.2, dirX: 1, dirZ: 0 },
-      { x: 7.5, z: -5.2, dirX: 0, dirZ: 1 },
-      { x: 7.5, z: 5.2, dirX: -1, dirZ: 0 },
-      { x: -7.5, z: 5.2, dirX: 0, dirZ: -1 }
+      { x: -10.5, z: -7.5, dirX: 1, dirZ: 0 },
+      { x: 10.5, z: -7.5, dirX: 0, dirZ: 1 },
+      { x: 10.5, z: 7.5, dirX: -1, dirZ: 0 },
+      { x: -10.5, z: 7.5, dirX: 0, dirZ: -1 }
     ];
 
     const racers = ctrl.allPilots.map((p, i) => ({

@@ -231,14 +231,14 @@ export const GAMES_GROUP_B = {
   // ==================== 10. 3D KING OF THE CROWN ZONE ====================
   KING_OF_HILL(ctrl) {
     const DURATION = 20.0;
-    const W = 19.5;
-    const D = 15.0;
-    const ZONE_R = 3.2;
+    const W = 25.0;
+    const D = 19.0;
+    const ZONE_R = 3.6;
     const pal = ctrl._mats();
 
-    ctrl.scene.enterMinigameStage({ x: 0, y: 18.5, z: 18.8 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
+    ctrl.scene.enterMinigameStage({ x: 0, y: 22.0, z: 22.8 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
     ctrl._buildArenaFloor(W, D, pal, 'checker');
-    ctrl._buildStadiumBackdrop(14.5, pal);
+    ctrl._buildStadiumBackdrop(18.5, pal);
 
     // Shifting Golden Crown Zone + Sky Light Pillar + Floating 3D Crown!
     const zoneGroup = new THREE.Group();
@@ -1257,14 +1257,14 @@ export const GAMES_GROUP_B = {
   // ==================== 14. 3D TURBO MECH SOCCER ====================
   MECH_SOCCER(ctrl) {
     const DURATION = 22.0;
-    const W = 20.5;
-    const D = 14.2;
-    const GOAL_W = 5.4;
+    const W = 28.0;
+    const D = 19.5;
+    const GOAL_W = 6.6;
     const pal = ctrl._mats();
 
-    ctrl.scene.enterMinigameStage({ x: 0, y: 18.8, z: 18.5 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
+    ctrl.scene.enterMinigameStage({ x: 0, y: 23.5, z: 23.5 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
     ctrl._buildArenaFloor(W, D, { ...pal, deck: 0x15803d, deckAlt: 0x166534, rim: 0x34d399 }, 'pitch');
-    ctrl._buildStadiumBackdrop(15.0, pal);
+    ctrl._buildStadiumBackdrop(20.0, pal);
 
     // 2 Glowing 3D Soccer Goals with Translucent Mesh Nets & Flashing Goal Beacons!
     const goalMat = new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffaa00, emissiveIntensity: 1.25 });

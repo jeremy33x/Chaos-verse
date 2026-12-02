@@ -243,13 +243,13 @@ export const GAMES_GROUP_D = {
   // ==================== 26. HAUNTED FLASHLIGHT GHOST HUNT (Mario Party / Luigi's Mansion!) ====================
   GHOST_FLASHLIGHT(ctrl) {
     const DURATION = 20.0;
-    const W = 19.5;
-    const D = 14.5;
+    const W = 25.0;
+    const D = 19.0;
     const pal = ctrl._mats();
 
-    ctrl.scene.enterMinigameStage({ x: 0, y: 18.5, z: 18.5 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
+    ctrl.scene.enterMinigameStage({ x: 0, y: 22.5, z: 22.8 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
     ctrl._buildArenaFloor(W, D, { ...pal, deck: 0x160d2b, deckAlt: 0x1f123d, rim: 0x4ade80 }, 'checker');
-    ctrl._buildStadiumBackdrop(14.5, pal);
+    ctrl._buildStadiumBackdrop(18.5, pal);
 
     // Hunters equipped with glowing translucent 3D Flashlight Cones!
     const hunters = ctrl.allPilots.map((p, i) => {
@@ -419,13 +419,13 @@ export const GAMES_GROUP_D = {
   // ==================== 27. 4-CORNER NEON AIR-HOCKEY (Mario Party / Pummel Bumper Puck!) ====================
   CYBER_HOCKEY(ctrl) {
     const DURATION = 22.0;
-    const SIZE = 16.0;
-    const GOAL_HALF = 2.6;
+    const SIZE = 21.5;
+    const GOAL_HALF = 3.2;
     const pal = ctrl._mats();
 
-    ctrl.scene.enterMinigameStage({ x: 0, y: 19.5, z: 18.5 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
+    ctrl.scene.enterMinigameStage({ x: 0, y: 23.5, z: 22.5 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
     ctrl._buildArenaFloor(SIZE, SIZE, { ...pal, deck: 0x0f172a, deckAlt: 0x1e293b, rim: 0x38bdf8 }, 'rings');
-    ctrl._buildStadiumBackdrop(14.5, pal);
+    ctrl._buildStadiumBackdrop(18.5, pal);
 
     // 4 Side Goals (0=North, 1=East, 2=South, 3=West) colored to each pilot!
     const goalSides = [
@@ -1188,11 +1188,11 @@ export const GAMES_GROUP_D = {
   // ==================== 32. GIANT PENDULUM HAMMER ARENA (Mario Party / LEGO Party / Pummel Pendulum!) ====================
   HAMMER_SWING(ctrl) {
     const DURATION = 20.0;
-    const ARENA_R = 10.2;
+    const ARENA_R = 13.0;
     const pal = ctrl._mats();
 
-    ctrl.scene.enterMinigameStage({ x: 0, y: 18.0, z: 19.0 }, { x: 0, y: 0.6, z: 0 }, ctrl.allPilots);
-    ctrl._buildStadiumBackdrop(15.0, pal);
+    ctrl.scene.enterMinigameStage({ x: 0, y: 21.0, z: 22.5 }, { x: 0, y: 0.6, z: 0 }, ctrl.allPilots);
+    ctrl._buildStadiumBackdrop(17.5, pal);
 
     const disc = new THREE.Mesh(
       new THREE.CylinderGeometry(ARENA_R, ARENA_R * 0.92, 1.1, 40),

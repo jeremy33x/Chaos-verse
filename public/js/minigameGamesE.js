@@ -245,13 +245,13 @@ export const GAMES_GROUP_E = {
   // ==================== 34. NEON ARENA DODGEBALL (Pummel Party / Mario Party Dodgeball!) ====================
   DODGEBALL_BLITZ(ctrl) {
     const DURATION = 22.0;
-    const W = 18.0;
-    const D = 14.0;
+    const W = 25.0;
+    const D = 19.0;
     const pal = ctrl._mats();
 
-    ctrl.scene.enterMinigameStage({ x: 0, y: 18.5, z: 18.5 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
+    ctrl.scene.enterMinigameStage({ x: 0, y: 22.5, z: 23.0 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
     ctrl._buildArenaFloor(W, D, pal, 'court');
-    ctrl._buildStadiumBackdrop(15.0, pal);
+    ctrl._buildStadiumBackdrop(19.0, pal);
 
     const fighters = ctrl.allPilots.map((p, i) => {
       const a = (i / Math.max(1, ctrl.allPilots.length)) * Math.PI * 2 + Math.PI / 4;
@@ -1150,13 +1150,13 @@ export const GAMES_GROUP_E = {
   // ==================== 39. 3D TREASURE CRATE SMASH (Pummel Party / LEGO Brick Loot Smash!) ====================
   CRATE_SMASH(ctrl) {
     const DURATION = 20.0;
-    const W = 18.0;
-    const D = 14.0;
+    const W = 24.5;
+    const D = 18.5;
     const pal = ctrl._mats();
 
-    ctrl.scene.enterMinigameStage({ x: 0, y: 18.5, z: 18.5 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
+    ctrl.scene.enterMinigameStage({ x: 0, y: 22.0, z: 22.5 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
     ctrl._buildArenaFloor(W, D, pal, 'checker');
-    ctrl._buildStadiumBackdrop(15.0, pal);
+    ctrl._buildStadiumBackdrop(18.5, pal);
 
     // Pirate Harbor Dockyard Set-Pieces along the back pier (stacked oak barrels + mooring bollards!)
     const barrelWood = new THREE.MeshStandardMaterial({ color: 0x854d27, roughness: 0.78 });

@@ -229,13 +229,13 @@ export const GAMES_GROUP_H = {
   // ==================== 58. ROBO-SHEEP CORRAL RUSH (Mario Party / LEGO Sheep Herding!) ====================
   SHEEP_HERDER(ctrl) {
     const DURATION = 22.0;
-    const W = 18.0;
-    const D = 14.0;
+    const W = 25.0;
+    const D = 19.0;
     const pal = ctrl._mats();
 
-    ctrl.scene.enterMinigameStage({ x: 0, y: 18.5, z: 18.5 }, { x: 0, y: 0.4, z: 0 }, ctrl.allPilots);
+    ctrl.scene.enterMinigameStage({ x: 0, y: 22.5, z: 23.0 }, { x: 0, y: 0.4, z: 0 }, ctrl.allPilots);
     ctrl._buildArenaFloor(W, D, { ...pal, deck: 0x15803d, deckAlt: 0x166534, rim: 0x4ade80 }, 'pitch');
-    ctrl._buildStadiumBackdrop(15.0, pal);
+    ctrl._buildStadiumBackdrop(19.0, pal);
 
     // Cozy 3D Red Country Barn & Silo behind the Storybook Sheep Meadow!
     const barn = new THREE.Group();
@@ -258,10 +258,10 @@ export const GAMES_GROUP_H = {
 
     // 4 Corner Corral Pens (one per player!)
     const PEN_POS = [
-      { x: -6.8, z: -4.8 },
-      { x: 6.8, z: -4.8 },
-      { x: -6.8, z: 4.8 },
-      { x: 6.8, z: 4.8 }
+      { x: -9.4, z: -6.6 },
+      { x: 9.4, z: -6.6 },
+      { x: -9.4, z: 6.6 },
+      { x: 9.4, z: 6.6 }
     ];
     const herders = ctrl.allPilots.map((p, i) => {
       const pen = PEN_POS[i] || PEN_POS[0];
@@ -550,22 +550,22 @@ export const GAMES_GROUP_H = {
   // ==================== 60. 3D NEON LABYRINTH KEY-RUN (Mario Party / Pummel Maze Escape!) ====================
   MAZE_ESCAPE(ctrl) {
     const DURATION = 22.0;
-    const W = 18.0;
-    const D = 14.0;
+    const W = 26.0;
+    const D = 20.0;
     const pal = ctrl._mats();
 
-    ctrl.scene.enterMinigameStage({ x: 0, y: 19.5, z: 18.5 }, { x: 0, y: 0.4, z: 0 }, ctrl.allPilots);
+    ctrl.scene.enterMinigameStage({ x: 0, y: 23.5, z: 23.5 }, { x: 0, y: 0.4, z: 0 }, ctrl.allPilots);
     ctrl._buildArenaFloor(W, D, pal, 'checker');
-    ctrl._buildStadiumBackdrop(15.5, pal);
+    ctrl._buildStadiumBackdrop(19.5, pal);
 
-    // Glowing Symmetric Neon Maze Walls (with clean passable corridors!)
+    // Glowing Symmetric Neon Maze Walls (spacious passable corridors!)
     const walls = [
-      { x: -4.5, z: -2.5, w: 0.7, d: 4.5 },
-      { x: 4.5, z: -2.5, w: 0.7, d: 4.5 },
-      { x: -4.5, z: 2.5, w: 0.7, d: 4.5 },
-      { x: 4.5, z: 2.5, w: 0.7, d: 4.5 },
-      { x: 0, z: -3.2, w: 4.2, d: 0.7 },
-      { x: 0, z: 3.2, w: 4.2, d: 0.7 }
+      { x: -6.4, z: -3.6, w: 0.85, d: 6.2 },
+      { x: 6.4, z: -3.6, w: 0.85, d: 6.2 },
+      { x: -6.4, z: 3.6, w: 0.85, d: 6.2 },
+      { x: 6.4, z: 3.6, w: 0.85, d: 6.2 },
+      { x: 0, z: -4.6, w: 6.0, d: 0.85 },
+      { x: 0, z: 4.6, w: 6.0, d: 0.85 }
     ];
     const wallMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, emissive: pal.rim, emissiveIntensity: 0.45, roughness: 0.3 });
     walls.forEach((wl) => {
@@ -577,8 +577,8 @@ export const GAMES_GROUP_H = {
     // Spawning Golden Vault Keys inside the Labyrinth!
     const keys = [];
     const KEY_SPOTS = [
-      { x: 0, z: 0 }, { x: -7.0, z: 0 }, { x: 7.0, z: 0 },
-      { x: 0, z: -5.4 }, { x: 0, z: 5.4 }, { x: -2.4, z: 0 }, { x: 2.4, z: 0 }
+      { x: 0, z: 0 }, { x: -10.2, z: 0 }, { x: 10.2, z: 0 },
+      { x: 0, z: -7.6 }, { x: 0, z: 7.6 }, { x: -3.2, z: 0 }, { x: 3.2, z: 0 }
     ];
     const spawnKey = () => {
       const sp = KEY_SPOTS[Math.floor(Math.random() * KEY_SPOTS.length)];
@@ -593,7 +593,7 @@ export const GAMES_GROUP_H = {
     for (let i = 0; i < 4; i++) spawnKey();
 
     const runners = ctrl.allPilots.map((p, i) => {
-      const corners = [[-7.2, -5.2], [7.2, -5.2], [-7.2, 5.2], [7.2, 5.2]];
+      const corners = [[-10.4, -7.6], [10.4, -7.6], [-10.4, 7.6], [10.4, 7.6]];
       const c = corners[i] || corners[0];
       return {
         pilot: p,

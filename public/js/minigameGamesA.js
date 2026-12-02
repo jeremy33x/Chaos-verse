@@ -8,12 +8,12 @@ export const GAMES_GROUP_A = {
   // ==================== 1. 3D BUMPER BALLS KNOCKOUT ====================
   BUMPER_BRAWL(ctrl) {
     const DURATION = 18.0;
-    const START_R = 11.2;
-    const END_R = 4.6;
+    const START_R = 13.8;
+    const END_R = 5.4;
     const pal = ctrl._mats();
 
-    ctrl.scene.enterMinigameStage({ x: 0, y: 18.0, z: 19.2 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
-    ctrl._buildStadiumBackdrop(14.5, pal);
+    ctrl.scene.enterMinigameStage({ x: 0, y: 21.0, z: 22.5 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
+    ctrl._buildStadiumBackdrop(17.5, pal);
 
     // Sculpted Mario Party Sunlit Tropical Colosseum Island (Sandstone Cliff Base + Flagstone Deck + Timber Collar!)
     const islandGroup = new THREE.Group();
@@ -669,13 +669,13 @@ export const GAMES_GROUP_A = {
   // ==================== 3. 3D LASER & METEOR GAUNTLET ====================
   HAZARD_GAUNTLET(ctrl) {
     const DURATION = 18.0;
-    const W = 19;
-    const D = 14.5;
+    const W = 24.5;
+    const D = 18.5;
     const pal = ctrl._mats();
 
-    ctrl.scene.enterMinigameStage({ x: 0, y: 18.5, z: 18.5 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
+    ctrl.scene.enterMinigameStage({ x: 0, y: 22.0, z: 22.5 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
     ctrl._buildArenaFloor(W, D, pal, 'checker');
-    ctrl._buildStadiumBackdrop(14.5, pal);
+    ctrl._buildStadiumBackdrop(18.0, pal);
 
     // Sunlit Ancient Golden Temple Colonnade Archway behind the courtyard!
     const templeStone = new THREE.MeshStandardMaterial({ color: 0xd9c29c, roughness: 0.78 });
@@ -958,13 +958,13 @@ export const GAMES_GROUP_A = {
   // ==================== 4. 3D TREASURE RUSH BRAWL (WITH TACKLE STEAL!) ====================
   TREASURE_RUSH(ctrl) {
     const DURATION = 18.0;
-    const W = 19;
-    const D = 14.5;
+    const W = 25.5;
+    const D = 19.0;
     const pal = ctrl._mats();
 
-    ctrl.scene.enterMinigameStage({ x: 0, y: 18.5, z: 18.5 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
+    ctrl.scene.enterMinigameStage({ x: 0, y: 22.5, z: 23.0 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
     ctrl._buildArenaFloor(W, D, pal, 'checker');
-    ctrl._buildStadiumBackdrop(14.5, pal);
+    ctrl._buildStadiumBackdrop(18.5, pal);
 
     // Sunlit Ancient Golden Temple Colonnade Archway behind the courtyard!
     const templeStone = new THREE.MeshStandardMaterial({ color: 0xd9c29c, roughness: 0.78 });
@@ -1705,21 +1705,21 @@ export const GAMES_GROUP_A = {
 
   // ==================== 7. 3D HOT POTATO CHAOS BOMB (3 ESCALATING ROUNDS!) ====================
   BOMB_TAG(ctrl) {
-    const W = 18.5;
-    const D = 14.5;
+    const W = 26.0;
+    const D = 20.0;
     const FUSES = [6.5, 5.5, 4.6];
     const pal = ctrl._mats();
 
-    ctrl.scene.enterMinigameStage({ x: 0, y: 18.0, z: 18.5 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
+    ctrl.scene.enterMinigameStage({ x: 0, y: 23.0, z: 23.5 }, { x: 0, y: 0, z: 0 }, ctrl.allPilots);
     ctrl._buildArenaFloor(W, D, pal, 'checker');
-    ctrl._buildStadiumBackdrop(14.5, pal);
+    ctrl._buildStadiumBackdrop(19.0, pal);
 
     // 4 Glowing 3D Juke Bumper Pillars
     const pillars = [
-      { x: -4.4, z: -2.9, r: 0.95 },
-      { x: 4.4, z: -2.9, r: 0.95 },
-      { x: -4.4, z: 2.9, r: 0.95 },
-      { x: 4.4, z: 2.9, r: 0.95 }
+      { x: -6.2, z: -4.2, r: 1.05 },
+      { x: 6.2, z: -4.2, r: 1.05 },
+      { x: -6.2, z: 4.2, r: 1.05 },
+      { x: 6.2, z: 4.2, r: 1.05 }
     ];
     const pilMat = new THREE.MeshStandardMaterial({ color: pal.pillar, emissive: pal.pillar, emissiveIntensity: 0.6, roughness: 0.25, metalness: 0.4 });
     pillars.forEach((p) => {
@@ -1729,12 +1729,12 @@ export const GAMES_GROUP_A = {
       ctrl.scene.minigameGroup.add(col);
     });
 
-    // 4 Glowing Corner Spring Jump-Pads to launch clear across the arena!
+    // 4 Glowing Corner Spring Jump-Pads to launch clear across the spacious arena!
     const springs = [
-      { x: -7.5, z: -5.4 },
-      { x: 7.5, z: -5.4 },
-      { x: -7.5, z: 5.4 },
-      { x: 7.5, z: 5.4 }
+      { x: -10.5, z: -7.6 },
+      { x: 10.5, z: -7.6 },
+      { x: -10.5, z: 7.6 },
+      { x: 10.5, z: 7.6 }
     ];
     const springMat = new THREE.MeshStandardMaterial({ color: 0x00ff9d, emissive: 0x00ff9d, emissiveIntensity: 1.4 });
     springs.forEach((sp) => {

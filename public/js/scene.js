@@ -3643,10 +3643,10 @@ export class ChaosScene {
       this.dirLight.color.setHex(0xfff5e0);
       this.dirLight.intensity = 1.62;
       this.dirLight.position.set(14, 30, 16);
-      this.dirLight.shadow.camera.left = -19;
-      this.dirLight.shadow.camera.right = 19;
-      this.dirLight.shadow.camera.top = 19;
-      this.dirLight.shadow.camera.bottom = -19;
+      this.dirLight.shadow.camera.left = -26;
+      this.dirLight.shadow.camera.right = 26;
+      this.dirLight.shadow.camera.top = 26;
+      this.dirLight.shadow.camera.bottom = -26;
       this.dirLight.shadow.camera.updateProjectionMatrix();
     }
     if (this.rimLight) this.rimLight.intensity = 0.58;

@@ -199,13 +199,13 @@ export const GAMES_GROUP_F = {
   // ==================== 42. TURBO CHEF ORDER DASH (Mario Party / LEGO Party Kitchen Rush!) ====================
   PIZZA_DELIVERY(ctrl) {
     const DURATION = 22.0;
-    const W = 18.0;
-    const D = 14.0;
+    const W = 24.0;
+    const D = 18.0;
     const pal = ctrl._mats();
 
-    ctrl.scene.enterMinigameStage({ x: 0, y: 18.5, z: 18.5 }, { x: 0, y: 0.4, z: 0 }, ctrl.allPilots);
+    ctrl.scene.enterMinigameStage({ x: 0, y: 22.0, z: 22.5 }, { x: 0, y: 0.4, z: 0 }, ctrl.allPilots);
     ctrl._buildArenaFloor(W, D, pal, 'court');
-    ctrl._buildStadiumBackdrop(15.0, pal);
+    ctrl._buildStadiumBackdrop(18.5, pal);
 
     // Sculpted 3D Brick Wood-Fired Pizza Oven with Glowing Hearth & Chimney at Back Counter!
     const oven = new THREE.Group();
@@ -228,10 +228,10 @@ export const GAMES_GROUP_F = {
 
     // 4 Corner Ingredient Stations + Center Gold Serving Counter!
     const STATIONS = [
-      { name: '🧀 CHEESE', col: 0xffe600, hex: '#ffe600', x: -6.5, z: -4.6 },
-      { name: '🍕 PEPPERONI', col: 0xff2a54, hex: '#ff2a54', x: 6.5, z: -4.6 },
-      { name: '🌿 BASIL', col: 0x00ff9d, hex: '#00ff9d', x: -6.5, z: 4.6 },
-      { name: '🧊 SODA', col: 0x00e5ff, hex: '#00e5ff', x: 6.5, z: 4.6 }
+      { name: '🧀 CHEESE', col: 0xffe600, hex: '#ffe600', x: -8.8, z: -6.2 },
+      { name: '🍕 PEPPERONI', col: 0xff2a54, hex: '#ff2a54', x: 8.8, z: -6.2 },
+      { name: '🌿 BASIL', col: 0x00ff9d, hex: '#00ff9d', x: -8.8, z: 6.2 },
+      { name: '🧊 SODA', col: 0x00e5ff, hex: '#00e5ff', x: 8.8, z: 6.2 }
     ];
     STATIONS.forEach((st) => {
       const m = new THREE.Mesh(
@@ -748,12 +748,12 @@ export const GAMES_GROUP_F = {
   // ==================== 45. 3D KNOCKOUT BOXING RING (Mario Party / Pummel Party Boxing!) ====================
   BOXING_RING(ctrl) {
     const DURATION = 22.0;
-    const SIZE = 14.0;
+    const SIZE = 18.0;
     const pal = ctrl._mats();
 
-    ctrl.scene.enterMinigameStage({ x: 0, y: 17.5, z: 18.2 }, { x: 0, y: 0.6, z: 0 }, ctrl.allPilots);
+    ctrl.scene.enterMinigameStage({ x: 0, y: 20.5, z: 21.5 }, { x: 0, y: 0.6, z: 0 }, ctrl.allPilots);
     ctrl._buildArenaFloor(SIZE, SIZE, pal, 'canvas');
-    ctrl._buildStadiumBackdrop(14.5, pal);
+    ctrl._buildStadiumBackdrop(17.0, pal);
 
     // Sculpted Championship Boxing Corner Posts + Glossy Red/Blue/White Padded Turnbuckles!
     const turnbuckleCols = [0xef4444, 0x2563eb, 0xffffff, 0xfacc15];
