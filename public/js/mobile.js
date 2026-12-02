@@ -265,8 +265,11 @@ function renderLobbyRemote(state) {
           ? `<hr class="host-divider" />
              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px; flex-wrap:wrap;">
                <div class="field-label" style="color:var(--cyan); margin:0;">🎮 QUICK-PLAY 3D MINI-GAMES (${lobby.minigames.length})</div>
-               <div style="display:flex; gap:5px;">
-                 <button class="ctrl-chip" style="border-color:var(--pink); color:#fff; background:rgba(255,42,84,0.28); padding:4px 9px; font-size:11px;" data-start-cup="1">🏆 5-Game Cup</button>
+               <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                 <button class="ctrl-chip" style="border-color:var(--pink); color:#fff; background:rgba(255,42,84,0.3); padding:4px 9px; font-size:11px;" data-start-cup="5" data-cup-theme="ALL">🏆 5-Game Cup</button>
+                 <button class="ctrl-chip" style="border-color:#bd00ff; color:#fff; background:rgba(189,0,255,0.28); padding:4px 9px; font-size:11px;" data-start-cup="7" data-cup-theme="ALL">🏆 7-Game</button>
+                 <button class="ctrl-chip" style="border-color:#f97316; color:#fff; background:rgba(249,115,22,0.25); padding:4px 9px; font-size:11px;" data-start-cup="5" data-cup-theme="BATTLE">⚔️ Battle</button>
+                 <button class="ctrl-chip" style="border-color:#10b981; color:#fff; background:rgba(16,185,129,0.25); padding:4px 9px; font-size:11px;" data-start-cup="5" data-cup-theme="SPORTS">🎯 Sports</button>
                  <button class="ctrl-chip" style="border-color:var(--gold); color:var(--gold); padding:4px 9px; font-size:11px;" data-play-mg="RANDOM">🎲 Surprise Me</button>
                </div>
              </div>
@@ -357,7 +360,11 @@ function renderLobbyRemote(state) {
     box.querySelectorAll('[data-start-cup]').forEach((b) => {
       b.addEventListener('click', () => {
         buzz([28, 25, 40, 25, 60]);
-        socket.emit('mobile:control', { action: 'LOBBY_START_CUP' });
+        socket.emit('mobile:control', {
+          action: 'LOBBY_START_CUP',
+          count: Number(b.dataset.startCup) || 5,
+          theme: b.dataset.cupTheme || 'ALL'
+        });
       });
     });
     box.querySelectorAll('[data-play-mg]').forEach((b) => {

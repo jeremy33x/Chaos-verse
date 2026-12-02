@@ -203,7 +203,7 @@ function refreshLobbyPreview(boardId = selectedBoardId, boardSize = selectedBoar
 function renderCareerUI() {
   profile = loadProfile();
   const title = getRankTitle(profile.level);
-  $('btn-open-career').textContent = `⭐ LVL ${profile.level} · ${title.toUpperCase()}`;
+  $('btn-open-career').textContent = `🏆 LVL ${profile.level} · TROPHIES`;
 
   $('career-rank-title').textContent = `LVL ${profile.level} · ${title.toUpperCase()}`;
   const xpInLevel = profile.xp % 150;
@@ -257,6 +257,35 @@ function renderCareerUI() {
         <div style="color:var(--muted); font-size:10px;">${a.desc}</div>
       </div>`;
   }).join('');
+
+  // 64-Mini-Game Medal Cabinet (Gold / Silver / Bronze high scores — click any game to jump straight into Practice!)
+  const bestMap = profile.arcadeBest || {};
+  let golds = 0, silvers = 0, bronzes = 0;
+  const medalHtml = MINIGAME_ROSTER.map((g) => {
+    const sc = bestMap[g.id] || 0;
+    const med = sc > 0 ? getMedalForScore(sc) : null;
+    if (med?.label === 'GOLD') golds++;
+    else if (med?.label === 'SILVER') silvers++;
+    else if (med?.label === 'BRONZE') bronzes++;
+    const cls = med ? med.label.toLowerCase() : '';
+    return `
+      <button class="medal-tile ${cls}" data-medal-game="${g.id}" title="Click to practice ${g.shortName}">
+        <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${g.icon} ${g.shortName}</span>
+        <span style="flex-shrink:0; font-weight:900; color:${med ? med.color : '#64748b'}">${med ? `${med.icon} ${sc}` : sc > 0 ? `${sc}` : '—'}</span>
+      </button>`;
+  }).join('');
+  if ($('career-medal-summary')) {
+    $('career-medal-summary').textContent = `🥇 ${golds} · 🥈 ${silvers} · 🥉 ${bronzes} / 64`;
+  }
+  if ($('career-medal-grid')) {
+    $('career-medal-grid').innerHTML = medalHtml;
+    $('career-medal-grid').querySelectorAll('[data-medal-game]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        $('career-modal').classList.add('hidden');
+        launchPracticeMinigame(btn.dataset.medalGame);
+      });
+    });
+  }
 }
 
 // ==================== BOARD SELECTOR UI ====================
@@ -621,6 +650,79 @@ const uiCallbacks = {
 
   hideChaosCard() {
     $('chaos-modal').classList.add('hidden');
+  },
+
+  playChanceTime({ players, left, right, actionLabel, outcomeText }) {
+    const modal = $('chance-time-modal');
+    if (!modal) return Promise.resolve();
+    const r1 = $('chance-reel-1'), r2 = $('chance-reel-2'), r3 = $('chance-reel-3');
+    const v1 = $('chance-reel-1-val'), v2 = $('chance-reel-2-val'), v3 = $('chance-reel-3-val');
+    const out = $('chance-time-outcome');
+    [r1, r2, r3].forEach((r) => r?.classList.remove('locked'));
+    if (out) out.textContent = 'Spinning the 3 Reels of Destiny...';
+    modal.classList.remove('hidden');
+
+    const fakeActions = ['🌟 SWAP ALL STARS!', '⚡ SWAP ALL FLUX!', '👑 STEAL 1 STAR!', '💰 STEAL 15⚡ FLUX!', '🎁 GIFT 10⚡ FLUX!'];
+    let tick = 0;
+    let locked1 = false, locked2 = false, locked3 = false;
+
+    return new Promise((resolve) => {
+      const iv = setInterval(() => {
+        tick++;
+        sfx.diceTick();
+        if (!locked1 && v1) {
+          const p = players[tick % players.length];
+          v1.textContent = p.name;
+          v1.style.color = p.hex;
+        }
+        if (!locked2 && v2) {
+          v2.textContent = fakeActions[tick % fakeActions.length];
+        }
+        if (!locked3 && v3) {
+          const p = players[(tick + 2) % players.length];
+          v3.textContent = p.name;
+          v3.style.color = p.hex;
+        }
+      }, 95);
+
+      const t1 = setTimeout(() => {
+        locked1 = true;
+        if (v1) { v1.textContent = left.name; v1.style.color = left.hex; }
+        r1?.classList.add('locked');
+        sfx.diceLand(5);
+        gamepad.rumble(80, 0.35, 0.45);
+      }, 900);
+
+      const t2 = setTimeout(() => {
+        locked2 = true;
+        if (v2) v2.textContent = actionLabel;
+        r2?.classList.add('locked');
+        sfx.bonusStar();
+        gamepad.rumble(120, 0.55, 0.65);
+      }, 1850);
+
+      const t3 = setTimeout(() => {
+        locked3 = true;
+        clearInterval(iv);
+        if (v3) { v3.textContent = right.name; v3.style.color = right.hex; }
+        r3?.classList.add('locked');
+        if (out) out.textContent = outcomeText;
+        sfx.star();
+        gamepad.rumble(180, 0.8, 0.7);
+      }, 2750);
+
+      const t4 = setTimeout(() => {
+        modal.classList.add('hidden');
+        resolve();
+      }, 4450);
+
+      window._chanceTimeCancel = () => {
+        clearInterval(iv);
+        clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); clearTimeout(t4);
+        modal.classList.add('hidden');
+        resolve();
+      };
+    });
   },
 
   startMinigame(gameId, allPlayers, localHumans, onSubmit, biome) {
@@ -1128,8 +1230,10 @@ function returnToLobby() {
   $('chaos-modal').classList.add('hidden');
   if (window._rouletteCancel) window._rouletteCancel();
   if (window._bonusCeremonyCancel) window._bonusCeremonyCancel();
+  if (window._chanceTimeCancel) window._chanceTimeCancel();
   $('roulette-modal')?.classList.add('hidden');
   $('bonus-ceremony-modal')?.classList.add('hidden');
+  $('chance-time-modal')?.classList.add('hidden');
   $('victory-modal').classList.add('hidden');
   $('legend-panel').classList.add('hidden');
   $('game-hud').classList.add('hidden');
@@ -1257,11 +1361,18 @@ function cancelPartyCup() {
   activePartyCup = null;
 }
 
-function pickBalancedCupLineup(count = 5) {
+function pickBalancedCupLineup(count = 5, theme = 'ALL') {
+  const shuffle = (arr) => [...arr].sort(() => Math.random() - 0.5);
+  if (theme && theme !== 'ALL') {
+    const themed = shuffle(MINIGAME_ROSTER.filter((g) => matchesArcadeCat(g, theme)));
+    if (themed.length >= count) return themed.slice(0, count);
+    const used = new Set(themed.map((g) => g.id));
+    const fill = shuffle(MINIGAME_ROSTER.filter((g) => !used.has(g.id)));
+    return [...themed, ...fill].slice(0, count);
+  }
   const cats = ['BATTLE', 'SURVIVAL', 'SPORTS', 'REFLEX'];
   const chosen = [];
   const used = new Set();
-  const shuffle = (arr) => [...arr].sort(() => Math.random() - 0.5);
 
   for (const cat of cats) {
     const pool = shuffle(MINIGAME_ROSTER.filter((g) => !used.has(g.id) && matchesArcadeCat(g, cat)));
@@ -1279,7 +1390,17 @@ function pickBalancedCupLineup(count = 5) {
   return shuffle(chosen);
 }
 
-async function startPartyCup() {
+const CUP_THEME_LABELS = {
+  ALL: '🌟 ALL-STAR CUP',
+  BATTLE: '⚔️ BATTLE CUP',
+  SURVIVAL: '🏃 SURVIVAL CUP',
+  SPORTS: '🎯 SPORTS CUP',
+  REFLEX: '⚡ REFLEX BLITZ'
+};
+
+async function startPartyCup(count = 5, theme = 'ALL') {
+  const safeCount = [5, 7, 10].includes(Number(count)) ? Number(count) : 5;
+  const safeTheme = CUP_THEME_LABELS[theme] ? theme : 'ALL';
   cancelPartyCup();
   lastVictoryWasCup = false;
   sfx.bonus();
@@ -1308,7 +1429,8 @@ async function startPartyCup() {
   activePartyCup = {
     roster,
     humans: humans.length > 0 ? humans : [roster[0]],
-    games: pickBalancedCupLineup(5),
+    games: pickBalancedCupLineup(safeCount, safeTheme),
+    themeLabel: CUP_THEME_LABELS[safeTheme],
     index: 0,
     biome: getBoard(selectedBoardId, selectedBoardSize).biome,
     nextTimer: null
@@ -1364,7 +1486,7 @@ async function runNextCupMatch() {
         const listEl = $('mg-results-list');
         if (listEl) {
           listEl.innerHTML =
-            `<div style="font-size:11px; font-weight:900; letter-spacing:1.2px; color:var(--gold); text-transform:uppercase; margin-bottom:6px;">🏆 PARTY CUP — MATCH ${matchNum} / ${totalGames} STANDINGS</div>` +
+            `<div style="font-size:11px; font-weight:900; letter-spacing:1.2px; color:var(--gold); text-transform:uppercase; margin-bottom:6px;">${cup.themeLabel || '🏆 PARTY CUP'} — MATCH ${matchNum} / ${totalGames} STANDINGS</div>` +
             cupStandings
               .map((p, i) => {
                 const rEntry = roundRank.find((r) => r.player.id === p.id);
@@ -1453,7 +1575,11 @@ function finishPartyCup() {
 $('btn-mg-replay').addEventListener('click', () => minigameUI.replayPractice());
 $('btn-mg-next-random')?.addEventListener('click', () => minigameUI.nextRandomPractice());
 $('btn-mg-exit').addEventListener('click', () => minigameUI.exitPractice());
-$('btn-arcade-cup')?.addEventListener('click', () => startPartyCup());
+$('btn-arcade-cup')?.addEventListener('click', () => {
+  const count = Number($('cup-length-select')?.value || 5);
+  const theme = $('cup-theme-select')?.value || 'ALL';
+  startPartyCup(count, theme);
+});
 $('btn-arcade-roulette')?.addEventListener('click', async () => {
   sfx.click();
   const target = MINIGAME_ROSTER[Math.floor(Math.random() * MINIGAME_ROSTER.length)];
@@ -2409,7 +2535,7 @@ if (socket) {
           $('qr-modal').classList.add('hidden');
           $('btn-start-local').click();
         } else if (cmd.action === 'LOBBY_START_CUP') {
-          startPartyCup();
+          startPartyCup(cmd.count || 5, cmd.theme || 'ALL');
         } else if (cmd.action === 'LOBBY_PLAY_MINIGAME') {
           const pickedId =
             cmd.gameId === 'RANDOM'

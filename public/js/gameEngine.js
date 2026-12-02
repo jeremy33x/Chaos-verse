@@ -1839,6 +1839,14 @@ export class GameEngine {
   async _triggerChaosCard(player, sid, chainDepth) {
     this.phase = 'SHOW_CHAOS';
     player.stats.chaosAndItems += 1;
+
+    // Mario Party "CHANCE TIME!" 3-Reel Wheel (16% normal, 34% during Final Overdrive!)
+    const chanceOdds = this.overdriveActive ? 0.34 : 0.16;
+    if (this.players.length >= 2 && this.rand() < chanceOdds) {
+      await this._triggerChanceTime(player, sid);
+      return;
+    }
+
     const card = CHAOS_CARDS[Math.floor(this.rand() * CHAOS_CARDS.length)];
     sfx.chaos();
     this.scene.triggerShake(0.35, 0.28);
@@ -1964,6 +1972,82 @@ export class GameEngine {
       sfx.boost();
       await this._moveSteps(player, extraSteps, sid, chainDepth + 1);
     }
+  }
+
+  async _triggerChanceTime(initiator, sid) {
+    sfx.bossAlarm();
+    this.scene.triggerShake(0.42, 0.32);
+    this.scene.focusChaosTile?.(initiator.tileId);
+    this.scene.spawnBurst(initiator.tileId, 0xff00c8, 36);
+
+    const leftIdx = Math.floor(this.rand() * this.players.length);
+    const left = this.players[leftIdx];
+    const others = this.players.filter((p) => p.id !== left.id);
+    const right = others[Math.floor(this.rand() * others.length)] || this.players[(leftIdx + 1) % this.players.length];
+
+    const ACTIONS = [
+      { id: 'SWAP_STARS', label: '🌟 SWAP ALL STARS!' },
+      { id: 'SWAP_FLUX', label: '⚡ SWAP ALL FLUX!' },
+      { id: 'STEAL_STAR', label: '👑 STEAL 1 STAR!' },
+      { id: 'STEAL_FLUX', label: '💰 STEAL 15⚡ FLUX!' },
+      { id: 'GIFT_FLUX', label: '🎁 GIFT 10⚡ FLUX!' }
+    ];
+    const act = ACTIONS[Math.floor(this.rand() * ACTIONS.length)];
+
+    let outcomeText = '';
+    if (act.id === 'SWAP_STARS') {
+      const tmp = left.stars;
+      left.stars = right.stars;
+      right.stars = tmp;
+      outcomeText = `🌟 ${left.name} & ${right.name} SWAPPED ALL STARS! (${left.stars}★ ↔ ${right.stars}★)`;
+    } else if (act.id === 'SWAP_FLUX') {
+      const tmp = left.flux;
+      left.flux = right.flux;
+      right.flux = tmp;
+      outcomeText = `⚡ ${left.name} & ${right.name} SWAPPED ALL FLUX! (${left.flux}⚡ ↔ ${right.flux}⚡)`;
+    } else if (act.id === 'STEAL_STAR') {
+      if (right.stars > 0) {
+        right.stars -= 1;
+        left.stars += 1;
+        outcomeText = `👑 ${left.name} STOLE 1★ STAR from ${right.name}!`;
+      } else {
+        const amt = Math.min(right.flux, 12);
+        right.flux -= amt;
+        left.flux += amt;
+        outcomeText = `💰 ${right.name} had 0★ — ${left.name} took ${amt}⚡ Flux instead!`;
+      }
+    } else if (act.id === 'STEAL_FLUX') {
+      const amt = Math.min(right.flux, 15);
+      right.flux -= amt;
+      left.flux += amt;
+      outcomeText = `💰 ${left.name} SIPHONED ${amt}⚡ Flux from ${right.name}!`;
+    } else {
+      const amt = Math.min(left.flux, 10);
+      left.flux -= amt;
+      right.flux += amt;
+      outcomeText = `🎁 Plot Twist! ${left.name} GIFTED ${amt}⚡ Flux to ${right.name}!`;
+    }
+
+    if (this.ui.playChanceTime) {
+      await this.ui.playChanceTime({
+        players: this.players,
+        left,
+        right,
+        actionLabel: act.label,
+        outcomeText
+      });
+      if (sid !== this.sessionId) return;
+    }
+
+    sfx.star();
+    this.scene.spawnBurst(left.tileId, 0xffe600, 32);
+    this.scene.spawnShockwave(left.tileId, left.hex);
+    this.scene.spawnBurst(right.tileId, 0xff00c8, 32);
+    this.scene.spawnShockwave(right.tileId, right.hex);
+    this.scene.updateLeaderCrown?.(this.players);
+    this.ui.showBanner(`🎰 CHANCE TIME: ${outcomeText}`, '#ff00c8');
+    this.ui.log(`🎰 CHANCE TIME! ${outcomeText}`, '#ff00c8');
+    this.ui.renderState(this.getSnapshot());
   }
 
   async _advanceTurn(sid) {
