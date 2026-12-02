@@ -8,7 +8,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { getBoard, TILE_TYPES } from './boardData.js';
 import { gamepad } from './gamepad.js';
 import { getPBRTextures } from './minigameTextures.js';
-import { createGem3D, createHeroHat3D } from './minigameModels.js';
+import { createGem3D, createCoin3D, createHeroHat3D } from './minigameModels.js';
 
 // ==================== PROCEDURAL TEXTURES ====================
 function createTileLabelTexture(text, hexColor, bgHex = '#0d1226') {
@@ -1779,28 +1779,37 @@ export class ChaosScene {
       }
 
       if (tile.type === 'SHOP') {
-        // Miniature 3D Merchant Arch + Spinning Emerald Crystal!
-        const shopArch = new THREE.Mesh(
-          new THREE.TorusGeometry(1.15, 0.1, 8, 22, Math.PI),
-          new THREE.MeshStandardMaterial({ color: 0x00ffea, emissive: 0x00ffea, emissiveIntensity: 0.9, roughness: 0.2, metalness: 0.4 })
-        );
-        shopArch.position.y = 0.25;
-        const shopCrystal = new THREE.Mesh(
-          new THREE.OctahedronGeometry(0.42, 0),
-          new THREE.MeshStandardMaterial({ color: 0x00ffea, emissive: 0x00ffea, emissiveIntensity: 1.4, metalness: 0.3, roughness: 0.15 })
-        );
-        shopCrystal.position.y = 1.85;
-        tileGroup.add(shopArch, shopCrystal);
-        this.portalRings.push(shopCrystal);
+        // Sculpted Mario Party 3D Item Shop Merchant Kiosk (wooden booth + striped awning + faceted emerald gem!)
+        const kiosk = new THREE.Group();
+        const woodMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.65 });
+        const counter = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.72, 0.78), woodMat);
+        counter.position.y = 0.36;
+        kiosk.add(counter);
+        for (const sx of [-0.68, 0.68]) {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.55, 8), woodMat);
+          post.position.set(sx, 0.8, -0.22);
+          kiosk.add(post);
+        }
+        const awGreen = new THREE.MeshPhysicalMaterial({ color: 0x00ffea, roughness: 0.25, clearcoat: 0.7 });
+        const awWhite = new THREE.MeshPhysicalMaterial({ color: 0xf8fafc, roughness: 0.25, clearcoat: 0.7 });
+        for (let s = 0; s < 5; s++) {
+          const st = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.14, 1.15), s % 2 === 0 ? awGreen : awWhite);
+          st.position.set(-0.68 + s * 0.34, 1.62, 0.05);
+          st.rotation.x = 0.25;
+          kiosk.add(st);
+        }
+        const shopGem = createGem3D(0x00ffea, 0.68);
+        shopGem.position.set(0, 2.32, 0);
+        kiosk.add(shopGem);
+        kiosk.position.set(0, 0.1, -1.62);
+        tileGroup.add(kiosk);
+        this.portalRings.push(shopGem);
       } else if (tile.type === 'BONUS') {
-        // Spinning 3D Golden Treasure Vault Gem!
-        const gem = new THREE.Mesh(
-          new THREE.OctahedronGeometry(0.38, 0),
-          new THREE.MeshStandardMaterial({ color: 0xffe600, emissive: 0xffaa00, emissiveIntensity: 1.2, metalness: 0.6, roughness: 0.12 })
-        );
-        gem.position.y = 1.45;
-        tileGroup.add(gem);
-        this.portalRings.push(gem);
+        // Spinning Embossed 3D Golden Treasure Coin!
+        const coin = createCoin3D(0.75);
+        coin.position.y = 1.45;
+        tileGroup.add(coin);
+        this.portalRings.push(coin);
       } else if (tile.type === 'CHAOS') {
         // Floating 3D Ultraviolet Chaos Orb + Tilted Halo!
         const orbGrp = new THREE.Group();
@@ -3340,18 +3349,31 @@ export class ChaosScene {
       const tile = this.board.tiles[tileId];
       if (!tile) continue;
 
+      // Chunky Sculpted 3D Cartoon EMP Landmine (gunmetal disc + glowing red dome + 4 prongs + hazard ring!)
       const g = new THREE.Group();
-      const core = new THREE.Mesh(
-        new THREE.IcosahedronGeometry(0.38, 0),
-        new THREE.MeshStandardMaterial({ color: 0xff2a54, emissive: 0xff0033, emissiveIntensity: 2.2 })
+      const bodyMat = new THREE.MeshPhysicalMaterial({ color: 0x1e293b, metalness: 0.78, roughness: 0.24, clearcoat: 0.85 });
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.56, 0.26, 16), bodyMat);
+      const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.5),
+        new THREE.MeshPhysicalMaterial({ color: 0xff2a54, emissive: 0xff0033, emissiveIntensity: 1.9, clearcoat: 1.0 })
       );
+      dome.position.y = 0.12;
+      for (let p = 0; p < 4; p++) {
+        const a = (p / 4) * Math.PI * 2;
+        const prong = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22, 6), new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.8 }));
+        prong.position.set(Math.cos(a) * 0.44, 0.1, Math.sin(a) * 0.44);
+        prong.rotation.z = -Math.cos(a) * 0.7;
+        prong.rotation.x = Math.sin(a) * 0.7;
+        g.add(prong);
+      }
       const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(0.68, 0.055, 8, 24),
+        new THREE.TorusGeometry(0.76, 0.055, 8, 24),
         new THREE.MeshBasicMaterial({ color: 0xff2a54 })
       );
       ring.rotation.x = Math.PI / 2;
-      g.add(core, ring);
-      g.position.set(tile.x, tile.y + 0.65, tile.z);
+      ring.position.y = -0.1;
+      g.add(disc, dome, ring);
+      g.position.set(tile.x, tile.y + 0.46, tile.z);
       this.scene.add(g);
       this.mineMeshes.set(tileId, g);
     }

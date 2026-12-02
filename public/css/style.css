@@ -2204,6 +2204,27 @@ body {
   min-height: 22px;
 }
 
+/* Slim Guitar-Hero single-row bottom fret bar for Beat Drop (zero obstruction over the 3D hit rings!) */
+.mg-trivia-deck.rhythm-bar {
+  max-width: min(760px, 94vw);
+  padding: 6px 10px;
+  background: rgba(9, 13, 30, 0.72);
+  border-radius: 16px;
+}
+.mg-trivia-deck.rhythm-bar .mg-trivia-q {
+  display: none !important;
+}
+.mg-trivia-deck.rhythm-bar .mg-trivia-grid {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.mg-trivia-deck.rhythm-bar .mg-trivia-btn {
+  padding: 9px 8px;
+  font-size: 12.5px;
+  justify-content: center;
+  min-height: 40px;
+}
+
 @media (max-width: 860px) {
   #lobby-screen { padding: 10px; justify-content: center; }
   .lobby-card { padding: 16px 14px; max-height: calc(100vh - 20px); }

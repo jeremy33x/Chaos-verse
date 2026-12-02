@@ -1334,6 +1334,7 @@ export class ArcadeMinigameController {
     this.dom.resultsArea.classList.add('hidden');
     this.dom.playArea.classList.remove('hidden');
     this.dom.triviaDeck?.classList.add('hidden');
+    this.dom.triviaDeck?.classList.remove('rhythm-bar');
     this.dom.signalBanner?.classList.add('hidden');
 
     this.dom.badge.textContent = this.practiceMode
@@ -2039,6 +2040,7 @@ export class ArcadeMinigameController {
   showResults(ranking) {
     this.dom.playArea.classList.add('hidden');
     this.dom.triviaDeck?.classList.add('hidden');
+    this.dom.triviaDeck?.classList.remove('rhythm-bar');
     this.dom.signalBanner?.classList.add('hidden');
     this.dom.resultsArea.classList.remove('hidden');
     const medals = ['🥇', '🥈', '🥉', '4️⃣'];
@@ -2063,6 +2065,7 @@ export class ArcadeMinigameController {
     sfx.setUrgent?.(false);
     this.dom.briefingCard?.classList.add('hidden');
     this.dom.triviaDeck?.classList.add('hidden');
+    this.dom.triviaDeck?.classList.remove('rhythm-bar');
     this.dom.signalBanner?.classList.add('hidden');
     this.dom.timer?.classList?.remove('urgent');
     this.dom.modal.classList.add('hidden');

@@ -970,42 +970,80 @@ export const GAMES_GROUP_D = {
     const DURATION = 24.0;
     const pal = ctrl._mats();
 
-    ctrl.scene.enterMinigameStage({ x: 0, y: 12.5, z: 16.0 }, { x: 0, y: 1.0, z: -2.0 }, ctrl.allPilots);
-    ctrl._buildStadiumBackdrop(15.0, pal);
+    ctrl.scene.enterMinigameStage({ x: 0, y: 13.0, z: 16.5 }, { x: 0, y: 0.4, z: -1.2 }, ctrl.allPilots);
+    ctrl._buildStadiumBackdrop(15.5, pal);
 
     const LANES = [
-      { x: -4.2, col: '#00e5ff', hex: 0x00e5ff, label: '🔵 BEAT A' },
-      { x: -1.4, col: '#ffe600', hex: 0xffe600, label: '🟡 BEAT B' },
-      { x: 1.4, col: '#00ff9d', hex: 0x00ff9d, label: '🟢 BEAT C' },
-      { x: 4.2, col: '#ff2a54', hex: 0xff2a54, label: '🔴 BEAT D' }
+      { x: -4.2, col: '#00e5ff', hex: 0x00e5ff, label: '🔵 BEAT A', key: '1/X' },
+      { x: -1.4, col: '#ffe600', hex: 0xffe600, label: '🟡 BEAT B', key: '2/Y' },
+      { x: 1.4, col: '#00ff9d', hex: 0x00ff9d, label: '🟢 BEAT C', key: '3/A' },
+      { x: 4.2, col: '#ff2a54', hex: 0xff2a54, label: '🔴 BEAT D', key: '4/B' }
     ];
 
+    // Guitar-Hero 3D Concert Highway + Glowing Lane Dividers + Rock Stage Equalizer Backdrop!
     const highway = new THREE.Mesh(
       new THREE.BoxGeometry(12.2, 0.6, 22.0),
-      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 })
+      new THREE.MeshPhysicalMaterial({ color: 0x0f172a, roughness: 0.25, metalness: 0.45, clearcoat: 0.85 })
     );
     highway.position.set(0, -0.3, -2.5);
     ctrl.scene.minigameGroup.add(highway);
-
-    // Hit-Zone Glowing Receptors at z = 4.5
-    const HIT_Z = 4.5;
-    LANES.forEach((ln) => {
-      const rec = new THREE.Mesh(
-        new THREE.TorusGeometry(0.95, 0.16, 8, 24),
-        new THREE.MeshStandardMaterial({ color: ln.hex, emissive: ln.hex, emissiveIntensity: 1.6 })
+    for (const dx of [-5.8, -2.8, 0, 2.8, 5.8]) {
+      const rail = new THREE.Mesh(
+        new THREE.BoxGeometry(0.12, 0.08, 21.6),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.48 })
       );
-      rec.rotation.x = Math.PI / 2;
-      rec.position.set(ln.x, 0.12, HIT_Z);
-      ctrl.scene.minigameGroup.add(rec);
+      rail.position.set(dx, 0.04, -2.5);
+      ctrl.scene.minigameGroup.add(rail);
+    }
+    // Concert Stage Truss Arch & Bouncing Equalizer Columns at the far end of the highway!
+    const trussMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.82, roughness: 0.25 });
+    [-6.6, 6.6].forEach((tx) => {
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.65, 6.2, 0.65), trussMat);
+      col.position.set(tx, 3.1, -13.2);
+      ctrl.scene.minigameGroup.add(col);
+    });
+    const topTruss = new THREE.Mesh(new THREE.BoxGeometry(14.0, 0.6, 0.65), trussMat);
+    topTruss.position.set(0, 6.2, -13.2);
+    ctrl.scene.minigameGroup.add(topTruss);
+    const eqBars = LANES.map((ln) => {
+      const bar = new THREE.Mesh(
+        new THREE.BoxGeometry(1.6, 2.4, 0.45),
+        new THREE.MeshPhysicalMaterial({ color: ln.hex, emissive: ln.hex, emissiveIntensity: 0.9, clearcoat: 0.9 })
+      );
+      bar.position.set(ln.x, 1.4, -13.1);
+      ctrl.scene.minigameGroup.add(bar);
+      return bar;
     });
 
-    // Place 4 Mechs grooving behind the stage!
+    // Hit-Zone Glowing Receptors at z = 2.0 (crystal clear ABOVE the slim bottom bar!)
+    const HIT_Z = 2.0;
+    const hitLine = new THREE.Mesh(
+      new THREE.BoxGeometry(11.8, 0.06, 0.22),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65 })
+    );
+    hitLine.position.set(0, 0.05, HIT_Z);
+    ctrl.scene.minigameGroup.add(hitLine);
+
+    const receptors = LANES.map((ln) => {
+      const rec = new THREE.Mesh(
+        new THREE.TorusGeometry(0.95, 0.18, 10, 24),
+        new THREE.MeshPhysicalMaterial({ color: ln.hex, emissive: ln.hex, emissiveIntensity: 1.4, clearcoat: 1.0 })
+      );
+      rec.rotation.x = Math.PI / 2;
+      rec.position.set(ln.x, 0.14, HIT_Z);
+      ctrl.scene.minigameGroup.add(rec);
+      return { mesh: rec, pulse: 0 };
+    });
+
+    // Place 4 Mechs grooving along the side concert catwalk!
     ctrl.allPilots.forEach((p, idx) => {
       const pv = ctrl.scene.playerVisuals[p.id];
       if (pv) {
         pv.group.visible = true;
-        pv.group.position.set((idx - 1.5) * 3.4, 0.25, 7.6);
-        pv.group.rotation.set(0, Math.PI, 0);
+        const side = idx < 2 ? -7.8 : 7.8;
+        const rz = idx % 2 === 0 ? -2.2 : 1.8;
+        pv.group.position.set(side, 0.25, rz);
+        pv.group.rotation.set(0, idx < 2 ? Math.PI / 2 : -Math.PI / 2, 0);
       }
     });
 
@@ -1017,20 +1055,21 @@ export const GAMES_GROUP_D = {
       const laneIdx = Math.floor(Math.random() * 4);
       const ln = LANES[laneIdx];
       const mesh = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.75, 0.75, 0.36, 16),
-        new THREE.MeshStandardMaterial({ color: ln.hex, emissive: ln.hex, emissiveIntensity: 1.7 })
+        new THREE.CylinderGeometry(0.78, 0.82, 0.38, 18),
+        new THREE.MeshPhysicalMaterial({ color: ln.hex, emissive: ln.hex, emissiveIntensity: 1.4, clearcoat: 1.0 })
       );
-      mesh.position.set(ln.x, 0.28, -12.0);
+      mesh.position.set(ln.x, 0.3, -12.0);
       ctrl.scene.minigameGroup.add(mesh);
       notes.push({ laneIdx, z: -12.0, hitBy: new Set(), mesh });
     };
 
     const hitLane = (pilotId, laneIdx) => {
-      const match = notes.find((n) => n.laneIdx === laneIdx && !n.hitBy.has(pilotId) && Math.abs(n.z - HIT_Z) < 2.2);
+      if (receptors[laneIdx]) receptors[laneIdx].pulse = 1.0;
+      const match = notes.find((n) => n.laneIdx === laneIdx && !n.hitBy.has(pilotId) && Math.abs(n.z - HIT_Z) < 2.3);
       const pv = ctrl.scene.playerVisuals[pilotId];
       if (match) {
         match.hitBy.add(pilotId);
-        const perfect = Math.abs(match.z - HIT_Z) < 0.95;
+        const perfect = Math.abs(match.z - HIT_Z) < 1.0;
         const pts = perfect ? 14 : 8;
         scores.set(pilotId, Math.min(100, (scores.get(pilotId) || 0) + pts));
         if (perfect) sfx.coin();
@@ -1043,21 +1082,29 @@ export const GAMES_GROUP_D = {
       }
     };
 
-    // Push 4-Button Rhythm Deck to Phone & TV!
-    ctrl.dom.triviaDeck?.classList.remove('hidden');
-    if (ctrl.dom.triviaQuestion) ctrl.dom.triviaQuestion.textContent = '🎵 HIT THE MATCHING COLOR BEAT AS IT CROSSES THE RING!';
-    if (ctrl.dom.triviaGrid) {
-      ctrl.dom.triviaGrid.innerHTML = LANES.map(
-        (ln, idx) => `
-          <button class="mg-trivia-btn" style="--opt-col:${ln.col}" data-beat="${idx}">
-            <span style="color:${ln.col}; font-weight:900;">[${idx + 1}]</span>
-            <span>${ln.label}</span>
-          </button>`
-      ).join('');
-      ctrl.dom.triviaGrid.querySelectorAll('[data-beat]').forEach((b) => {
-        b.addEventListener('click', () => hitLane(ctrl.localHumans[0]?.id ?? 0, Number(b.dataset.beat)));
-      });
-    }
+    // Push Ultra-Slim Single-Row Guitar-Hero Rhythm Bar to TV & 4-Pad to Phone!
+    let deckShown = false;
+    const showRhythmDeck = () => {
+      if (deckShown) return;
+      deckShown = true;
+      ctrl.dom.triviaDeck?.classList.remove('hidden');
+      ctrl.dom.triviaDeck?.classList.add('rhythm-bar');
+      if (ctrl.dom.triviaGrid) {
+        ctrl.dom.triviaGrid.innerHTML = LANES.map(
+          (ln, idx) => `
+            <button class="mg-trivia-btn" style="--opt-col:${ln.col}" data-beat="${idx}">
+              <span style="color:${ln.col}; font-weight:900;">[${ln.key}]</span>
+              <span>${ln.label}</span>
+            </button>`
+        ).join('');
+        ctrl.dom.triviaGrid.querySelectorAll('[data-beat]').forEach((b) => {
+          b.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            hitLane(ctrl.localHumans[0]?.id ?? 0, Number(b.dataset.beat));
+          });
+        });
+      }
+    };
     ctrl.phoneMeta = {
       id: 'RHYTHM_BEATS',
       title: ctrl.gameMeta.title,
@@ -1083,7 +1130,18 @@ export const GAMES_GROUP_D = {
 
     ctrl._startWith3DCountdown((dt) => {
       if (!ctrl.active) return;
+      showRhythmDeck();
       elapsed += dt;
+
+      // Animate bouncing stage equalizer bars & pulsing receptor rings!
+      eqBars.forEach((b, bi) => {
+        const h = 0.65 + Math.abs(Math.sin(elapsed * 6.5 + bi * 1.4)) * 1.35;
+        b.scale.y = h;
+      });
+      receptors.forEach((rc) => {
+        if (rc.pulse > 0) rc.pulse = Math.max(0, rc.pulse - dt * 5.5);
+        rc.mesh.scale.setScalar(1 + rc.pulse * 0.34);
+      });
 
       spawnCd -= dt;
       if (spawnCd <= 0) {
