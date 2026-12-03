@@ -743,6 +743,62 @@ export function createHeroHat3D(hatId = 'NONE') {
     const ribbon = new THREE.Mesh(new THREE.CylinderGeometry(0.285, 0.285, 0.1, 16), new THREE.MeshPhysicalMaterial({ color: 0xef4444, emissive: 0x991b1b, emissiveIntensity: 0.25, clearcoat: 0.8 }));
     ribbon.position.y = 0.12;
     g.add(brim, cyl, ribbon);
+  } else if (hatId === 'WIZARD') {
+    const robe = new THREE.MeshPhysicalMaterial({ color: 0x312e81, emissive: 0x1e1b4b, emissiveIntensity: 0.35, roughness: 0.32, clearcoat: 0.7 });
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.58, 0.05, 18), robe);
+    brim.position.y = 0.04;
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.72, 14), robe);
+    cone.position.set(0, 0.38, -0.04);
+    cone.rotation.x = -0.18;
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.32, 0.08, 16), goldMat);
+    band.position.y = 0.1;
+    const starOrb = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.11, 0),
+      new THREE.MeshPhysicalMaterial({ color: 0x00e5ff, emissive: 0x00e5ff, emissiveIntensity: 0.9, clearcoat: 1.0 })
+    );
+    starOrb.position.set(0, 0.78, -0.11);
+    g.add(brim, cone, band, starOrb);
+  } else if (hatId === 'HALO') {
+    const haloMat = new THREE.MeshPhysicalMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 1.15, roughness: 0.12, metalness: 0.6, clearcoat: 1.0 });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.055, 10, 26), haloMat);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.44;
+    g.add(ring);
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const pip = new THREE.Mesh(new THREE.OctahedronGeometry(0.055, 0), haloMat);
+      pip.position.set(Math.cos(a) * 0.45, 0.44, Math.sin(a) * 0.45);
+      g.add(pip);
+    }
+  } else if (hatId === 'SAMURAI') {
+    const lacquer = new THREE.MeshPhysicalMaterial({ color: 0x991b1b, emissive: 0x450a0a, emissiveIntensity: 0.25, roughness: 0.22, metalness: 0.55, clearcoat: 1.0 });
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.35, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58), lacquer);
+    const guard = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.46, 0.18, 14, 1, true, Math.PI * 0.25, Math.PI * 1.5), lacquer);
+    guard.position.y = -0.02;
+    const crestL = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.42, 0.05), goldMat);
+    crestL.position.set(-0.14, 0.34, 0.26);
+    crestL.rotation.z = 0.42;
+    const crestR = crestL.clone();
+    crestR.position.x = 0.14;
+    crestR.rotation.z = -0.42;
+    const boss = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), goldMat);
+    boss.position.set(0, 0.22, 0.3);
+    g.add(dome, guard, crestL, crestR, boss);
+  } else if (hatId === 'HEADPHONES') {
+    const bandMat = new THREE.MeshPhysicalMaterial({ color: 0x1e293b, roughness: 0.2, metalness: 0.65, clearcoat: 0.9 });
+    const neonMat = new THREE.MeshPhysicalMaterial({ color: 0xff00c8, emissive: 0xff00c8, emissiveIntensity: 0.85, roughness: 0.15, clearcoat: 1.0 });
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.055, 8, 22, Math.PI), bandMat);
+    arch.position.y = -0.02;
+    g.add(arch);
+    for (const sx of [-1, 1]) {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.12, 14), bandMat);
+      cup.rotation.z = Math.PI / 2;
+      cup.position.set(sx * 0.42, -0.04, 0);
+      const led = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.026, 8, 16), neonMat);
+      led.rotation.y = Math.PI / 2;
+      led.position.set(sx * 0.49, -0.04, 0);
+      g.add(cup, led);
+    }
   } else {
     return null;
   }

@@ -171,7 +171,11 @@ export const HAT_OPTIONS = [
   { id: 'PIRATE', label: '🏴‍☠️ Pirate' },
   { id: 'SHADES', label: '😎 Shades' },
   { id: 'VIKING', label: '⚔️ Viking' },
-  { id: 'TOPHAT', label: '🎩 Top Hat' }
+  { id: 'TOPHAT', label: '🎩 Top Hat' },
+  { id: 'WIZARD', label: '🧙 Wizard' },
+  { id: 'HALO', label: '😇 Halo' },
+  { id: 'SAMURAI', label: '⛩️ Samurai' },
+  { id: 'HEADPHONES', label: '🎧 Cyber DJ' }
 ];
 
 export const BOSS_EVENTS = [

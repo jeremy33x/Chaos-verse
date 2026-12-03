@@ -5005,10 +5005,28 @@ export class ChaosScene {
     sprite.scale.set(0.1, 0.1, 1);
     this.scene.add(sprite);
 
-    // Playful mini-hop on the hero + elastic spring comic sticker pop!
+    // Expressive Per-Emoji 3D Hero Body Animation (Backflip / Victory Spin / Shocked Recoil / Laugh Bounce)!
     const startY = pv.group.position.y;
+    const startRotY = pv.group.rotation.y;
     const prevPose = pv.poseMode;
-    if (!this.minigameActive) pv.poseMode = 'celebrate';
+    const emoteAnim =
+      ['🔥', '🎉', '⚡'].includes(clean)
+        ? 'backflip'
+        : ['👑', '🎯'].includes(clean)
+        ? 'spin'
+        : ['😱', '💀'].includes(clean)
+        ? 'shock'
+        : ['😂', '😈'].includes(clean)
+        ? 'laugh'
+        : 'hop';
+
+    if (!this.minigameActive) {
+      pv.poseMode = emoteAnim === 'shock' ? 'hit' : 'celebrate';
+      if (emoteAnim === 'backflip' || emoteAnim === 'spin') {
+        this._spawnBurstAt(basePos.clone().add(new THREE.Vector3(0, 1.0, 0)), new THREE.Color(hexColor).getHex(), 18);
+      }
+    }
+
     this.activeAnimations.push({
       startTime: performance.now(),
       duration: 2200,
@@ -5018,8 +5036,30 @@ export class ChaosScene {
         sprite.scale.set(2.85 * pop, 1.62 * pop, 1);
         sprite.position.set(curP.x + Math.sin(t * 8) * 0.12, curP.y + 3.05 + t * 1.05, curP.z);
         mat.opacity = t > 0.74 ? Math.max(0, 1 - (t - 0.74) / 0.26) : 1;
-        if (!this.minigameActive && t < 0.18) {
-          pv.group.position.y = startY + Math.sin((t / 0.18) * Math.PI) * 0.55;
+
+        if (!this.minigameActive && t < 0.42) {
+          const p = t / 0.42;
+          if (emoteAnim === 'backflip') {
+            pv.group.position.y = startY + Math.sin(p * Math.PI) * 1.35;
+            if (pv.chassis) pv.chassis.rotation.x = -p * Math.PI * 2;
+          } else if (emoteAnim === 'spin') {
+            pv.group.position.y = startY + Math.sin(p * Math.PI) * 0.9;
+            pv.group.rotation.y = startRotY + p * Math.PI * 2;
+          } else if (emoteAnim === 'shock') {
+            pv.group.position.y = startY + Math.sin(p * Math.PI) * 0.65;
+            pv.group.rotation.z = Math.sin(p * Math.PI * 6) * 0.28 * (1 - p);
+          } else if (emoteAnim === 'laugh') {
+            pv.group.position.y = startY + Math.abs(Math.sin(p * Math.PI * 3)) * 0.55;
+            pv.group.rotation.z = Math.sin(p * Math.PI * 4) * 0.18;
+            pv.group.scale.set(1 + Math.sin(p * Math.PI * 6) * 0.08, 1 - Math.sin(p * Math.PI * 6) * 0.08, 1 + Math.sin(p * Math.PI * 6) * 0.08);
+          } else {
+            pv.group.position.y = startY + Math.sin(p * Math.PI) * 0.65;
+          }
+        } else if (!this.minigameActive && t >= 0.42 && t < 0.48) {
+          pv.group.position.y = startY;
+          pv.group.rotation.z = 0;
+          pv.group.scale.setScalar(1);
+          if (pv.chassis) pv.chassis.rotation.x = 0;
         }
       },
       done: () => {
@@ -5028,6 +5068,10 @@ export class ChaosScene {
         mat.dispose();
         if (!this.minigameActive) {
           pv.group.position.y = startY;
+          pv.group.rotation.y = startRotY;
+          pv.group.rotation.z = 0;
+          pv.group.scale.setScalar(1);
+          if (pv.chassis) pv.chassis.rotation.x = 0;
           pv.poseMode = prevPose === 'hit' ? 'idle' : prevPose || 'idle';
         }
       }
