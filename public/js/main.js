@@ -830,6 +830,7 @@ const uiCallbacks = {
   startMinigame(gameId, allPlayers, localHumans, onSubmit, biome, teamMode = false) {
     $('game-hud').classList.add('hidden');
     minigameUI.start(gameId, allPlayers, localHumans, onSubmit, biome, teamMode);
+    broadcastTvStateToPhones(engine.getSnapshot());
   },
 
   runDuel(challenger, defender, wager, botTargetMs, humanIsChallenger, onResolve) {
@@ -2787,7 +2788,123 @@ function broadcastTvStateToPhones(state) {
   });
 }
 
-minigameUI.onPhoneMetaChange = () => {
+// ==================== BUILT-IN TOUCH GAMEPAD FOR ANDROID / IOS / TABLET PLAY ====================
+let isTouchDevice =
+  typeof window !== 'undefined' &&
+  ('ontouchstart' in window || navigator.maxTouchPoints > 0 || window.matchMedia?.('(pointer: coarse)')?.matches);
+
+window.addEventListener(
+  'touchstart',
+  () => {
+    if (!isTouchDevice) {
+      isTouchDevice = true;
+      syncOnScreenTouchPad(minigameUI.phoneMeta);
+    }
+  },
+  { passive: true, once: true }
+);
+
+function syncOnScreenTouchPad(meta) {
+  const pad = $('touch-mg-pad');
+  const stickZone = $('touch-stick-zone');
+  const actLbl = $('touch-action-lbl');
+  if (!pad) return;
+  const shouldShow =
+    isTouchDevice &&
+    minigameUI.active &&
+    meta &&
+    !meta.briefing &&
+    !meta.practiceEnded &&
+    !meta.trivia;
+  const touchSlot = () => minigameUI.localHumans?.[0]?.id ?? 0;
+  pad.classList.toggle('hidden', !shouldShow);
+  if (!shouldShow) {
+    minigameUI.setRemoteInput({ slot: touchSlot(), dx: 0, dy: 0, actionHeld: false });
+    return;
+  }
+  const singleBtnIds = new Set(['RED_LIGHT_DASH', 'LASER_ROPE', 'TUG_MASH', 'BALLOON_BURST', 'BRICK_TOWER', 'QUICK_DRAW']);
+  const isSingleBtn = singleBtnIds.has(meta.id) || meta.controlMode === 'JUMP' || meta.controlMode === 'DRAW';
+  if (stickZone) stickZone.style.visibility = isSingleBtn ? 'hidden' : 'visible';
+  if (actLbl) {
+    const clean = (meta.actionLabel || 'ACTION').replace(/^[^\w]+/, '').trim() || 'ACTION';
+    actLbl.textContent = meta.id === 'RED_LIGHT_DASH' ? 'HOLD SPRINT' : clean;
+  }
+}
+
+(() => {
+  const zone = $('touch-stick-zone');
+  const base = $('touch-stick-base');
+  const knob = $('touch-stick-knob');
+  const actBtn = $('touch-action-btn');
+  if (zone && base && knob) {
+    let pid = null;
+    let ox = 0;
+    let oy = 0;
+    const drive = (cx, cy) => {
+      const maxR = 46;
+      let vx = cx - ox;
+      let vy = cy - oy;
+      const d = Math.hypot(vx, vy);
+      if (d > maxR) {
+        vx = (vx / d) * maxR;
+        vy = (vy / d) * maxR;
+      }
+      knob.style.transform = `translate(${vx}px, ${vy}px)`;
+      const slot = minigameUI.localHumans?.[0]?.id ?? 0;
+      minigameUI.setRemoteInput({ slot, dx: Number((vx / maxR).toFixed(2)), dy: Number((vy / maxR).toFixed(2)) });
+    };
+    zone.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (pid !== null) return;
+      pid = e.pointerId;
+      zone.setPointerCapture?.(e.pointerId);
+      const r = base.getBoundingClientRect();
+      ox = r.left + r.width / 2;
+      oy = r.top + r.height / 2;
+      drive(e.clientX, e.clientY);
+    });
+    zone.addEventListener('pointermove', (e) => {
+      if (pid !== e.pointerId) return;
+      e.preventDefault();
+      drive(e.clientX, e.clientY);
+    });
+    const endStick = (e) => {
+      if (pid !== e.pointerId) return;
+      pid = null;
+      knob.style.transform = 'translate(0px, 0px)';
+      const slot = minigameUI.localHumans?.[0]?.id ?? 0;
+      minigameUI.setRemoteInput({ slot, dx: 0, dy: 0 });
+    };
+    zone.addEventListener('pointerup', endStick);
+    zone.addEventListener('pointercancel', endStick);
+  }
+  if (actBtn) {
+    let actPid = null;
+    actBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      actPid = e.pointerId;
+      actBtn.setPointerCapture?.(e.pointerId);
+      actBtn.classList.add('pressed');
+      const slot = minigameUI.localHumans?.[0]?.id ?? 0;
+      minigameUI.setRemoteInput({ slot, actionHeld: true });
+      minigameUI.triggerRemoteAction(slot);
+    });
+    const endAct = (e) => {
+      if (actPid !== null && e.pointerId !== actPid) return;
+      actPid = null;
+      actBtn.classList.remove('pressed');
+      const slot = minigameUI.localHumans?.[0]?.id ?? 0;
+      minigameUI.setRemoteInput({ slot, actionHeld: false });
+    };
+    actBtn.addEventListener('pointerup', endAct);
+    actBtn.addEventListener('pointercancel', endAct);
+  }
+})();
+
+minigameUI.onPhoneMetaChange = (meta) => {
+  syncOnScreenTouchPad(meta);
   broadcastTvStateToPhones(engine.getSnapshot());
 };
 

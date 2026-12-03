@@ -1223,6 +1223,7 @@ export class ArcadeMinigameController {
 
     const updatePointer = (e) => {
       if (!this.active || !this.scene?.camera || !this.scene?.renderer) return;
+      if (e.target?.closest?.('#touch-mg-pad')) return;
       const rect = this.scene.renderer.domElement.getBoundingClientRect();
       ndc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -1235,7 +1236,7 @@ export class ArcadeMinigameController {
     window.addEventListener('pointermove', updatePointer);
     window.addEventListener('pointerdown', (e) => {
       if (!this.active) return;
-      if (e.target.closest('button')) return;
+      if (e.target.closest('button, #touch-mg-pad')) return;
       this.pointerDown = true;
       updatePointer(e);
       const p0 = this.localHumans[0]?.id ?? 0;

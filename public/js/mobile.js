@@ -9,7 +9,25 @@ const socket = window.io({
 
 socket.on('connect', () => {
   const code = $('input-room-code')?.value?.trim().toUpperCase();
-  if (code && code.length === 4 && !role) inspectRoom(code);
+  if (!code || code.length !== 4) return;
+  if (!role) {
+    inspectRoom(code);
+  } else if (role === 'controller') {
+    // Auto-rejoin room & resync live TV/minigame state after Android sleep or Render WS reconnect!
+    const name = $('input-player-name')?.value?.trim() || 'PLAYER';
+    socket.emit('mobile:join_controller', { code, name, preferredSlot: mySlot }, (res) => {
+      if (res?.ok) {
+        mySlot = res.slot;
+        renderedMgMode = null;
+        if (res.tvState) updateFromTvState(res.tvState);
+      }
+    });
+  } else if (role === 'spectator') {
+    const name = $('input-player-name')?.value?.trim() || 'VIP FAN';
+    socket.emit('mobile:join_spectator', { code, name }, (res) => {
+      if (res?.ok && res.tvState) updateFromTvState(res.tvState);
+    });
+  }
 });
 
 socket.on('connect_error', (err) => {
@@ -380,8 +398,9 @@ function renderLobbyRemote(state) {
 
 function renderMinigameController(mg, me = null) {
   const box = $('ctrl-mg-box');
-  const gameId = mg?.id || 'BUMPER_BRAWL';
-  const accent = mg?.color || '#00e5ff';
+  if (!box) return;
+  // Never skip rendering if DOM box was cleared or failed to mount!
+  if (box.children.length === 0) renderedMgMode = null;
 
   // Update sleek top Netflix bar
   if ($('nf-pilot-name') && me) {
@@ -389,8 +408,28 @@ function renderMinigameController(mg, me = null) {
     $('nf-pilot-dot').style.background = me.hex;
     $('nf-pilot-dot').style.boxShadow = `0 0 10px ${me.hex}`;
   }
+
+  // Waiting during Board -> Showdown Warp Cutscene / Roulette before minigame starts
+  if (!mg) {
+    if ($('nf-game-title')) $('nf-game-title').textContent = '🎰 SHOWDOWN LOADING...';
+    if (renderedMgMode !== 'WAITING') {
+      renderedMgMode = 'WAITING';
+      box.innerHTML = `
+        <div class="nf-single-wrap">
+          <div style="text-align:center; padding:24px 20px; border-radius:20px; border:1.5px solid rgba(0,229,255,0.4); background:rgba(12,18,40,0.85); max-width:340px;">
+            <div style="font-size:38px; margin-bottom:8px;">🎰</div>
+            <div style="font-size:16px; font-weight:900; color:var(--gold); letter-spacing:1px;">SHOWDOWN STARTING!</div>
+            <div style="font-size:12.5px; color:var(--muted); margin-top:6px;">Watch the TV — your controller will pop in automatically!</div>
+          </div>
+        </div>`;
+    }
+    return;
+  }
+
+  const gameId = mg.id || 'BUMPER_BRAWL';
+  const accent = mg.color || '#00e5ff';
   if ($('nf-game-title')) {
-    $('nf-game-title').textContent = `${mg?.icon || '🎮'} ${mg?.shortName || mg?.title || '3D SHOWDOWN'}`;
+    $('nf-game-title').textContent = `${mg.icon || '🎮'} ${mg.shortName || mg.title || '3D SHOWDOWN'}`;
   }
 
   // 0. PRACTICE MINI-GAME FINISHED -> CENTERED NETFLIX RESULT CARD
