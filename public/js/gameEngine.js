@@ -97,6 +97,7 @@ export class GameEngine {
     this.usedHiddenTiles = new Set();
     this.starMarketCrashRounds = 0;
     this.bankJackpot = 6;
+    this.homestretchTwist = null;
     this.worldState = this._initWorldState();
 
     this._pendingBranchResolver = null;
@@ -470,6 +471,7 @@ export class GameEngine {
     this.usedHiddenTiles = new Set();
     this.starMarketCrashRounds = 0;
     this.bankJackpot = 6;
+    this.homestretchTwist = null;
     this.worldState = this._initWorldState();
 
     this._pendingBranchResolver = null;
@@ -593,6 +595,7 @@ export class GameEngine {
       overdriveActive: this.overdriveActive,
       starMarketCrashRounds: this.starMarketCrashRounds,
       bankJackpot: this.bankJackpot ?? 6,
+      homestretchTwist: this.homestretchTwist || null,
       worldState: { ...(this.worldState || this._initWorldState()) },
       minigameCounter: this.minigameCounter,
       minigameOrderIds: this.minigameOrder.map((m) => m.id),
@@ -664,6 +667,7 @@ export class GameEngine {
     this.usedHiddenTiles = new Set(Array.isArray(save.usedHiddenTiles) ? save.usedHiddenTiles : []);
     this.starMarketCrashRounds = save.starMarketCrashRounds || 0;
     this.bankJackpot = Number.isFinite(save.bankJackpot) ? save.bankJackpot : 6;
+    this.homestretchTwist = save.homestretchTwist || null;
     this.worldState = { ...this._initWorldState(), ...(save.worldState || {}) };
     this.starTileId = save.starTileId ?? this._pickNextStarTile(null);
 
@@ -733,6 +737,7 @@ export class GameEngine {
     this.fluxCaches.clear();
     this.starMarketCrashRounds = 0;
     this.bankJackpot = 6;
+    this.homestretchTwist = null;
     this.worldState = this._initWorldState();
     this._pendingBranchResolver = null;
     this._pendingStarResolver = null;
@@ -811,6 +816,7 @@ export class GameEngine {
       worldState: { ...(this.worldState || this._initWorldState()) },
       starMarketCrash: this.starMarketCrashRounds > 0,
       bankJackpot: this.bankJackpot ?? 6,
+      homestretchTwist: this.homestretchTwist || null,
       round: this.round,
       maxRounds: this.maxRounds,
       turnIndex: this.turnIndex,
@@ -2577,7 +2583,7 @@ export class GameEngine {
       sfx.announce('Final rounds! Chaos Overdrive engaged! Double Flux!');
       sfx.setMusicMode('overdrive');
 
-      // Mario Party Comeback Care Package: Last-place Underdog gets +5⚡ & a free Dual Dice!
+      // Mario Party Comeback Care Package + 5-Wedge 3D Homestretch Twist Wheel!
       const ranked = [...this.players].sort((a, b) => b.stars - a.stars || b.flux - a.flux);
       const underdog = ranked[ranked.length - 1];
       let underdogNote = 'All Flux tiles, Hubs & Mini-Game rewards are now DOUBLED!';
@@ -2590,19 +2596,96 @@ export class GameEngine {
         }
         this.scene.spawnFluxOrbs?.(underdog.tileId, 10);
         this.scene.spawnFloatingText(underdog.tileId, '🎁 UNDERDOG +5⚡!', '#ffe600', underdog.id);
-        underdogNote = `All Flux & Showdown rewards DOUBLED! Comeback Gift: ${underdog.name} received +5⚡${itemMsg}!`;
+        underdogNote = `Comeback Gift: ${underdog.name} got +5⚡${itemMsg}!`;
         this.ui.log(`🎁 UNDERDOG BOOST: ${underdog.name} received +5⚡${itemMsg} for the Final Rounds!`, '#ffe600');
       }
 
-      this.ui.showBanner('⚡ CHAOS OVERDRIVE — 2× FLUX & DOUBLE STARS! ⚡', '#ff2a54');
+      const HOMESTRETCH_TWISTS = [
+        { id: 'HALF_STARS', icon: '⭐', title: 'HALF-PRICE STARS!', color: '#ffe600', desc: 'Every Chaos Star is 50% OFF for the entire Final Stretch!' },
+        { id: 'VAULT_BOOM', icon: '🏦', title: 'MEGA VAULT SURGE!', color: '#facc15', desc: 'The 3D Vault Bank just surged by +18⚡ — race to crack the safe!' },
+        { id: 'ARMORY_DROP', icon: '🎁', title: 'TACTICAL AIRDROP!', color: '#00e5ff', desc: 'Free tactical item for every pilot — plus 🚀 Triple Rocket for last place!' },
+        { id: 'LUCKY_FEVER', icon: '🍀', title: 'LUCKY SPACE FEVER!', color: '#22c55e', desc: '3 extra Flux spaces just transformed into spinning 🍀 Lucky Spaces!' },
+        { id: 'DUEL_MADNESS', icon: '⚡', title: 'ULTIMATE OVERCHARGE!', color: '#ff2a54', desc: '+50% Ult Charge for everyone — and instant 100% MAX ULT for last place!' }
+      ];
+      const twistIdx = Math.floor(this.rand() * HOMESTRETCH_TWISTS.length);
+      const twist = HOMESTRETCH_TWISTS[twistIdx];
+      this.homestretchTwist = { id: twist.id, icon: twist.icon, title: twist.title, color: twist.color, desc: twist.desc };
+
+      this.ui.setCutsceneMode?.(true, `🔥 FINAL STRETCH TWIST WHEEL!`, twist.color);
+      this.ui.hostSpeak?.(
+        `FINAL ${this.maxRounds - this.round + 1} ROUNDS!! ${underdog?.name || 'Our underdog'} steps up to spin the Homestretch Twist Wheel — let's see what shakes up the board!`,
+        'drama',
+        4200
+      );
+      if (this.scene.playHomestretchWheelCutscene) {
+        await this.scene.playHomestretchWheelCutscene(
+          underdog ? underdog.id : 0,
+          twistIdx,
+          `${twist.icon} ${twist.title}`,
+          twist.color,
+          this.hostFastForward ? 3.0 : 1.0,
+          () => sfx.diceTick()
+        );
+        if (sid !== this.sessionId) {
+          this.ui.setCutsceneMode?.(false);
+          return;
+        }
+      }
+
+      // Apply the winning Homestretch Twist!
+      if (twist.id === 'HALF_STARS') {
+        this.starMarketCrashRounds = 99;
+        sfx.bonusStar?.();
+      } else if (twist.id === 'VAULT_BOOM') {
+        this.bankJackpot = (this.bankJackpot || 6) + 18;
+        this.scene.updateBankJackpot?.(this.bankJackpot);
+        sfx.bankJackpot?.();
+        const bankTile = this.board.tiles.find((t) => t.type === 'BANK');
+        if (bankTile) {
+          this.scene.spawnBurst(bankTile.id, 0xfacc15, 42);
+          this.scene.spawnShockwave(bankTile.id, '#facc15');
+        }
+      } else if (twist.id === 'ARMORY_DROP') {
+        sfx.bonus?.();
+        this.players.forEach((p) => {
+          if (p.items.length < MAX_ITEMS) {
+            const drop = underdog && p.id === underdog.id ? ITEMS.TRIPLE_TURBO : this._pickRandomDropItem();
+            p.items.push(drop.id);
+            this.scene.spawnFloatingText(p.tileId, `🎁 ${drop.icon} ${drop.name}!`, drop.color, p.id);
+          }
+        });
+      } else if (twist.id === 'LUCKY_FEVER') {
+        sfx.luckySpin?.();
+        const candidates = this.board.tiles.filter(
+          (t) => t.type === 'COIN' && t.id !== this.starTileId && t.id !== this.secondStarTileId
+        );
+        const pickedIds = [];
+        for (let i = 0; i < 3 && candidates.length > 0; i++) {
+          const idx = Math.floor(this.rand() * candidates.length);
+          const chosen = candidates.splice(idx, 1)[0];
+          chosen.type = 'LUCKY';
+          pickedIds.push(chosen.id);
+        }
+        this.scene.addLuckyTiles3D?.(pickedIds);
+      } else if (twist.id === 'DUEL_MADNESS') {
+        sfx.ultimateBurst?.();
+        this.players.forEach((p) => {
+          this._chargeUlt(p, underdog && p.id === underdog.id ? 100 : 50);
+          if (underdog && p.id === underdog.id) this._addFlux(p, 6, p.tileId);
+          this.scene.spawnBurst(p.tileId, 0xff2a54, 24);
+        });
+      }
+      this.ui.log(`🎡 HOMESTRETCH TWIST [${twist.icon} ${twist.title}]: ${twist.desc}`, twist.color);
+
+      this.ui.showBanner(`🔥 FINAL OVERDRIVE: ${twist.icon} ${twist.title}`, twist.color);
       // Mario Party Final-Stretch Climax: Spawn a 2nd Golden Star on the board with a full 3D cutscene!
       this.secondStarTileId = this._pickNextStarTile(this.starTileId);
       this.scene.setSecondStarTile?.(this.secondStarTileId, true);
-      this.ui.setCutsceneMode?.(true, '🔥 FINAL OVERDRIVE — DOUBLE STARS!', '#ff2a54');
+      this.ui.setCutsceneMode?.(true, `🔥 DOUBLE STARS + ${twist.icon} ${twist.title}`, '#ff2a54');
       this.ui.hostSpeak?.(
-        `FINAL STRETCH! We're dropping a SECOND Golden Star onto ${this.board.name} AND doubling every Flux payout — pure mayhem!`,
+        `${twist.icon} ${twist.title} — PLUS we're dropping a SECOND Golden Star onto ${this.board.name}!`,
         'drama',
-        4400
+        4200
       );
       if (this.scene.playWorldEventCutscene) {
         await this.scene.playWorldEventCutscene({
@@ -2619,9 +2702,9 @@ export class GameEngine {
       }
       this.ui.setCutsceneMode?.(false);
       this.ui.showChaosCard(
-        { name: 'OVERDRIVE' },
-        { icon: '🔥', title: 'FINAL OVERDRIVE — DOUBLE STARS!', color: '#ff2a54' },
-        `${underdogNote} Plus a 2ND GOLDEN STAR just spawned on the board!`,
+        { name: 'FINAL STRETCH' },
+        { icon: twist.icon, title: `OVERDRIVE: ${twist.title}`, color: twist.color },
+        `${twist.desc} ${underdogNote} Plus 2× Flux & a 2ND GOLDEN STAR!`,
         `FINAL ${this.maxRounds - this.round + 1} ROUNDS`
       );
       this.ui.log(`🔥 FINAL ROUNDS OVERDRIVE ENGAGED! All Flux & Nexus payouts DOUBLED!`, '#ff2a54');

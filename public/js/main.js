@@ -403,7 +403,13 @@ const uiCallbacks = {
         worldBadge.classList.add('hidden');
       }
     }
-    $('hud-overdrive').classList.toggle('hidden', !state.overdriveActive);
+    const odPill = $('hud-overdrive');
+    if (odPill) {
+      odPill.classList.toggle('hidden', !state.overdriveActive);
+      odPill.textContent = state.homestretchTwist
+        ? `⚡ 2× OVERDRIVE · ${state.homestretchTwist.icon} ${state.homestretchTwist.title}`
+        : '⚡ 2× OVERDRIVE';
+    }
 
     const ffBadge = $('hud-ff-badge');
     if (ffBadge) ffBadge.classList.toggle('hidden', !state.hostFastForward);
@@ -2728,6 +2734,7 @@ function broadcastTvStateToPhones(state) {
     worldEventBadge: state.worldEventBadge || '',
     worldEventColor: state.worldEventColor || '#00e5ff',
     overdriveActive: Boolean(state.overdriveActive),
+    homestretchTwist: state.homestretchTwist || null,
     starCost: state.starCostBase,
     usedItemThisTurn: state.usedItemThisTurn,
     cameraOverview,

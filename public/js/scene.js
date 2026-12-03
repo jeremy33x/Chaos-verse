@@ -5691,6 +5691,170 @@ export class ChaosScene {
     });
   }
 
+  // ==================== LIVE 3D LUCKY TILE CONVERSION (HOMESTRETCH FEVER) ====================
+  addLuckyTiles3D(tileIds = []) {
+    if (!Array.isArray(tileIds) || !this.tileMeshes) return;
+    tileIds.forEach((tid) => {
+      const tm = this.tileMeshes[tid];
+      if (!tm || tm._hasLuckyClover) return;
+      tm._hasLuckyClover = true;
+      if (tm.rimMat) {
+        tm.rimMat.color.setHex(0x22c55e);
+        tm.rimMat.emissive.setHex(0x16a34a);
+      }
+      const clover = new THREE.Group();
+      const leafMat = new THREE.MeshPhysicalMaterial({
+        color: 0x22c55e,
+        emissive: 0x16a34a,
+        emissiveIntensity: 0.72,
+        roughness: 0.18,
+        clearcoat: 0.95
+      });
+      for (let k = 0; k < 4; k++) {
+        const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+        const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 10), leafMat);
+        leaf.scale.set(1.1, 0.45, 1.1);
+        leaf.position.set(Math.cos(a) * 0.26, 0.08, Math.sin(a) * 0.26);
+        clover.add(leaf);
+      }
+      const halo = new THREE.Mesh(
+        new THREE.TorusGeometry(0.62, 0.045, 8, 22),
+        new THREE.MeshBasicMaterial({ color: 0xffe600 })
+      );
+      halo.rotation.x = Math.PI / 2;
+      clover.add(halo);
+      clover.position.y = 1.48;
+      tm.group.add(clover);
+      this.portalRings.push(clover);
+      this.spawnBurst(tid, 0x22c55e, 26);
+      this.spawnShockwave(tid, '#22c55e');
+      this.spawnFloatingText(tid, '🍀 LUCKY FEVER!', '#22c55e');
+    });
+  }
+
+  // ==================== 3D FINAL STRETCH COMEBACK TWIST WHEEL CUTSCENE ====================
+  async playHomestretchWheelCutscene(underdogIdx = 0, twistIndex = 0, twistLabel = '🔥 OVERDRIVE TWIST!', twistColor = '#ff2a54', pace = 1.0, onTick = null) {
+    const pv = this.playerVisuals[underdogIdx] || this.playerVisuals[0];
+    if (!pv) return;
+
+    const dur = Math.max(760, Math.round(1950 / pace));
+    const origin = pv.group.position.clone();
+    const prevRotY = pv.group.rotation.y;
+
+    this.cinematicFocus = {
+      pos: origin.clone().add(new THREE.Vector3(0, 1.85, 0)),
+      startTime: performance.now(),
+      endTime: performance.now() + dur + 200,
+      startYaw: this.userYaw,
+      dist: 11.4,
+      height: 4.8,
+      orbitRange: 0.95
+    };
+
+    // Host Pip arrives beside the 4th-place Underdog in dramatic showtime mode!
+    this.showHostPipAt(origin.clone().add(new THREE.Vector3(2.25, 2.35, -0.6)), 'drama', origin);
+
+    // Sculpt 5-Wedge Giant Neon-Gold Homestretch Twist Wheel!
+    const wheelRoot = new THREE.Group();
+    wheelRoot.position.set(origin.x, origin.y + 3.45, origin.z);
+    const spinner = new THREE.Group();
+    const wedgeColors = [0xffe600, 0xfacc15, 0x00e5ff, 0x22c55e, 0xff2a54];
+    const disposables = [];
+
+    const rimGeo = new THREE.TorusGeometry(1.48, 0.13, 12, 36);
+    const rimMat = new THREE.MeshPhysicalMaterial({
+      color: 0xff2a54,
+      emissive: 0xff2a54,
+      emissiveIntensity: 0.75,
+      metalness: 0.75,
+      roughness: 0.2
+    });
+    const rim = new THREE.Mesh(rimGeo, rimMat);
+    disposables.push(rimGeo, rimMat);
+    wheelRoot.add(rim);
+
+    const hubGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.18, 18);
+    const hubMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      emissive: 0xffe600,
+      emissiveIntensity: 0.85,
+      metalness: 0.6,
+      roughness: 0.18
+    });
+    const hub = new THREE.Mesh(hubGeo, hubMat);
+    hub.rotation.x = Math.PI / 2;
+    disposables.push(hubGeo, hubMat);
+    wheelRoot.add(hub);
+
+    const ptrGeo = new THREE.ConeGeometry(0.28, 0.56, 8);
+    const ptrMat = new THREE.MeshBasicMaterial({ color: 0xffe600 });
+    const ptr = new THREE.Mesh(ptrGeo, ptrMat);
+    ptr.position.set(0, 1.82, 0.1);
+    ptr.rotation.z = Math.PI;
+    disposables.push(ptrGeo, ptrMat);
+    wheelRoot.add(ptr);
+
+    const slice = (Math.PI * 2) / 5;
+    for (let q = 0; q < 5; q++) {
+      const segGeo = new THREE.CircleGeometry(1.38, 14, q * slice, slice);
+      const segMat = new THREE.MeshBasicMaterial({ color: wedgeColors[q], side: THREE.DoubleSide });
+      const seg = new THREE.Mesh(segGeo, segMat);
+      disposables.push(segGeo, segMat);
+      spinner.add(seg);
+    }
+    wheelRoot.add(spinner);
+    this.scene.add(wheelRoot);
+
+    const targetAngle = Math.PI * 12 + (twistIndex % 5) * slice + slice * 0.5;
+    let lastSlice = -1;
+    let locked = false;
+
+    await new Promise((resolve) => {
+      this.activeAnimations.push({
+        startTime: performance.now(),
+        duration: dur,
+        update: (t) => {
+          wheelRoot.lookAt(this.camera.position.x, wheelRoot.position.y, this.camera.position.z);
+          if (t < 0.72) {
+            const p = t / 0.72;
+            const eased = 1 - Math.pow(1 - p, 3.2);
+            const ang = targetAngle * eased;
+            spinner.rotation.z = -ang;
+            const curSlice = Math.floor(ang / slice);
+            if (curSlice !== lastSlice) {
+              lastSlice = curSlice;
+              onTick?.();
+            }
+            wheelRoot.scale.setScalar(0.3 + Math.min(1, p * 3.8) * 0.7);
+          } else {
+            spinner.rotation.z = -targetAngle;
+            if (!locked) {
+              locked = true;
+              pv.poseMode = 'celebrate';
+              this.triggerShake(0.5, 0.35);
+              this._spawnBurstAt(origin.clone().add(new THREE.Vector3(0, 1.8, 0)), new THREE.Color(twistColor).getHex(), 46);
+              this.spawn3DShockwave(origin, twistColor);
+              this.spawnFloatingText(pv.tileId ?? 0, twistLabel, twistColor, underdogIdx);
+            }
+            const cp = (t - 0.72) / 0.28;
+            wheelRoot.scale.setScalar(1 + Math.sin(cp * Math.PI) * 0.24);
+            pv.group.position.set(origin.x, origin.y + Math.abs(Math.sin(cp * Math.PI * 2)) * 1.15, origin.z);
+            pv.group.rotation.y = prevRotY + cp * Math.PI * 2;
+          }
+        },
+        done: () => {
+          this.scene.remove(wheelRoot);
+          disposables.forEach((d) => d.dispose?.());
+          pv.group.position.copy(origin);
+          pv.group.rotation.y = prevRotY;
+          pv.poseMode = 'idle';
+          this.hideHostPip();
+          resolve();
+        }
+      });
+    });
+  }
+
   teleportPlayer(playerIdx, toTileId) {
     const pv = this.playerVisuals[playerIdx];
     const dest = this.board.tiles[toTileId];

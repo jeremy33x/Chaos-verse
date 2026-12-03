@@ -899,7 +899,9 @@ function updateFromTvState(state) {
     const itemsBox = $('ctrl-items-box');
     const utilBox = $('ctrl-util-box');
 
-    const odTag = state.overdriveActive ? ' · 🔥 2× OVERDRIVE' : '';
+    const odTag = state.overdriveActive
+      ? (state.homestretchTwist ? ` · 🔥 2× (${state.homestretchTwist.icon} ${state.homestretchTwist.title})` : ' · 🔥 2× OVERDRIVE')
+      : '';
     $('ctrl-phase-label').textContent = (isMyTurn
       ? `YOUR TURN · Round ${state.round}/${state.maxRounds}`
       : `${state.activePlayerName || 'Rival'}'s Turn · Round ${state.round}/${state.maxRounds}`) + odTag;
