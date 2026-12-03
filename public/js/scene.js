@@ -5605,12 +5605,190 @@ export class ChaosScene {
           beam.geometry.dispose();
           beamMat.dispose();
           payload.geometry.dispose();
+          payload.material.dispose();
           pvFrom.group.rotation.z = 0;
           pvTo.group.position.y = toBaseY;
           pvFrom.poseMode = 'idle';
           pvTo.poseMode = 'idle';
           this._spawnBurstAt(b, 0xffe600, isStarHeist ? 38 : 22);
           this.spawn3DShockwave(pvTo.group.position, '#ffe600');
+          resolve();
+        }
+      });
+    });
+  }
+
+  // ==================== 👻 3D SPECTRAL PHANTOM SHRINE FLY-BY HEIST CUTSCENE ====================
+  async playPhantomHeistCutscene(shrineTileId, victimPlayerIdx, thiefPlayerIdx, isStarHeist = false, blocked = false, pace = 1.0) {
+    const pvVictim = this.playerVisuals[victimPlayerIdx];
+    const pvThief = this.playerVisuals[thiefPlayerIdx];
+    if (!pvVictim || !pvThief) return;
+
+    const shrineTile = this.board?.tiles?.[shrineTileId];
+    const startPos = shrineTile
+      ? new THREE.Vector3(shrineTile.x, shrineTile.y + 2.2, shrineTile.z)
+      : pvThief.group.position.clone().add(new THREE.Vector3(0, 2.2, 0));
+    const victimPos = pvVictim.group.position.clone().add(new THREE.Vector3(0, 1.5, 0));
+    const thiefPos = pvThief.group.position.clone().add(new THREE.Vector3(0, 1.6, 0));
+    const dur = Math.max(460, Math.round((blocked ? 980 : isStarHeist ? 1480 : 1220) / pace));
+
+    // Build glossy 3D Spectral Phantom messenger!
+    const phantom = new THREE.Group();
+    const disposables = [];
+    const track = (mesh) => {
+      if (mesh.geometry) disposables.push(mesh.geometry);
+      if (mesh.material) disposables.push(mesh.material);
+      return mesh;
+    };
+
+    const bodyMat = new THREE.MeshPhysicalMaterial({
+      color: isStarHeist ? 0xd8b4fe : 0xc084fc,
+      emissive: isStarHeist ? 0xa855f7 : 0x7e22ce,
+      emissiveIntensity: 1.35,
+      roughness: 0.15,
+      clearcoat: 0.9,
+      transparent: true,
+      opacity: 0.92
+    });
+    const head = track(new THREE.Mesh(new THREE.SphereGeometry(0.58, 16, 14), bodyMat));
+    head.position.y = 0.25;
+    phantom.add(head);
+
+    const tail = track(new THREE.Mesh(new THREE.ConeGeometry(0.52, 1.15, 14), bodyMat));
+    tail.rotation.x = Math.PI;
+    tail.position.y = -0.45;
+    phantom.add(tail);
+
+    const eyeMat = new THREE.MeshBasicMaterial({ color: isStarHeist ? 0xffe600 : 0x00e5ff });
+    [-0.2, 0.2].forEach((ex) => {
+      const eye = track(new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), eyeMat));
+      eye.position.set(ex, 0.32, 0.48);
+      phantom.add(eye);
+    });
+
+    const auraRingMat = new THREE.MeshBasicMaterial({
+      color: isStarHeist ? 0xffe600 : 0xa855f7,
+      transparent: true,
+      opacity: 0.72,
+      side: THREE.DoubleSide
+    });
+    const auraRing = track(new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.06, 8, 24), auraRingMat));
+    auraRing.rotation.x = Math.PI / 2;
+    phantom.add(auraRing);
+
+    // Loot payload carried on the return leg (Star or Flux Gem)
+    const lootMat = new THREE.MeshStandardMaterial({
+      color: isStarHeist ? 0xffe600 : 0x00e5ff,
+      emissive: isStarHeist ? 0xffaa00 : 0x00aaff,
+      emissiveIntensity: 1.85,
+      metalness: 0.5,
+      roughness: 0.15
+    });
+    const loot = track(new THREE.Mesh(new THREE.OctahedronGeometry(isStarHeist ? 0.52 : 0.36, 0), lootMat));
+    loot.position.set(0, 0.15, 0.85);
+    loot.visible = false;
+    phantom.add(loot);
+
+    // Optional deflecting Aegis Shield Dome on victim
+    let shieldDome = null;
+    let shieldMat = null;
+    if (blocked) {
+      shieldMat = new THREE.MeshBasicMaterial({
+        color: 0x00e5ff,
+        transparent: true,
+        opacity: 0.0,
+        wireframe: true
+      });
+      shieldDome = track(new THREE.Mesh(new THREE.IcosahedronGeometry(1.45, 1), shieldMat));
+      shieldDome.position.copy(victimPos);
+      this.scene.add(shieldDome);
+    }
+
+    phantom.position.copy(startPos);
+    this.scene.add(phantom);
+    this._spawnBurstAt(startPos, 0xa855f7, 22);
+    this.spawn3DShockwave(startPos, '#a855f7');
+
+    const midFocus = new THREE.Vector3().lerpVectors(startPos, victimPos, 0.55);
+    this.cinematicFocus = {
+      pos: midFocus.clone(),
+      startTime: performance.now(),
+      endTime: performance.now() + dur + 200,
+      startYaw: this.userYaw
+    };
+
+    const thiefBaseY = pvThief.group.position.y;
+    let impacted = false;
+
+    await new Promise((resolve) => {
+      this.activeAnimations.push({
+        startTime: performance.now(),
+        duration: dur,
+        update: (t) => {
+          const split = 0.48;
+          auraRing.rotation.z = t * Math.PI * 10;
+          if (t < split) {
+            const p = t / split;
+            const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+            phantom.position.lerpVectors(startPos, victimPos, ease);
+            phantom.position.y += Math.sin(p * Math.PI) * 4.6;
+            phantom.lookAt(victimPos);
+          } else {
+            if (!impacted) {
+              impacted = true;
+              if (blocked) {
+                this._spawnBurstAt(victimPos, 0x00e5ff, 30);
+                this.spawn3DShockwave(pvVictim.group.position, '#00e5ff');
+              } else {
+                loot.visible = true;
+                pvVictim.poseMode = 'hit';
+                pvThief.poseMode = 'celebrate';
+                this._spawnBurstAt(victimPos, isStarHeist ? 0xffe600 : 0xa855f7, 30);
+                this.spawn3DShockwave(pvVictim.group.position, isStarHeist ? '#ffe600' : '#a855f7');
+                if (this.cinematicFocus) {
+                  this.cinematicFocus.pos.lerpVectors(victimPos, thiefPos, 0.55);
+                }
+              }
+            }
+            const p = (t - split) / (1 - split);
+            const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+            if (blocked) {
+              // Recoil upward and vanish against the expanding cyan shield!
+              phantom.position.lerpVectors(victimPos, startPos, ease * 0.45);
+              phantom.position.y += p * 3.8;
+              phantom.scale.setScalar(Math.max(0.05, 1 - p));
+              bodyMat.opacity = 0.92 * (1 - p);
+              auraRingMat.opacity = 0.72 * (1 - p);
+              if (shieldDome && shieldMat) {
+                shieldDome.scale.setScalar(1 + p * 0.8);
+                shieldDome.rotation.y = p * Math.PI * 3;
+                shieldMat.opacity = Math.sin(p * Math.PI) * 0.85;
+              }
+            } else {
+              phantom.position.lerpVectors(victimPos, thiefPos, ease);
+              phantom.position.y += Math.sin(p * Math.PI) * (isStarHeist ? 5.0 : 3.6);
+              phantom.lookAt(thiefPos);
+              loot.rotation.y = p * Math.PI * 8;
+              pvVictim.group.rotation.z = Math.sin(p * Math.PI * 5) * 0.35 * (1 - p);
+              if (p > 0.65) {
+                const hop = (p - 0.65) / 0.35;
+                pvThief.group.position.y = thiefBaseY + Math.sin(hop * Math.PI) * 1.75;
+              }
+            }
+          }
+        },
+        done: () => {
+          this.scene.remove(phantom);
+          if (shieldDome) this.scene.remove(shieldDome);
+          new Set(disposables).forEach((d) => d.dispose?.());
+          pvVictim.group.rotation.z = 0;
+          pvThief.group.position.y = thiefBaseY;
+          pvVictim.poseMode = 'idle';
+          pvThief.poseMode = 'idle';
+          if (!blocked) {
+            this._spawnBurstAt(thiefPos, isStarHeist ? 0xffe600 : 0xa855f7, isStarHeist ? 42 : 26);
+            this.spawn3DShockwave(pvThief.group.position, isStarHeist ? '#ffe600' : '#a855f7');
+          }
           resolve();
         }
       });

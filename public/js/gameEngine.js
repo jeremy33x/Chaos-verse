@@ -529,6 +529,8 @@ export class GameEngine {
           duelsWon: 0,
           vaultsCracked: 0,
           luckySpins: 0,
+          shrineHeists: 0,
+          tollsPaid: 0,
           totalDiceSum: 0,
           rollsCount: 0
         }
@@ -760,6 +762,8 @@ export class GameEngine {
         duelsWon: p.stats?.duelsWon ?? 0,
         vaultsCracked: p.stats?.vaultsCracked ?? 0,
         luckySpins: p.stats?.luckySpins ?? 0,
+        shrineHeists: p.stats?.shrineHeists ?? 0,
+        tollsPaid: p.stats?.tollsPaid ?? 0,
         totalDiceSum: p.stats?.totalDiceSum ?? 0,
         rollsCount: p.stats?.rollsCount ?? 0
       }
@@ -1263,13 +1267,15 @@ export class GameEngine {
         target.hasShield = false;
         this.scene.updateShields(this.players);
         sfx.shieldBlock();
-        this.scene.spawnBurst(target.tileId, 0x00e5ff, 30);
         this.scene.spawnFloatingText(target.tileId, '🛡️ PHANTOM BLOCKED!', '#00e5ff', target.id);
         this.ui.showBanner(`🛡️ ${target.name}'S SHIELD BLOCKED THE PHANTOM HEIST!`, '#00e5ff');
         this.ui.log(`🛡️ PHANTOM SHRINE: ${target.name}'s Shield deflected ${player.name}'s Star Heist!`, '#00e5ff');
+        await this.scene.playPhantomHeistCutscene?.(player.tileId, target.id, player.id, true, true, this.hostFastForward ? 3.2 : 1.0);
+        if (sid !== this.sessionId) return;
       } else {
         target.stars -= 1;
         player.stars += 1;
+        player.stats.shrineHeists = (player.stats.shrineHeists || 0) + 1;
         sfx.star();
         this.scene.updateLeaderCrown?.(this.players);
         this.scene.spawnFloatingText(target.tileId, '👻 -1 ★ HEIST!', '#a855f7', target.id);
@@ -1281,7 +1287,7 @@ export class GameEngine {
           4000
         );
         this.ui.log(`👻 PHANTOM SHRINE: ${player.name} paid ${starCost}⚡ and stole 1 ★ Star from ${target.name}!`, '#a855f7');
-        await this.scene.playSiphonBeamCutscene?.(target.id, player.id, '#a855f7', true, this.hostFastForward ? 3.2 : 1.0);
+        await this.scene.playPhantomHeistCutscene?.(player.tileId, target.id, player.id, true, false, this.hostFastForward ? 3.2 : 1.0);
         if (sid !== this.sessionId) return;
       }
       this.ui.renderState(this.getSnapshot());
@@ -1290,18 +1296,20 @@ export class GameEngine {
         target.hasShield = false;
         this.scene.updateShields(this.players);
         sfx.shieldBlock();
-        this.scene.spawnBurst(target.tileId, 0x00e5ff, 26);
         this.scene.spawnFloatingText(target.tileId, '🛡️ GHOST BLOCKED!', '#00e5ff', target.id);
         this.ui.log(`🛡️ PHANTOM SHRINE: ${target.name}'s Shield blocked ${player.name}'s Flux Siphon!`, '#00e5ff');
+        await this.scene.playPhantomHeistCutscene?.(player.tileId, target.id, player.id, false, true, this.hostFastForward ? 3.2 : 1.0);
+        if (sid !== this.sessionId) return;
       } else {
         const amt = 5 + Math.floor(this.rand() * 4); // 5-8⚡
         const stolen = this._addFlux(target, -amt, target.tileId);
         if (stolen > 0) this._addFlux(player, stolen, player.tileId);
+        player.stats.shrineHeists = (player.stats.shrineHeists || 0) + 1;
         sfx.portal();
         this.scene.spawnFloatingText(player.tileId, `👻 +${stolen}⚡ SIPHONED!`, '#a855f7', player.id);
         this.ui.showBanner(`👻 PHANTOM STOLE ${stolen}⚡ FROM ${target.name}!`, '#a855f7');
         this.ui.log(`👻 PHANTOM SHRINE: ${player.name} summoned the Phantom to siphon ${stolen}⚡ from ${target.name}!`, '#a855f7');
-        await this.scene.playSiphonBeamCutscene?.(target.id, player.id, '#a855f7', false, this.hostFastForward ? 3.2 : 1.0);
+        await this.scene.playPhantomHeistCutscene?.(player.tileId, target.id, player.id, false, false, this.hostFastForward ? 3.2 : 1.0);
         if (sid !== this.sessionId) return;
       }
       this.ui.renderState(this.getSnapshot());
@@ -1960,6 +1968,7 @@ export class GameEngine {
     const tollCost = picked?.tollCost || this._getTollCost(curTile.id, chosenTileId);
     if (tollCost > 0 && player.flux >= tollCost) {
       player.flux -= tollCost;
+      player.stats.tollsPaid = (player.stats.tollsPaid || 0) + 1;
       this.bankJackpot = (this.bankJackpot || 6) + 3;
       this.scene.updateBankJackpot?.(this.bankJackpot);
       this.scene.openTollGate3D?.(curTile.id, chosenTileId);
@@ -3708,6 +3717,14 @@ export class GameEngine {
     const vaultKing = pickMax((p) => p.stats.vaultsCracked || 0);
     if (vaultKing && (vaultKing.stats.vaultsCracked || 0) > 0) {
       superlatives.push({ icon: '🏦', label: 'Vault Cracker', winner: vaultKing, value: `${vaultKing.stats.vaultsCracked} jackpot(s)` });
+    }
+    const phantomKing = pickMax((p) => p.stats.shrineHeists || 0);
+    if (phantomKing && (phantomKing.stats.shrineHeists || 0) > 0) {
+      superlatives.push({ icon: '👻', label: 'Phantom Thief', winner: phantomKing, value: `${phantomKing.stats.shrineHeists} heist(s)` });
+    }
+    const tollRunner = pickMax((p) => p.stats.tollsPaid || 0);
+    if (tollRunner && (tollRunner.stats.tollsPaid || 0) > 0) {
+      superlatives.push({ icon: '🌉', label: 'Shortcut Runner', winner: tollRunner, value: `${tollRunner.stats.tollsPaid} toll(s) paid` });
     }
     const duelChamp = pickMax((p) => p.stats.duelsWon);
     if (duelChamp) {

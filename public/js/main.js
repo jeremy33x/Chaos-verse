@@ -1010,7 +1010,7 @@ const uiCallbacks = {
 
     card.classList.remove('roulette-locked');
     topPill.textContent = crowdVoted ? '🗳️ CROWD VOTE WINNER!' : '🎰 MINI-GAME ROULETTE';
-    subEl.textContent = crowdVoted ? 'Spectators locked in the stadium!' : 'Spinning the 64-Game 3D Stadium Wheel...';
+    subEl.textContent = crowdVoted ? 'Spectators locked in the stadium!' : 'Spinning the 75-Game 3D Stadium Wheel...';
     ctrlEl.innerHTML = '';
     modal.classList.remove('hidden');
 
@@ -1252,8 +1252,26 @@ const uiCallbacks = {
       )
       .join('');
 
-    $('btn-play-again').classList.toggle('hidden', engine.mode !== 'local');
-    $('btn-play-random-world')?.classList.toggle('hidden', engine.mode !== 'local');
+    const isOnline = engine.mode === 'online' && Boolean(currentRoom);
+    const isOnlineHost = isOnline && (engine.isHost || (socket && currentRoom.hostId === socket.id));
+    const playAgainBtn = $('btn-play-again');
+    const nextWorldBtn = $('btn-play-random-world');
+    const lobbyBtn = $('btn-victory-lobby');
+    const waitPill = $('victory-online-wait');
+
+    if (isOnline) {
+      playAgainBtn.textContent = '🔄 Online Rematch';
+      playAgainBtn.classList.toggle('hidden', !isOnlineHost);
+      nextWorldBtn?.classList.toggle('hidden', !isOnlineHost);
+      if (lobbyBtn) lobbyBtn.textContent = isOnlineHost ? '🌐 Room Lobby' : 'Leave Room';
+      waitPill?.classList.toggle('hidden', isOnlineHost);
+    } else {
+      playAgainBtn.textContent = 'Play Again';
+      playAgainBtn.classList.toggle('hidden', engine.mode !== 'local');
+      nextWorldBtn?.classList.toggle('hidden', engine.mode !== 'local');
+      if (lobbyBtn) lobbyBtn.textContent = 'Lobby';
+      waitPill?.classList.add('hidden');
+    }
     sfx.victoryFanfare?.();
     $('victory-modal').classList.remove('hidden');
   }
@@ -1436,7 +1454,16 @@ function renderLocalSetup() {
 }
 
 function renderLegend() {
-  $('legend-list').innerHTML = Object.values(TILE_TYPES)
+  const entries = [
+    ...Object.values(TILE_TYPES),
+    {
+      short: '🌉',
+      label: 'Shortcut Toll Gate (5⚡)',
+      hex: '#00ff9d',
+      desc: 'Pay 5⚡ at neon shortcut gates to open a fast Star route (+3⚡ feeds the 🏦 Vault Jackpot!).'
+    }
+  ];
+  $('legend-list').innerHTML = entries
     .map(
       (t) => `
     <div class="legend-item">
@@ -1465,7 +1492,7 @@ function enterGameUI(roomCode = null) {
   }
 }
 
-function returnToLobby() {
+function returnToLobby({ keepOnlineRoom = false, roomSnapshot = null } = {}) {
   sfx.click();
   cancelPartyCup();
   engine.abortMatch();
@@ -1492,11 +1519,18 @@ function returnToLobby() {
   scene.hideHostPip?.();
   scene.setSecondStarTile?.(null);
   $('victory-modal').classList.add('hidden');
+  $('victory-online-wait')?.classList.add('hidden');
   $('legend-panel').classList.add('hidden');
   $('game-hud').classList.add('hidden');
   $('lobby-screen').classList.remove('hidden');
 
-  if (currentRoom && socket) {
+  if (keepOnlineRoom && (roomSnapshot || currentRoom)) {
+    const snap = roomSnapshot || currentRoom;
+    currentRoom = snap;
+    switchLobbyTab('online');
+    renderOnlineRoom(snap);
+    sfx.setMusicMode?.('lobby');
+  } else if (currentRoom && socket) {
     socket.emit('room:leave');
     currentRoom = null;
     $('online-waiting').classList.add('hidden');
@@ -1504,7 +1538,9 @@ function returnToLobby() {
   }
   renderCareerUI();
   renderResumeBanner();
-  refreshLobbyPreview(selectedBoardId, selectedBoardSize);
+  if (!keepOnlineRoom) {
+    refreshLobbyPreview(selectedBoardId, selectedBoardSize);
+  }
   broadcastTvStateToPhones(engine.getSnapshot());
 }
 
@@ -1713,9 +1749,10 @@ document.querySelectorAll('.arcade-filter-btn').forEach((btn) => {
   });
 });
 
-// ==================== 🏆 5-GAME PARTY CUP (MINI-GAME PENTATHLON) ====================
+// ==================== 🏆 5/7/10-GAME PARTY CUP (LOCAL & ONLINE) ====================
 let activePartyCup = null;
 let lastVictoryWasCup = false;
+let lastCupConfig = { online: false, isHost: true, count: 5, theme: 'ALL' };
 
 function cancelPartyCup() {
   if (activePartyCup?.nextTimer) clearTimeout(activePartyCup.nextTimer);
@@ -1770,6 +1807,8 @@ async function startPartyCup(count = 5, theme = 'ALL') {
   sfx.setMusicMode('showdown');
   $('qr-modal')?.classList.add('hidden');
   $('victory-modal')?.classList.add('hidden');
+  $('victory-online-wait')?.classList.add('hidden');
+  $('game-hud')?.classList.add('hidden');
   $('lobby-screen').classList.add('hidden');
 
   const roster = localConfig.map((p, idx) => ({
@@ -1819,6 +1858,8 @@ function startOnlinePartyCup({ code, hostId, boardId, theme = 'ALL', gameIds = [
   sfx.setMusicMode('showdown');
   $('qr-modal')?.classList.add('hidden');
   $('victory-modal')?.classList.add('hidden');
+  $('victory-online-wait')?.classList.add('hidden');
+  $('game-hud')?.classList.add('hidden');
   $('lobby-screen').classList.add('hidden');
   $('hud-room-badge').textContent = `CUP · ${code}`;
   $('hud-room-badge').classList.remove('hidden');
@@ -2029,7 +2070,7 @@ function finishPartyCup() {
   if (bonusBox) {
     bonusBox.classList.remove('hidden');
     bonusBox.innerHTML =
-      `<div style="font-size:10.5px; font-weight:900; letter-spacing:1.2px; color:var(--gold); text-transform:uppercase; margin-bottom:2px;">🎮 5-Game Party Cup Lineup</div>` +
+      `<div style="font-size:10.5px; font-weight:900; letter-spacing:1.2px; color:var(--gold); text-transform:uppercase; margin-bottom:2px;">🎮 ${cup.games.length}-Game Party Cup Lineup</div>` +
       `<div style="font-size:12px; color:#e2e8f0; line-height:1.5;">${cup.games.map((g, i) => `${i + 1}. ${g.icon} ${g.shortName}`).join(' · ')}</div>`;
   }
 
@@ -2048,7 +2089,30 @@ function finishPartyCup() {
     )
     .join('');
 
-  $('btn-play-again').classList.remove('hidden');
+  lastCupConfig = {
+    online: Boolean(cup.online),
+    isHost: Boolean(cup.isHost),
+    count: cup.games.length,
+    theme: cup.theme || 'ALL'
+  };
+  const playAgainBtn = $('btn-play-again');
+  const nextWorldBtn = $('btn-play-random-world');
+  const lobbyBtn = $('btn-victory-lobby');
+  const waitPill = $('victory-online-wait');
+
+  nextWorldBtn?.classList.add('hidden');
+  if (cup.online && currentRoom) {
+    const isCupHost = cup.isHost || (socket && currentRoom.hostId === socket.id);
+    playAgainBtn.textContent = '🔄 Rematch Cup';
+    playAgainBtn.classList.toggle('hidden', !isCupHost);
+    if (lobbyBtn) lobbyBtn.textContent = isCupHost ? '🌐 Room Lobby' : 'Leave Room';
+    waitPill?.classList.toggle('hidden', isCupHost);
+  } else {
+    playAgainBtn.textContent = '🔄 Play Cup Again';
+    playAgainBtn.classList.remove('hidden');
+    if (lobbyBtn) lobbyBtn.textContent = 'Lobby';
+    waitPill?.classList.add('hidden');
+  }
   $('victory-modal').classList.remove('hidden');
   broadcastTvStateToPhones(engine.getSnapshot());
 }
@@ -2517,8 +2581,18 @@ if (socket) {
   });
 
   socket.on('room:action', (action) => engine.handleOnlineAction(action));
+
+  socket.on('room:returned_lobby', (room) => {
+    returnToLobby({ keepOnlineRoom: true, roomSnapshot: room });
+    uiCallbacks.showBanner(`🌐 BACK IN ROOM ${room.code}!`, '#00ff9d');
+  });
+
   socket.on('room:player_left', ({ slot, name, newHostId }) => {
     engine.convertPlayerToBot(slot, name);
+    if (currentRoom && newHostId) {
+      currentRoom.hostId = newHostId;
+      if (engine.mode === 'online') engine.isHost = socket.id === newHostId;
+    }
     if (activePartyCup?.online) {
       const p = activePartyCup.roster[slot];
       if (p) {
@@ -2526,6 +2600,16 @@ if (socket) {
         p.socketId = null;
       }
       if (newHostId) activePartyCup.isHost = socket.id === newHostId;
+    }
+    // If host migrated while sitting on the Victory Modal, unlock Host Rematch & Room Lobby controls!
+    if (newHostId && socket.id === newHostId && !$('victory-modal')?.classList.contains('hidden')) {
+      const isOnlineCup = lastVictoryWasCup && lastCupConfig.online;
+      if (isOnlineCup) lastCupConfig.isHost = true;
+      $('btn-play-again').textContent = isOnlineCup ? '🔄 Rematch Cup' : '🔄 Online Rematch';
+      $('btn-play-again').classList.remove('hidden');
+      $('btn-play-random-world')?.classList.toggle('hidden', isOnlineCup);
+      if ($('btn-victory-lobby')) $('btn-victory-lobby').textContent = '🌐 Room Lobby';
+      $('victory-online-wait')?.classList.add('hidden');
     }
   });
 }
@@ -2698,10 +2782,25 @@ $('btn-legend-toggle').addEventListener('click', () => {
   $('legend-panel').classList.toggle('hidden');
 });
 
-$('btn-exit-lobby').addEventListener('click', returnToLobby);
-$('btn-victory-lobby').addEventListener('click', returnToLobby);
+$('btn-exit-lobby').addEventListener('click', () => returnToLobby());
+$('btn-victory-lobby').addEventListener('click', () => {
+  const isOnlineVictory = Boolean(currentRoom && socket && (engine.mode === 'online' || (lastVictoryWasCup && lastCupConfig.online)));
+  const isRoomHost = isOnlineVictory && (currentRoom.hostId === socket.id || engine.isHost || lastCupConfig.isHost);
+  if (isRoomHost) {
+    sfx.click();
+    socket.emit('room:return_lobby');
+    return;
+  }
+  returnToLobby();
+});
 
 $('btn-play-random-world')?.addEventListener('click', () => {
+  if (engine.mode === 'online' && currentRoom && socket) {
+    if (currentRoom.hostId !== socket.id && !engine.isHost) return;
+    sfx.diceLand(6);
+    socket.emit('room:rematch', { nextWorld: true });
+    return;
+  }
   if (!lastLocalMatchConfig) return returnToLobby();
   sfx.diceLand(6);
   const others = BOARD_LIST.filter((b) => b.id !== lastLocalMatchConfig.boardId);
@@ -2726,7 +2825,24 @@ $('btn-play-random-world')?.addEventListener('click', () => {
 
 $('btn-play-again').addEventListener('click', () => {
   if (lastVictoryWasCup) {
-    startPartyCup();
+    if (lastCupConfig.online && currentRoom && socket) {
+      if (currentRoom.hostId !== socket.id && !lastCupConfig.isHost) return;
+      const games = pickBalancedCupLineup(lastCupConfig.count, lastCupConfig.theme);
+      sfx.bonus();
+      socket.emit('room:rematch_cup', {
+        count: lastCupConfig.count,
+        theme: lastCupConfig.theme,
+        gameIds: games.map((g) => g.id)
+      });
+      return;
+    }
+    startPartyCup(lastCupConfig.count, lastCupConfig.theme);
+    return;
+  }
+  if (engine.mode === 'online' && currentRoom && socket) {
+    if (currentRoom.hostId !== socket.id && !engine.isHost) return;
+    sfx.click();
+    socket.emit('room:rematch', { nextWorld: false });
     return;
   }
   if (!lastLocalMatchConfig) return returnToLobby();
@@ -2906,11 +3022,11 @@ gamepad.onEvent((evt) => {
     return;
   }
 
-  // Victory screen quick replay / Next World / lobby (Board Match or 5-Game Party Cup!)
+  // Victory screen quick replay / Next World / lobby (Board Match or Party Cup, Local & Online!)
   if (engine.phase === 'GAME_OVER' || !$('victory-modal')?.classList.contains('hidden')) {
-    if (evt.button === 'A' && (engine.mode === 'local' || lastVictoryWasCup)) $('btn-play-again').click();
-    else if (evt.button === 'Y' && engine.mode === 'local' && !lastVictoryWasCup) $('btn-play-random-world')?.click();
-    else if (evt.button === 'B') returnToLobby();
+    if (evt.button === 'A' && !$('btn-play-again')?.classList.contains('hidden')) $('btn-play-again').click();
+    else if (evt.button === 'Y' && !$('btn-play-random-world')?.classList.contains('hidden')) $('btn-play-random-world').click();
+    else if (evt.button === 'B') $('btn-victory-lobby')?.click();
     return;
   }
 

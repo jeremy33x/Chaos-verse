@@ -715,15 +715,8 @@ io.on('connection', (socket) => {
     io.to(code).emit('room:chat', { sender, hex, text: clean });
   });
 
-  socket.on('room:start', () => {
-    const code = socket.data.roomCode;
-    const room = rooms.get(code);
-    if (!room || room.hostId !== socket.id || room.started) return;
-
-    room.started = true;
-    const seed = Math.floor(Math.random() * 0x7fffffff) || 1337;
-
-    const players = SLOT_COLORS.map((preset, idx) => {
+  const buildRoomPlayers = (room) =>
+    SLOT_COLORS.map((preset, idx) => {
       const member = room.members.find((m) => m.slot === idx);
       return {
         id: idx,
@@ -738,8 +731,12 @@ io.on('connection', (socket) => {
       };
     });
 
-    io.to(code).emit('room:game_start', {
-      code,
+  const emitRoomGameStart = (room) => {
+    room.started = true;
+    room.activePoll = null;
+    const seed = Math.floor(Math.random() * 0x7fffffff) || 1337;
+    io.to(room.code).emit('room:game_start', {
+      code: room.code,
       hostId: room.hostId,
       seed,
       boardId: room.boardId,
@@ -747,42 +744,76 @@ io.on('connection', (socket) => {
       maxRounds: room.maxRounds,
       teamMode: Boolean(room.teamMode),
       mutators: { ...(room.mutators || {}) },
-      players
+      players: buildRoomPlayers(room)
+    });
+  };
+
+  socket.on('room:start', () => {
+    const code = socket.data.roomCode;
+    const room = rooms.get(code);
+    if (!room || room.hostId !== socket.id || room.started) return;
+    emitRoomGameStart(room);
+  });
+
+  // In-Room Online Rematch (optionally rotating to a fresh Next World without disbanding the room!)
+  socket.on('room:rematch', ({ nextWorld = false } = {}) => {
+    const code = socket.data.roomCode;
+    const room = rooms.get(code);
+    if (!room || room.hostId !== socket.id || !room.started) return;
+    if (nextWorld) {
+      const others = VALID_BOARDS.filter((b) => b !== room.boardId);
+      if (others.length > 0) {
+        room.boardId = others[Math.floor(Math.random() * others.length)];
+      }
+      io.to(code).emit('room:update', serializeRoom(room));
+    }
+    emitRoomGameStart(room);
+  });
+
+  // Return everyone in an Online Room cleanly back to the Waiting Lobby (keeping code, names, hats & rules!)
+  socket.on('room:return_lobby', () => {
+    const code = socket.data.roomCode;
+    const room = rooms.get(code);
+    if (!room || room.hostId !== socket.id) return;
+    room.started = false;
+    room.activePoll = null;
+    const snapshot = serializeRoom(room);
+    io.to(code).emit('room:returned_lobby', snapshot);
+    io.to(code).emit('room:chat', {
+      sender: 'SYSTEM',
+      hex: '#00ff9d',
+      text: '🏁 Returned to Room Lobby — Host can pick a new World, Rules, or Party Cup!'
     });
   });
 
   // Online Multiplayer 5/7/10-Game Party Cup (All-Star, 1v3 Boss, 2v2 Co-Op, Battle, etc.)
-  socket.on('room:start_cup', ({ count = 5, theme = 'ALL', gameIds = [] } = {}) => {
-    const code = socket.data.roomCode;
-    const room = rooms.get(code);
-    if (!room || room.hostId !== socket.id || room.started) return;
+  const emitRoomCupStart = (room, { count = 5, theme = 'ALL', gameIds = [] } = {}) => {
     if (!Array.isArray(gameIds) || gameIds.length === 0) return;
-
     room.started = true;
-    const players = SLOT_COLORS.map((preset, idx) => {
-      const member = room.members.find((m) => m.slot === idx);
-      return {
-        id: idx,
-        name: member ? member.name : `${preset.fallbackName} [AI]`,
-        color: preset.color,
-        hex: preset.hex,
-        shape: preset.shape,
-        auraId: member ? member.auraId : 'DEFAULT',
-        hat: member ? (member.hat || DEFAULT_SLOT_HATS[idx]) : (DEFAULT_SLOT_HATS[idx] || 'NONE'),
-        isBot: !member,
-        socketId: member ? member.socketId : null
-      };
-    });
-
-    io.to(code).emit('room:cup_start', {
-      code,
+    room.activePoll = null;
+    io.to(room.code).emit('room:cup_start', {
+      code: room.code,
       hostId: room.hostId,
       boardId: room.boardId,
       count: [5, 7, 10].includes(Number(count)) ? Number(count) : 5,
       theme: String(theme || 'ALL'),
       gameIds: gameIds.slice(0, 10),
-      players
+      players: buildRoomPlayers(room)
     });
+  };
+
+  socket.on('room:start_cup', (payload = {}) => {
+    const code = socket.data.roomCode;
+    const room = rooms.get(code);
+    if (!room || room.hostId !== socket.id || room.started) return;
+    emitRoomCupStart(room, payload);
+  });
+
+  socket.on('room:rematch_cup', (payload = {}) => {
+    const code = socket.data.roomCode;
+    const room = rooms.get(code);
+    if (!room || room.hostId !== socket.id || !room.started) return;
+    emitRoomCupStart(room, payload);
   });
 
   socket.on('room:cup_score', ({ matchIndex, playerId, score }) => {
