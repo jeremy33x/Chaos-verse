@@ -29,13 +29,12 @@
         <div class="lobby-header-row">
           <div class="brand-pill" id="gamepad-lobby-pill" style="margin-bottom: 0;">8 Worlds · 75 Party Mini-Games</div>
           <div style="display:flex; gap:6px;">
-            <button class="career-pill" id="btn-open-qr" style="border-color:var(--cyan); color:var(--cyan); background:rgba(0,229,255,0.12);">📱 QR / Crowd</button>
+            <button class="career-pill" id="btn-open-qr" style="border-color:rgba(0,229,255,0.45); color:var(--cyan); background:rgba(0,229,255,0.1);">📱 QR</button>
             <button class="career-pill" id="btn-open-career">🏆 LVL 1</button>
-            <button class="career-pill" id="btn-open-settings" title="Audio, Briefing &amp; Graphics Settings" style="border-color:rgba(255,255,255,0.35); color:#fff; background:rgba(255,255,255,0.1);">⚙️</button>
+            <button class="career-pill" id="btn-open-settings" title="Audio, Briefing &amp; Graphics Settings" style="border-color:rgba(255,255,255,0.22); color:#fff; background:rgba(255,255,255,0.08);">⚙️</button>
           </div>
         </div>
         <h1 class="lobby-title">CHAOS VERSE</h1>
-        <p class="lobby-sub">Explore 8 distinct 3D worlds — Sunburst Atoll, Glacier Peak, Magma Citadel, Cloud Temple, Haunted Manor, Sugar Rush Kingdom, Cyber Metro &amp; Classic v1.0!</p>
 
         <div class="tab-row">
           <button class="tab-btn active" id="tab-local">Local / Bots</button>
@@ -55,59 +54,72 @@
           </div>
 
           <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-            <div class="section-label">Select World — 8 Unique Biomes (Live 3D)</div>
-            <div style="display:flex; gap:5px;">
-              <button class="btn-secondary" id="btn-random-world" style="padding:4px 9px; font-size:10px; border-color:var(--gold); color:var(--gold);">🎲 Random World</button>
-              <button class="btn-secondary" id="btn-classic-preset" style="padding:4px 9px; font-size:10px;">⚡ Classic v1.0</button>
-            </div>
+            <div class="section-label">Select World</div>
+            <button class="btn-secondary" id="btn-random-world" style="padding:4px 9px; font-size:10px; border-color:rgba(255,230,0,0.45); color:var(--gold);">🎲 Random</button>
           </div>
           <div class="board-picker" id="local-board-picker"></div>
           <div class="board-gimmick-note" id="local-board-gimmick"></div>
 
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-            <div class="section-label">Map Size &amp; Procedural Randomizer</div>
-            <button class="btn-secondary" id="btn-reroll-map" style="padding:4px 10px; font-size:10.5px; border-color:var(--cyan); color:var(--cyan);">🎲 Reroll Map Layout</button>
-          </div>
-          <div class="round-picker" id="local-size-picker" style="margin-bottom: 10px;">
-            <button class="round-btn" data-size="compact">⚡ Compact<br /><small>~31 tiles · Blitz</small></button>
-            <button class="round-btn active" data-size="standard">⚖️ Standard<br /><small>~52 tiles · Median</small></button>
-            <button class="round-btn" data-size="grand">🗺️ Grand<br /><small>~72 tiles · Epic</small></button>
-          </div>
-
-          <div class="section-label">Pilot Roster &amp; Signature Passives</div>
-          <div class="pilot-setup-list" id="local-pilots-list"></div>
-
-          <div class="section-label">1-Click Party Presets &amp; Match Format</div>
-          <div class="round-picker" id="local-preset-picker" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 8px;">
+          <div class="section-label">Quick Mode</div>
+          <div class="round-picker" id="local-preset-picker" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 6px;">
             <button class="round-btn active" data-preset="CLASSIC" style="font-size:11px; padding:7px 4px;">🏆 Classic<br /><small>10R · Balanced</small></button>
             <button class="round-btn" data-preset="BLITZ" style="font-size:11px; padding:7px 4px;">⚡ Blitz<br /><small>5R · Fast</small></button>
             <button class="round-btn" data-preset="HIGH_ROLLER" style="font-size:11px; padding:7px 4px;">💰 High-Roller<br /><small>35⚡ · Frenzy</small></button>
             <button class="round-btn" data-preset="TEAM_PRO" style="font-size:11px; padding:7px 4px;">🤝 2v2 Pro<br /><small>Alpha vs Omega</small></button>
           </div>
-          <div class="round-picker" id="local-mode-picker" style="grid-template-columns: 1fr 1fr; margin-bottom: 8px;">
-            <button class="round-btn active" data-team="0">⚔️ Free-For-All<br /><small>Every Pilot Solo</small></button>
-            <button class="round-btn" data-team="1">🤝 2v2 Team Battle<br /><small>Alpha vs Omega</small></button>
-          </div>
-          <div class="mutator-grid" id="local-mutator-picker"></div>
 
-          <div class="section-label">Match Length &amp; Showdown Cadence</div>
-          <div class="round-picker" id="local-round-picker" style="margin-bottom: 8px;">
-            <button class="round-btn" data-rounds="5">5 Rounds<br /><small>Blitz</small></button>
-            <button class="round-btn active" data-rounds="10">10 Rounds<br /><small>Standard</small></button>
-            <button class="round-btn" data-rounds="15">15 Rounds<br /><small>Epic</small></button>
-          </div>
-          <div class="round-picker" id="local-showdown-picker" style="margin-bottom: 8px;">
-            <button class="round-btn" data-every="1">Showdown:<br /><small>Every Round</small></button>
-            <button class="round-btn active" data-every="2">Showdown:<br /><small>Every 2 Rounds</small></button>
-            <button class="round-btn" data-every="3">Showdown:<br /><small>Every 3 Rounds</small></button>
-          </div>
-          <div class="round-picker" id="local-ai-picker">
-            <button class="round-btn" data-ai="chill">AI: Chill<br /><small>Casual</small></button>
-            <button class="round-btn active" data-ai="pro">AI: Pro<br /><small>Balanced</small></button>
-            <button class="round-btn" data-ai="chaos">AI: Chaos<br /><small>Ruthless</small></button>
-          </div>
+          <div class="section-label">Pilots <span style="font-weight:600; opacity:0.65; font-size:10px; text-transform:none; letter-spacing:0;">(hover for passive &amp; ult)</span></div>
+          <div class="pilot-setup-list" id="local-pilots-list"></div>
 
-          <button class="btn-primary" id="btn-start-local">Launch Match</button>
+          <details class="rules-drawer" id="local-rules-drawer">
+            <summary class="rules-drawer-summary">
+              <span>⚙️ Customize Rules</span>
+              <span class="rules-summary-pill" id="local-rules-summary">Standard · 10R · FFA · Pro AI</span>
+            </summary>
+            <div class="rules-drawer-body">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:6px;">
+                <div class="section-label" style="margin:0;">Map Size &amp; Layout</div>
+                <div style="display:flex; gap:5px;">
+                  <button class="btn-secondary" id="btn-reroll-map" style="padding:4px 9px; font-size:10px; border-color:rgba(0,229,255,0.45); color:var(--cyan);">🎲 Reroll Map</button>
+                  <button class="btn-secondary" id="btn-classic-preset" style="padding:4px 9px; font-size:10px;">⚡ Classic v1.0</button>
+                </div>
+              </div>
+              <div class="round-picker" id="local-size-picker" style="margin-bottom: 10px;">
+                <button class="round-btn" data-size="compact">⚡ Compact<br /><small>~31 tiles</small></button>
+                <button class="round-btn active" data-size="standard">⚖️ Standard<br /><small>~52 tiles</small></button>
+                <button class="round-btn" data-size="grand">🗺️ Grand<br /><small>~72 tiles</small></button>
+              </div>
+
+              <div class="section-label" style="margin-top:6px;">Format &amp; Mutators</div>
+              <div class="round-picker" id="local-mode-picker" style="grid-template-columns: 1fr 1fr; margin-bottom: 8px;">
+                <button class="round-btn active" data-team="0">⚔️ Free-For-All<br /><small>Every Pilot Solo</small></button>
+                <button class="round-btn" data-team="1">🤝 2v2 Teams<br /><small>Alpha vs Omega</small></button>
+              </div>
+              <div class="mutator-grid" id="local-mutator-picker"></div>
+
+              <div class="section-label" style="margin-top:8px;">Rounds, Showdowns &amp; AI</div>
+              <div class="round-picker" id="local-round-picker" style="margin-bottom: 8px;">
+                <button class="round-btn" data-rounds="5">5 Rounds<br /><small>Blitz</small></button>
+                <button class="round-btn active" data-rounds="10">10 Rounds<br /><small>Standard</small></button>
+                <button class="round-btn" data-rounds="15">15 Rounds<br /><small>Epic</small></button>
+              </div>
+              <div class="round-picker" id="local-showdown-picker" style="margin-bottom: 8px;">
+                <button class="round-btn" data-every="1">Showdown:<br /><small>Every Round</small></button>
+                <button class="round-btn active" data-every="2">Showdown:<br /><small>Every 2 Rounds</small></button>
+                <button class="round-btn" data-every="3">Showdown:<br /><small>Every 3 Rounds</small></button>
+              </div>
+              <div class="round-picker" id="local-ai-picker">
+                <button class="round-btn" data-ai="chill">AI: Chill<br /><small>Casual</small></button>
+                <button class="round-btn active" data-ai="pro">AI: Pro<br /><small>Balanced</small></button>
+                <button class="round-btn" data-ai="chaos">AI: Chaos<br /><small>Ruthless</small></button>
+              </div>
+            </div>
+          </details>
+
+          <div class="sticky-launch-bar" id="local-launch-footer">
+            <div class="launch-summary-line" id="local-launch-summary">🌴 Sunburst Atoll · Standard · 10R · FFA · Pro AI</div>
+            <button class="btn-primary" id="btn-start-local" style="margin-top: 0;">▶ Launch Match</button>
+          </div>
         </div>
 
         <!-- DIRECT MINI-GAME QUICK-PLAY (ALL 75 BOARD PARTY SHOWDOWNS) -->
@@ -184,38 +196,46 @@
             <div class="pilot-setup-list" id="online-members-list"></div>
 
             <div id="online-host-controls" class="hidden">
-              <div class="section-label">⚡ Quick Party Presets (1-Click Setup)</div>
-              <div class="round-picker" id="online-preset-picker" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 10px;">
+              <div class="section-label">Quick Mode</div>
+              <div class="round-picker" id="online-preset-picker" style="grid-template-columns: repeat(4, 1fr); margin-bottom: 8px;">
                 <button class="round-btn active" data-preset="CLASSIC" title="Balanced 10-round party board">🏆 Classic</button>
                 <button class="round-btn" data-preset="BLITZ" title="Fast 5-round compact dual-dice blitz">⚡ Blitz</button>
                 <button class="round-btn" data-preset="HIGH_ROLLER" title="High-Roller 30⚡ start + Chaos Frenzy">💰 High Roller</button>
                 <button class="round-btn" data-preset="TEAM_PRO" title="2v2 Team Battle with shared Stars & Co-Op">🤝 2v2 Pro</button>
               </div>
 
-              <div class="section-label">Multiverse Arena (8 Worlds)</div>
+              <div class="section-label">Select World</div>
               <div class="board-picker" id="online-board-picker"></div>
 
-              <div class="section-label">Map Size</div>
-              <div class="round-picker" id="online-size-picker" style="margin-bottom: 8px;">
-                <button class="round-btn" data-size="compact">⚡ Compact</button>
-                <button class="round-btn active" data-size="standard">⚖️ Standard</button>
-                <button class="round-btn" data-size="grand">🗺️ Grand</button>
-              </div>
+              <details class="rules-drawer" id="online-rules-drawer">
+                <summary class="rules-drawer-summary">
+                  <span>⚙️ Customize Online Rules</span>
+                  <span class="rules-summary-pill" id="online-rules-summary">Standard · 10R · FFA</span>
+                </summary>
+                <div class="rules-drawer-body">
+                  <div class="section-label" style="margin-top:0;">Map Size</div>
+                  <div class="round-picker" id="online-size-picker" style="margin-bottom: 8px;">
+                    <button class="round-btn" data-size="compact">⚡ Compact</button>
+                    <button class="round-btn active" data-size="standard">⚖️ Standard</button>
+                    <button class="round-btn" data-size="grand">🗺️ Grand</button>
+                  </div>
 
-              <div class="section-label">Match Format &amp; Rule Mutators</div>
-              <div class="round-picker" id="online-mode-picker" style="grid-template-columns: 1fr 1fr; margin-bottom: 8px;">
-                <button class="round-btn active" data-team="0">⚔️ Free-For-All</button>
-                <button class="round-btn" data-team="1">🤝 2v2 Teams</button>
-              </div>
-              <div class="mutator-grid" id="online-mutator-picker"></div>
+                  <div class="section-label">Format &amp; Mutators</div>
+                  <div class="round-picker" id="online-mode-picker" style="grid-template-columns: 1fr 1fr; margin-bottom: 8px;">
+                    <button class="round-btn active" data-team="0">⚔️ Free-For-All</button>
+                    <button class="round-btn" data-team="1">🤝 2v2 Teams</button>
+                  </div>
+                  <div class="mutator-grid" id="online-mutator-picker"></div>
 
-              <div class="section-label">Match Length</div>
-              <div class="round-picker" id="online-round-picker">
-                <button class="round-btn" data-rounds="5">5 Rounds</button>
-                <button class="round-btn active" data-rounds="10">10 Rounds</button>
-                <button class="round-btn" data-rounds="15">15 Rounds</button>
-              </div>
-              <button class="btn-primary" id="btn-start-online">Launch Online Match</button>
+                  <div class="section-label">Match Length</div>
+                  <div class="round-picker" id="online-round-picker">
+                    <button class="round-btn" data-rounds="5">5 Rounds</button>
+                    <button class="round-btn active" data-rounds="10">10 Rounds</button>
+                    <button class="round-btn" data-rounds="15">15 Rounds</button>
+                  </div>
+                </div>
+              </details>
+              <button class="btn-primary" id="btn-start-online">▶ Launch Online Match</button>
             </div>
 
             <div id="online-guest-wait" class="hidden" style="color: var(--cyan); font-size: 12.5px; margin: 12px 0 6px; text-align: center;">

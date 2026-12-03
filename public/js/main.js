@@ -275,7 +275,7 @@ function renderCareerUI() {
       </button>`;
   }).join('');
   if ($('career-medal-summary')) {
-    $('career-medal-summary').textContent = `🥇 ${golds} · 🥈 ${silvers} · 🥉 ${bronzes} / 64`;
+    $('career-medal-summary').textContent = `🥇 ${golds} · 🥈 ${silvers} · 🥉 ${bronzes} / ${MINIGAME_ROSTER.length}`;
   }
   if ($('career-medal-grid')) {
     $('career-medal-grid').innerHTML = medalHtml;
@@ -319,6 +319,7 @@ function renderBoardPickers() {
   const activeBoard = getBoard(selectedBoardId, selectedBoardSize, previewBoardSeed);
   const sizeMeta = BOARD_SIZES[selectedBoardSize] || BOARD_SIZES.standard;
   $('local-board-gimmick').textContent = `${sizeMeta.icon} ${activeBoard.tiles.length} Tiles (${sizeMeta.label}) · 🎲 Map #${previewBoardSeed} · ⚡ ${activeBoard.gimmick}`;
+  updateLobbySummaries();
 
   if (currentRoom) {
     renderInto('online-board-picker', currentRoom.boardId, (id) => {
@@ -1199,6 +1200,23 @@ function renderMutatorPicker() {
   });
 }
 
+function updateLobbySummaries() {
+  const b = getBoard(selectedBoardId, selectedBoardSize, previewBoardSeed);
+  const sizeLbl = BOARD_SIZES[selectedBoardSize]?.label || 'Standard';
+  const fmtLbl = localTeamMode ? '2v2 Teams' : 'FFA';
+  const aiLbl = localAiDifficulty === 'chill' ? 'Chill AI' : localAiDifficulty === 'chaos' ? 'Chaos AI' : 'Pro AI';
+  const mutCount = RULE_MUTATORS.filter((m) => localMutators[m.id]).length;
+  const mutTag = mutCount > 0 ? ` · ${mutCount} Mutator${mutCount > 1 ? 's' : ''}` : '';
+
+  const rulesPill = $('local-rules-summary');
+  if (rulesPill) rulesPill.textContent = `${sizeLbl} · ${localMaxRounds}R · ${fmtLbl} · ${aiLbl}${mutTag}`;
+
+  const launchLine = $('local-launch-summary');
+  if (launchLine) {
+    launchLine.textContent = `${b.shortName || b.name} · ${sizeLbl} · ${localMaxRounds}R · ${fmtLbl} · ${aiLbl}${mutTag}`;
+  }
+}
+
 function renderLocalSetup() {
   const list = $('local-pilots-list');
   list.innerHTML = '';
@@ -1206,6 +1224,7 @@ function renderLocalSetup() {
   localConfig.forEach((pilot, idx) => {
     const row = document.createElement('div');
     row.className = 'pilot-row';
+    row.title = `${pilot.passiveName}: ${pilot.passiveDesc} · ULT: ${pilot.ultName}`;
     const chassisOpts = CHASSIS_OPTIONS.map(
       (c) => `<option value="${c.id}" ${pilot.shape === c.id ? 'selected' : ''}>${c.label}</option>`
     ).join('');
@@ -1221,18 +1240,16 @@ function renderLocalSetup() {
         <span class="pilot-dot" data-color-idx="${idx}" title="Click to cycle 3D Neon Paint color!" style="background:${pilot.hex}; color:${pilot.hex}"></span>
         ${teamBadge}
         <input class="pilot-input" value="${pilot.name}" maxlength="12" data-idx="${idx}" />
-        <select class="chassis-select" data-idx="${idx}" title="Choose 3D Mech Chassis & Ultimate">${chassisOpts}</select>
-        <select class="hat-select chassis-select" data-idx="${idx}" title="Choose 3D Hero Hat Accessory" style="max-width:94px;">${hatOpts}</select>
+        <select class="chassis-select" data-idx="${idx}" title="${pilot.passiveName}: ${pilot.passiveDesc} · ULT: ${pilot.ultName}">${chassisOpts}</select>
+        <select class="hat-select chassis-select" data-idx="${idx}" title="Choose 3D Hero Hat Accessory" style="max-width:92px;">${hatOpts}</select>
         <button class="role-toggle ${pilot.isBot ? 'bot' : ''}" data-idx="${idx}">
           ${pilot.isBot ? 'AI BOT' : 'HUMAN'}
         </button>
       </div>
-      <div class="pilot-passive-line">
-        <strong>${pilot.passiveName}:</strong> ${pilot.passiveDesc} · <strong style="color:var(--cyan)">ULT ${pilot.ultName}</strong>
-      </div>
     `;
     list.appendChild(row);
   });
+  updateLobbySummaries();
 
   list.querySelectorAll('.pilot-dot[data-color-idx]').forEach((dot) => {
     dot.addEventListener('click', () => {
@@ -1929,6 +1946,7 @@ $('local-round-picker').querySelectorAll('.round-btn').forEach((btn) => {
     localMaxRounds = Number(btn.dataset.rounds);
     $('local-round-picker').querySelectorAll('.round-btn').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
+    updateLobbySummaries();
     broadcastTvStateToPhones(engine.getSnapshot());
   });
 });
@@ -1939,6 +1957,7 @@ $('local-showdown-picker').querySelectorAll('.round-btn').forEach((btn) => {
     localShowdownEvery = Number(btn.dataset.every);
     $('local-showdown-picker').querySelectorAll('.round-btn').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
+    updateLobbySummaries();
   });
 });
 
@@ -1948,6 +1967,7 @@ $('local-ai-picker').querySelectorAll('.round-btn').forEach((btn) => {
     localAiDifficulty = btn.dataset.ai;
     $('local-ai-picker').querySelectorAll('.round-btn').forEach((b) => b.classList.remove('active'));
     btn.classList.add('active');
+    updateLobbySummaries();
   });
 });
 
@@ -2063,10 +2083,15 @@ function renderOnlineRoom(room) {
   const bInfo = getBoard(room.boardId, bSize);
   $('online-guest-board').textContent = `${bInfo.name} (${bInfo.tiles.length} tiles · ${BOARD_SIZES[bSize]?.label || 'Standard'})`;
   const guestRulesEl = $('online-guest-rules');
+  const activeMuts = RULE_MUTATORS.filter((m) => room.mutators?.[m.id]).map((m) => `${m.icon} ${m.name}`);
+  const fmt = room.teamMode ? '🤝 2v2 Teams' : '⚔️ Free-For-All';
   if (guestRulesEl) {
-    const activeMuts = RULE_MUTATORS.filter((m) => room.mutators?.[m.id]).map((m) => `${m.icon} ${m.name}`);
-    const fmt = room.teamMode ? '🤝 2v2 Teams' : '⚔️ Free-For-All';
     guestRulesEl.textContent = `${room.maxRounds || 10} Rounds · ${fmt}${activeMuts.length ? ` · ${activeMuts.join(' · ')}` : ''}`;
+  }
+  const onlineSummary = $('online-rules-summary');
+  if (onlineSummary) {
+    const sizeLbl = BOARD_SIZES[bSize]?.label || 'Standard';
+    onlineSummary.textContent = `${sizeLbl} · ${room.maxRounds || 10}R · ${room.teamMode ? '2v2' : 'FFA'}${activeMuts.length ? ` · ${activeMuts.length} Mut` : ''}`;
   }
 
   $('online-size-picker')?.querySelectorAll('.round-btn').forEach((b) => {
