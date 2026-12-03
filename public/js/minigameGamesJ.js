@@ -388,6 +388,10 @@ export const GAMES_GROUP_J = {
         ball.x += ball.vx * dt;
         ball.y += ball.vy * dt;
         ball.z += ball.vz * dt;
+        if (!Number.isFinite(ball.x) || !Number.isFinite(ball.y) || !Number.isFinite(ball.z)) {
+          ball.x = 0; ball.y = 2.0; ball.z = 0; ball.vx = 0; ball.vy = 0; ball.vz = 0;
+        }
+        if (ball.y > 7.2) { ball.y = 7.2; if (ball.vy > 0) ball.vy = -ball.vy * 0.4; }
         if (ball.y < 0.55) { ball.y = 0.55; ball.vy = Math.abs(ball.vy) * 0.55; ball.vx *= 0.82; ball.vz *= 0.82; }
         if (Math.abs(ball.x) > W / 2 - 0.6) { ball.x = Math.sign(ball.x) * (W / 2 - 0.6); ball.vx *= -0.7; }
         if (Math.abs(ball.z) > D / 2 - 0.6) { ball.z = Math.sign(ball.z) * (D / 2 - 0.6); ball.vz *= -0.7; }

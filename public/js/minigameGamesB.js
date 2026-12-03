@@ -1421,6 +1421,7 @@ export const GAMES_GROUP_B = {
       vx: 0,
       vz: 0,
       dashCd: 0,
+      kickCd: 0,
       padCd: 0,
       goals: 0,
       shadow: ctrl._createDropShadow(0.95)
@@ -1457,6 +1458,7 @@ export const GAMES_GROUP_B = {
 
       racers.forEach((r) => {
         if (r.dashCd > 0) r.dashCd -= dt;
+        if (r.kickCd > 0) r.kickCd -= dt;
         if (r.padCd > 0) r.padCd -= dt;
         let dx = 0;
         let dz = 0;
@@ -1474,15 +1476,18 @@ export const GAMES_GROUP_B = {
             ctrl.scene.spawn3DShockwave({ x: r.x, y: 0.15, z: r.z }, r.pilot.hex);
           }
         } else {
-          // AI drives behind ball to blast it toward nearest goal!
-          const goalX = ball.x >= 0 ? W / 2 : -W / 2;
-          const approachX = ball.x - Math.sign(goalX - ball.x) * 1.4;
+          // AI drives behind ball to blast it toward target goal!
+          const teamMode = Boolean(ctrl.teamMode);
+          const goalX = teamMode
+            ? (r.pilot.teamId === 0 ? W / 2 : -W / 2)
+            : (ball.x >= 0 ? W / 2 : -W / 2);
+          const approachX = ball.x - Math.sign(goalX - ball.x || 1) * 1.4;
           const ox = approachX - r.x;
           const oz = ball.z - r.z;
           const d = Math.max(0.1, Math.hypot(ox, oz));
           dx = ox / d;
           dz = oz / d;
-          if (Math.hypot(ball.x - r.x, ball.z - r.z) < 2.8 && r.dashCd <= 0 && Math.random() < 0.05) {
+          if (ball.y <= 2.8 && Math.hypot(ball.x - r.x, ball.z - r.z) < 2.8 && r.dashCd <= 0 && Math.random() < 0.05) {
             r.dashCd = 1.5;
             r.vx += dx * 17;
             r.vz += dz * 17;
@@ -1514,17 +1519,26 @@ export const GAMES_GROUP_B = {
           }
         }
 
-        // Mech kicks ball!
+        // Mech kicks ball (requires vertical reach + short kick cooldown + clean separation so ball never levitates!)
         const bx = ball.x - r.x;
         const bz = ball.z - r.z;
         const bd = Math.hypot(bx, bz);
-        if (bd > 0 && bd < 2.05) {
-          const nx = bx / bd;
-          const nz = bz / bd;
-          const kickPower = Math.max(13.5, Math.hypot(r.vx, r.vz) * 1.65);
-          ball.vx = nx * kickPower + r.vx * 0.45;
-          ball.vz = nz * kickPower + r.vz * 0.45;
-          ball.vy = Math.max(ball.vy, kickPower > 16 ? 7.2 : 3.2);
+        if (r.kickCd <= 0 && ball.y <= 3.1 && bd < 2.05) {
+          r.kickCd = 0.18;
+          const nx = bd > 0.01 ? bx / bd : Math.sign(r.vx || 1);
+          const nz = bd > 0.01 ? bz / bd : Math.sign(r.vz || 0);
+          const kickPower = Math.min(22.0, Math.max(13.0, Math.hypot(r.vx, r.vz) * 1.55));
+          ball.vx = Math.max(-24, Math.min(24, nx * kickPower + r.vx * 0.38));
+          ball.vz = Math.max(-24, Math.min(24, nz * kickPower + r.vz * 0.38));
+          // Only pop the ball up cleanly when near the pitch — never stack infinite upward velocity!
+          if (ball.y < 1.85) {
+            ball.vy = kickPower > 16.5 ? 6.4 : 2.8;
+          } else {
+            ball.vy = Math.min(ball.vy, 2.2);
+          }
+          // Push ball outside mech radius cleanly so it cannot get trapped/sandwiched
+          ball.x = Math.max(-W / 2 + 1.0, Math.min(W / 2 - 1.0, r.x + nx * 2.12));
+          ball.z = Math.max(-D / 2 + 1.0, Math.min(D / 2 - 1.0, r.z + nz * 2.12));
           ball.lastTouchId = r.pilot.id;
           sfx.diceLand(4);
           ctrl.scene.spawn3DBurst({ x: ball.x, y: ball.y, z: ball.z }, r.pilot.color, 10);
@@ -1534,13 +1548,21 @@ export const GAMES_GROUP_B = {
         ctrl._syncDropShadow(r.shadow, r.x, r.z, 0);
       });
 
-      // Real 3D bouncy ball physics & goal detection!
+      // Real 3D bouncy ball physics, stadium ceiling clamp & goal detection!
       ball.vx *= Math.pow(0.45, dt);
       ball.vz *= Math.pow(0.45, dt);
-      ball.vy -= 22 * dt;
+      ball.vy -= 26 * dt;
       ball.x += ball.vx * dt;
       ball.y += ball.vy * dt;
       ball.z += ball.vz * dt;
+      if (!Number.isFinite(ball.x) || !Number.isFinite(ball.y) || !Number.isFinite(ball.z) || ball.y > 8.0) {
+        resetBall();
+      }
+      // Invisible Stadium Dome Ceiling — keeps every shot & golden ball cleanly on-screen!
+      if (ball.y > 5.4) {
+        ball.y = 5.4;
+        if (ball.vy > 0) ball.vy = -ball.vy * 0.45;
+      }
       if (ball.y < 1.05) {
         ball.y = 1.05;
         if (Math.abs(ball.vy) > 1.8) ball.vy = -ball.vy * 0.62;
@@ -1553,11 +1575,18 @@ export const GAMES_GROUP_B = {
       }
 
       if (Math.abs(ball.x) > W / 2 - 0.9) {
-        if (Math.abs(ball.z) <= GOAL_W / 2) {
+        if (Math.abs(ball.z) <= GOAL_W / 2 && ball.y <= 3.85) {
           // GOAL SCORED!
           const scorer = racers.find((r) => r.pilot.id === ball.lastTouchId) || racers[0];
           const pts = ball.golden ? 2 : 1;
-          scorer.goals += pts;
+          if (ctrl.teamMode) {
+            const scoringTeam = ball.x > 0 ? 0 : 1;
+            racers.forEach((m) => {
+              if (m.pilot.teamId === scoringTeam) m.goals += pts;
+            });
+          } else {
+            scorer.goals += pts;
+          }
           sfx.star();
           ctrl.scene.triggerShake(0.48, 0.28);
           ctrl.scene.spawn3DBurst({ x: ball.x, y: 1.8, z: ball.z }, scorer.pilot.color, 40);
@@ -1566,8 +1595,13 @@ export const GAMES_GROUP_B = {
           goalBeacons.forEach((b) => b.scale.setScalar(1.8));
           resetBall();
         } else {
+          // Crossbar / Side Wall ricochet!
           ball.x = Math.sign(ball.x) * (W / 2 - 0.9);
           ball.vx *= -0.85;
+          if (Math.abs(ball.z) <= GOAL_W / 2 && ball.y > 3.85) {
+            ball.vy = Math.min(ball.vy, -1.5);
+            sfx.pongHit?.();
+          }
         }
       }
 
