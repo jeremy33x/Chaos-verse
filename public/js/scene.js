@@ -1892,6 +1892,36 @@ export class ChaosScene {
         clover.position.y = 1.48;
         tileGroup.add(clover);
         this.portalRings.push(clover);
+      } else if (tile.type === 'SHRINE') {
+        // Sculpted 3D Phantom Heist Shrine (Mario Party "Boo House" Spectral Obelisk!)
+        const shrine = new THREE.Group();
+        const obMat = new THREE.MeshPhysicalMaterial({ color: 0x1e1b4b, emissive: 0x581c87, emissiveIntensity: 0.45, metalness: 0.5, roughness: 0.22, clearcoat: 0.9 });
+        const trimMat = new THREE.MeshPhysicalMaterial({ color: 0xa855f7, emissive: 0x9333ea, emissiveIntensity: 0.9, roughness: 0.18 });
+        const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.72, 1.35, 6), obMat);
+        ped.position.y = 0.68;
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.06, 8, 22), trimMat);
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = 1.38;
+
+        // Floating Glossy 3D Spectral Phantom Mascot above shrine!
+        const ghost = new THREE.Group();
+        const ghostMat = new THREE.MeshPhysicalMaterial({ color: 0xf5f3ff, emissive: 0xa855f7, emissiveIntensity: 0.55, roughness: 0.14, clearcoat: 1.0, transparent: true, opacity: 0.92 });
+        const gHead = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 12), ghostMat);
+        const gSkirt = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.55, 12), ghostMat);
+        gSkirt.position.y = -0.28;
+        gSkirt.rotation.x = Math.PI;
+        const eyeMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
+        const eL = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), eyeMat);
+        eL.position.set(-0.14, 0.06, 0.36);
+        const eR = eL.clone();
+        eR.position.x = 0.14;
+        ghost.add(gHead, gSkirt, eL, eR);
+        ghost.position.y = 2.08;
+
+        shrine.add(ped, ring, ghost);
+        shrine.position.set(0, 0.06, -1.65);
+        tileGroup.add(shrine);
+        this.portalRings.push(ghost);
       }
 
       const zoneColor = this.board.zones[tile.zone]?.color || '#00e5ff';

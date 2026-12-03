@@ -198,6 +198,17 @@ export class TacticalMinimap {
         ctx.fill();
         ctx.stroke();
         ctx.restore();
+      } else if (t.type === 'SHRINE') {
+        // Glowing violet Phantom Shrine badge!
+        ctx.save();
+        ctx.fillStyle = '#a855f7';
+        ctx.strokeStyle = '#00e5ff';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 4.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
       } else {
         ctx.fillStyle = meta?.hex || '#ffffff';
         ctx.beginPath();

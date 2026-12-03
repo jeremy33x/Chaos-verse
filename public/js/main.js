@@ -337,6 +337,7 @@ const PHASE_LABELS = {
   WAIT_BRANCH: 'Crossroads Junction',
   WAIT_STAR: 'Chaos Star Offer',
   WAIT_SHOP: 'Cyber Black Market',
+  WAIT_SHRINE: '👻 Phantom Shrine',
   SHOW_CHAOS: 'Chaos Card Active',
   DUEL: '⚔️ Head-to-Head Duel',
   MINIGAME: 'Arcade Showdown',
@@ -672,6 +673,71 @@ const uiCallbacks = {
 
   hideShopModal() {
     $('shop-modal').classList.add('hidden');
+  },
+
+  showShrineModal(player, rivals, starCost, starUnlocked, canControl) {
+    const sorted = [...rivals].sort((a, b) => b.stars - a.stars || b.flux - a.flux);
+    let selectedTargetId = sorted[0]?.id ?? null;
+
+    $('shrine-desc').textContent = canControl
+      ? `${player.name} (${player.flux}⚡) — Choose a rival to haunt! Shields block Phantom heists.`
+      : `${player.name} is whispering at the Phantom Shrine...`;
+
+    const updateBtns = () => {
+      const target = sorted.find((r) => r.id === selectedTargetId) || sorted[0];
+      const fluxBtn = $('btn-shrine-flux');
+      const starBtn = $('btn-shrine-star');
+      const skipBtn = $('btn-shrine-skip');
+      if (fluxBtn) {
+        fluxBtn.disabled = !canControl || !target;
+        fluxBtn.textContent = target ? `👻 Steal 5–8⚡ from ${target.name} (FREE)` : '👻 Steal Flux (FREE)';
+      }
+      if (starBtn) {
+        const canStar = canControl && starUnlocked && target && target.stars > 0 && player.flux >= starCost;
+        starBtn.disabled = !canStar;
+        if (!starUnlocked) starBtn.textContent = `🔒 Star Heist (Round 3+)`;
+        else if (target && target.stars <= 0) starBtn.textContent = `🪝 ${target.name} has 0 ★`;
+        else if (player.flux < starCost) starBtn.textContent = `🔒 Heist ★ (Need ${starCost}⚡)`;
+        else starBtn.textContent = `🪝 Heist ★ from ${target?.name || 'Rival'} (-${starCost}⚡)`;
+      }
+      if (skipBtn) skipBtn.disabled = !canControl;
+    };
+
+    const grid = $('shrine-target-grid');
+    if (grid) {
+      grid.innerHTML = sorted
+        .map((r) => {
+          const on = r.id === selectedTargetId;
+          const sh = r.hasShield ? ' · 🛡️ SHIELD' : '';
+          return `
+            <button class="shop-card shrine-target-btn ${on ? 'gp-focus' : ''}" style="--item-color:${r.hex}; border-color:${r.hex};" data-shrine-pid="${r.id}" ${canControl ? '' : 'disabled'}>
+              <div class="shop-card-top">
+                <span style="color:${r.hex};">👻 ${r.name}</span>
+                <span style="color:var(--gold);">★ ${r.stars} · ⚡ ${r.flux}</span>
+              </div>
+              <small>${r.stars > 0 ? 'Eligible for Star Heist' : 'Flux Siphon target'}${sh}</small>
+            </button>`;
+        })
+        .join('');
+      grid.querySelectorAll('.shrine-target-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          sfx.click();
+          selectedTargetId = Number(btn.dataset.shrinePid);
+          grid.querySelectorAll('.shrine-target-btn').forEach((b) => b.classList.toggle('gp-focus', Number(b.dataset.shrinePid) === selectedTargetId));
+          updateBtns();
+        });
+      });
+    }
+
+    $('btn-shrine-flux').onclick = () => engine.requestShrineDecision('FLUX', selectedTargetId);
+    $('btn-shrine-star').onclick = () => engine.requestShrineDecision('STAR', selectedTargetId);
+    $('btn-shrine-skip').onclick = () => engine.requestShrineDecision('SKIP', null);
+    updateBtns();
+    $('shrine-modal').classList.remove('hidden');
+  },
+
+  hideShrineModal() {
+    $('shrine-modal')?.classList.add('hidden');
   },
 
   // Dynamic 2-Way / 3-Way Junction Picker!
@@ -1409,6 +1475,7 @@ function returnToLobby() {
   $('precision-modal').classList.add('hidden');
   $('target-modal')?.classList.add('hidden');
   $('shop-modal').classList.add('hidden');
+  $('shrine-modal')?.classList.add('hidden');
   $('branch-modal').classList.add('hidden');
   $('star-modal').classList.add('hidden');
   $('chaos-modal').classList.add('hidden');
@@ -2899,6 +2966,21 @@ gamepad.onEvent((evt) => {
   } else if (engine.phase === 'WAIT_STAR') {
     if (evt.button === 'A') engine.requestStarDecision(true);
     else if (evt.button === 'B') engine.requestStarDecision(false);
+  } else if (engine.phase === 'WAIT_SHRINE') {
+    const tBtns = Array.from(document.querySelectorAll('#shrine-target-grid .shrine-target-btn'));
+    if (evt.button === 'B') {
+      $('btn-shrine-skip')?.click();
+    } else if (['LEFT', 'UP', 'LB'].includes(evt.button) && tBtns.length) {
+      const cur = Math.max(0, tBtns.findIndex((b) => b.classList.contains('gp-focus')));
+      tBtns[(cur - 1 + tBtns.length) % tBtns.length]?.click();
+    } else if (['RIGHT', 'DOWN', 'RB'].includes(evt.button) && tBtns.length) {
+      const cur = Math.max(0, tBtns.findIndex((b) => b.classList.contains('gp-focus')));
+      tBtns[(cur + 1) % tBtns.length]?.click();
+    } else if (evt.button === 'Y' && !$('btn-shrine-star')?.disabled) {
+      $('btn-shrine-star')?.click();
+    } else if (evt.button === 'A' && !$('btn-shrine-flux')?.disabled) {
+      $('btn-shrine-flux')?.click();
+    }
   } else if (engine.phase === 'WAIT_SHOP') {
     const buyBtns = Array.from(document.querySelectorAll('#shop-grid .shop-card:not(:disabled)'));
     if (evt.button === 'B') {
@@ -2978,6 +3060,13 @@ function broadcastTvStateToPhones(state) {
         }
       : null,
     shopEconomy: engine.getShopEconomy?.()?.label || 'Rotating Stock',
+    shrineInfo:
+      effectivePhase === 'WAIT_SHRINE'
+        ? {
+            starCost: engine.getShrineStarCost?.() || 35,
+            starUnlocked: engine.round >= 3 || engine.maxRounds <= 5
+          }
+        : null,
     shopItems: (engine.currentShopStock?.length ? engine.currentShopStock : []).map((it) => ({
       id: it.id,
       name: it.name,
@@ -3391,6 +3480,7 @@ if (socket) {
     else if (cmd.action === 'BRANCH') engine.requestBranchChoice(cmd.targetTileId);
     else if (cmd.action === 'STAR') engine.requestStarDecision(Boolean(cmd.buy));
     else if (cmd.action === 'SHOP') engine.requestShopDecision(cmd.itemId || null, cmd.replaceIdx ?? null);
+    else if (cmd.action === 'SHRINE') engine.requestShrineDecision(cmd.mode || 'SKIP', cmd.targetPlayerId ?? null);
   });
 
   socket.on('couch:crowd_chaos', (payload) => {

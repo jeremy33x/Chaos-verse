@@ -81,6 +81,14 @@ export const TILE_TYPES = {
     color: 0x22c55e,
     hex: '#22c55e',
     desc: 'Lucky Spin! Win +8⚡ Flux, a free Tactical Item, an Aegis Shield, or a 10⚡ Star Coupon!'
+  },
+  SHRINE: {
+    id: 'SHRINE',
+    label: 'Phantom Shrine',
+    short: '👻',
+    color: 0xa855f7,
+    hex: '#a855f7',
+    desc: 'Pass to summon the Phantom! Steal 5–8⚡ Flux FREE, or pay 35⚡ (Round 3+) to heist a Chaos Star!'
   }
 };
 
@@ -399,6 +407,19 @@ function scatterOrganicTiles(tiles, weights, seedNum, shopCount = 3) {
     }
   }
   if (placedLucky.length === 0 && luckyPool[0]) luckyPool[0].type = 'LUCKY';
+
+  // 1d. Place 1 Iconic 3D Phantom Heist Shrine (Mario Party "Boo House" space) well-spaced from Bank & Shops!
+  const shrinePool = mutable.filter((t) => !t.type).sort(() => rng() - 0.5);
+  let shrinePlaced = false;
+  for (const cand of shrinePool) {
+    const adjSpecial = Array.from(adj[cand.id]).some((nid) => ['BANK', 'SHOP', 'LUCKY', 'NEXUS', 'PORTAL'].includes(tiles[nid]?.type));
+    if (!adjSpecial) {
+      cand.type = 'SHRINE';
+      shrinePlaced = true;
+      break;
+    }
+  }
+  if (!shrinePlaced && shrinePool[0]) shrinePool[0].type = 'SHRINE';
 
   // 2. Scatter COIN / BONUS / TRAP / CHAOS / BOOST organically using biome weights + anti-clump filter
   const pool = [
@@ -1911,7 +1932,7 @@ export function getBoard(boardId = 'TROPICAL_LAGOON', boardSize = 'standard', se
 
 export function getStarCandidateIds(board) {
   return board.tiles
-    .filter((t) => t.type !== 'NEXUS' && t.type !== 'PORTAL' && t.type !== 'SHOP' && t.type !== 'BANK')
+    .filter((t) => t.type !== 'NEXUS' && t.type !== 'PORTAL' && t.type !== 'SHOP' && t.type !== 'BANK' && t.type !== 'SHRINE')
     .map((t) => t.id);
 }
 

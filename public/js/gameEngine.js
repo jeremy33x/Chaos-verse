@@ -106,6 +106,7 @@ export class GameEngine {
     this._pendingBranchResolver = null;
     this._pendingStarResolver = null;
     this._pendingShopResolver = null;
+    this._pendingShrineResolver = null;
     this._pendingDuelResolver = null;
     this._pendingMinigameScores = null;
     this._minigameDoneResolver = null;
@@ -483,6 +484,7 @@ export class GameEngine {
     this._pendingBranchResolver = null;
     this._pendingStarResolver = null;
     this._pendingShopResolver = null;
+    this._pendingShrineResolver = null;
     this._pendingDuelResolver = null;
     this._pendingMinigameScores = null;
     this._minigameDoneResolver = null;
@@ -739,6 +741,7 @@ export class GameEngine {
     this._pendingBranchResolver = null;
     this._pendingStarResolver = null;
     this._pendingShopResolver = null;
+    this._pendingShrineResolver = null;
     this._pendingDuelResolver = null;
     this._pendingMinigameScores = null;
     this._minigameDoneResolver = null;
@@ -809,6 +812,7 @@ export class GameEngine {
     this._pendingBranchResolver = null;
     this._pendingStarResolver = null;
     this._pendingShopResolver = null;
+    this._pendingShrineResolver = null;
     this._pendingDuelResolver = null;
     this._pendingMinigameScores = null;
     this._minigameDoneResolver = null;
@@ -841,6 +845,8 @@ export class GameEngine {
         this._pendingStarResolver(true);
       } else if (this.phase === 'WAIT_SHOP' && this._pendingShopResolver) {
         this._pendingShopResolver(null);
+      } else if (this.phase === 'WAIT_SHRINE' && this._pendingShrineResolver) {
+        this._pendingShrineResolver({ mode: 'SKIP', targetPlayerId: null });
       }
     }
     if (this.phase === 'MINIGAME' && this._pendingMinigameScores && !this._pendingMinigameScores.has(slot)) {
@@ -925,6 +931,8 @@ export class GameEngine {
       this._pendingStarResolver(Boolean(action.buy));
     } else if (action.type === 'SHOP' && this.phase === 'WAIT_SHOP' && this._pendingShopResolver) {
       this._pendingShopResolver({ itemId: action.itemId || null, replaceIdx: action.replaceIdx ?? null });
+    } else if (action.type === 'SHRINE' && this.phase === 'WAIT_SHRINE' && this._pendingShrineResolver) {
+      this._pendingShrineResolver({ mode: action.mode || 'SKIP', targetPlayerId: action.targetPlayerId ?? null });
     } else if (action.type === 'DUEL_RESULT' && this.phase === 'DUEL' && this._pendingDuelResolver) {
       this._pendingDuelResolver(Boolean(action.challengerWon));
     } else if (action.type === 'MINIGAME_SCORE' && this.phase === 'MINIGAME') {
@@ -1075,6 +1083,7 @@ export class GameEngine {
     let cur = startTileId;
     let passesStar = false;
     let passesShop = false;
+    let passesShrine = false;
     let hitsMine = false;
     let hitBranchAt = null;
 
@@ -1096,6 +1105,7 @@ export class GameEngine {
         passesStar = true;
       }
       if (tiles[cur]?.type === 'SHOP') passesShop = true;
+      if (tiles[cur]?.type === 'SHRINE') passesShrine = true;
       const mineOwner = this.tileMines?.get(cur);
       if (mineOwner !== undefined && mineOwner !== forPlayerId) {
         const ownerP = this.players?.[mineOwner];
@@ -1129,6 +1139,9 @@ export class GameEngine {
     }
     if (duelRival) {
       return { badge: `⚔️ DUEL vs ${duelRival.name}!`, shortBadge: '⚔️ DUEL', color: '#ff2a54', tileId: cur };
+    }
+    if (passesShrine || land?.type === 'SHRINE') {
+      return { badge: '👻 PHANTOM SHRINE', shortBadge: '👻 SHRINE', color: '#a855f7', tileId: cur };
     }
     if (passesShop || land?.type === 'SHOP') {
       return { badge: '🛍️ ITEM SHOP', shortBadge: '🛍️ SHOP', color: '#00ffea', tileId: cur };
@@ -1184,6 +1197,114 @@ export class GameEngine {
       this.sendOnlineAction({ type: 'STAR', playerId: this.turnIndex, buy });
     } else if (this._pendingStarResolver) {
       this._pendingStarResolver(buy);
+    }
+  }
+
+  getShrineStarCost() {
+    const econ = this.getShopEconomy();
+    return Math.max(26, Math.round(35 * (econ.mult || 1)));
+  }
+
+  requestShrineDecision(mode = 'SKIP', targetPlayerId = null) {
+    if (this.phase !== 'WAIT_SHRINE' || !this.canLocalControl()) return;
+    sfx.click();
+    if (this.mode === 'online' && this.sendOnlineAction) {
+      this.sendOnlineAction({ type: 'SHRINE', playerId: this.turnIndex, mode, targetPlayerId });
+    } else if (this._pendingShrineResolver) {
+      this._pendingShrineResolver({ mode, targetPlayerId });
+    }
+  }
+
+  async _promptPhantomShrine(player, sid) {
+    const rivals = this.players.filter((p) => p.id !== player.id && !this._areTeammates(player, p));
+    if (rivals.length === 0) return;
+
+    const starCost = this.getShrineStarCost();
+    const starUnlocked = this.round >= 3 || this.maxRounds <= 5;
+    const starTargets = rivals.filter((r) => r.stars > 0);
+    const canStealStar = starUnlocked && player.flux >= starCost && starTargets.length > 0;
+
+    this.phase = 'WAIT_SHRINE';
+    sfx.portal();
+    this.scene.focusShopTile?.(player.tileId);
+    this.ui.renderState(this.getSnapshot());
+
+    let decision = { mode: 'SKIP', targetPlayerId: null };
+    if (player.isBot) {
+      if (!(await this._sleep(860, sid, 'ai'))) return;
+      if (canStealStar) {
+        const leader = [...starTargets].sort((a, b) => b.stars - a.stars || b.flux - a.flux)[0];
+        decision = { mode: 'STAR', targetPlayerId: leader.id };
+      } else {
+        const richest = [...rivals].sort((a, b) => b.flux - a.flux)[0];
+        decision = richest && richest.flux >= 3 ? { mode: 'FLUX', targetPlayerId: richest.id } : { mode: 'SKIP', targetPlayerId: null };
+      }
+    } else if (this.ui.showShrineModal) {
+      this.ui.showShrineModal(player, rivals, starCost, starUnlocked, this.canLocalControl(player));
+      decision = await new Promise((resolve) => {
+        this._pendingShrineResolver = resolve;
+      });
+      this._pendingShrineResolver = null;
+      this.ui.hideShrineModal?.();
+    }
+
+    if (sid !== this.sessionId || !decision || decision.mode === 'SKIP') return;
+
+    const target =
+      rivals.find((r) => r.id === Number(decision.targetPlayerId)) ||
+      (decision.mode === 'STAR'
+        ? [...starTargets].sort((a, b) => b.stars - a.stars)[0]
+        : [...rivals].sort((a, b) => b.flux - a.flux)[0]);
+    if (!target) return;
+
+    if (decision.mode === 'STAR' && canStealStar && target.stars > 0 && player.flux >= starCost) {
+      player.flux -= starCost;
+      if (target.hasShield) {
+        target.hasShield = false;
+        this.scene.updateShields(this.players);
+        sfx.shieldBlock();
+        this.scene.spawnBurst(target.tileId, 0x00e5ff, 30);
+        this.scene.spawnFloatingText(target.tileId, '🛡️ PHANTOM BLOCKED!', '#00e5ff', target.id);
+        this.ui.showBanner(`🛡️ ${target.name}'S SHIELD BLOCKED THE PHANTOM HEIST!`, '#00e5ff');
+        this.ui.log(`🛡️ PHANTOM SHRINE: ${target.name}'s Shield deflected ${player.name}'s Star Heist!`, '#00e5ff');
+      } else {
+        target.stars -= 1;
+        player.stars += 1;
+        sfx.star();
+        this.scene.updateLeaderCrown?.(this.players);
+        this.scene.spawnFloatingText(target.tileId, '👻 -1 ★ HEIST!', '#a855f7', target.id);
+        this.scene.spawnFloatingText(player.tileId, '👻 +1 ★ HEIST!', '#ffe600', player.id);
+        this.ui.showBanner(`👻 PHANTOM HEIST! ${player.name} STOLE A ★ STAR FROM ${target.name}!`, '#a855f7');
+        this.ui.hostSpeak?.(
+          `SPOOKY ROBBERY!! ${player.name} paid ${starCost}⚡ at the Phantom Shrine and sent the ghost straight for ${target.name}'s Chaos Star!`,
+          'drama',
+          4000
+        );
+        this.ui.log(`👻 PHANTOM SHRINE: ${player.name} paid ${starCost}⚡ and stole 1 ★ Star from ${target.name}!`, '#a855f7');
+        await this.scene.playSiphonBeamCutscene?.(target.id, player.id, '#a855f7', true, this.hostFastForward ? 3.2 : 1.0);
+        if (sid !== this.sessionId) return;
+      }
+      this.ui.renderState(this.getSnapshot());
+    } else if (decision.mode === 'FLUX') {
+      if (target.hasShield) {
+        target.hasShield = false;
+        this.scene.updateShields(this.players);
+        sfx.shieldBlock();
+        this.scene.spawnBurst(target.tileId, 0x00e5ff, 26);
+        this.scene.spawnFloatingText(target.tileId, '🛡️ GHOST BLOCKED!', '#00e5ff', target.id);
+        this.ui.log(`🛡️ PHANTOM SHRINE: ${target.name}'s Shield blocked ${player.name}'s Flux Siphon!`, '#00e5ff');
+      } else {
+        const amt = 5 + Math.floor(this.rand() * 4); // 5-8⚡
+        const stolen = this._addFlux(target, -amt, target.tileId);
+        if (stolen > 0) this._addFlux(player, stolen, player.tileId);
+        sfx.portal();
+        this.scene.spawnFloatingText(player.tileId, `👻 +${stolen}⚡ SIPHONED!`, '#a855f7', player.id);
+        this.ui.showBanner(`👻 PHANTOM STOLE ${stolen}⚡ FROM ${target.name}!`, '#a855f7');
+        this.ui.log(`👻 PHANTOM SHRINE: ${player.name} summoned the Phantom to siphon ${stolen}⚡ from ${target.name}!`, '#a855f7');
+        await this.scene.playSiphonBeamCutscene?.(target.id, player.id, '#a855f7', false, this.hostFastForward ? 3.2 : 1.0);
+        if (sid !== this.sessionId) return;
+      }
+      this.ui.renderState(this.getSnapshot());
     }
   }
 
@@ -2171,6 +2292,15 @@ export class GameEngine {
         }
       }
 
+      if (nextTile.type === 'SHRINE') {
+        await this._promptPhantomShrine(player, sid);
+        if (sid !== this.sessionId) return;
+        if (this.remainingSteps > 0) {
+          this.phase = 'MOVING';
+          this.ui.renderState(this.getSnapshot());
+        }
+      }
+
       // Passing the 3D Vault Bank automatically deposits 3⚡ into the growing Jackpot!
       if (nextTile.type === 'BANK' && this.remainingSteps > 0) {
         const deposit = Math.min(3, player.flux);
@@ -2322,6 +2452,7 @@ export class GameEngine {
     switch (tile.type) {
       case 'NEXUS':
       case 'SHOP':
+      case 'SHRINE':
         break;
 
       case 'BANK': {

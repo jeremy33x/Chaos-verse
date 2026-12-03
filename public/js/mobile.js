@@ -973,7 +973,7 @@ function updateFromTvState(state) {
     // Hide giant Roll button when an active decision prompt (Shop / Branch / Star / Duel) is taking priority
     const decisionActive =
       state.phase === 'DUEL' ||
-      (isMyTurn && ['WAIT_BRANCH', 'WAIT_SHOP', 'WAIT_STAR'].includes(state.phase));
+      (isMyTurn && ['WAIT_BRANCH', 'WAIT_SHOP', 'WAIT_STAR', 'WAIT_SHRINE'].includes(state.phase));
     rollBtn.classList.toggle('hidden', decisionActive);
     rollBtn.disabled = !(isMyTurn && state.phase === 'WAIT_ROLL');
     rollBtn.textContent =
@@ -1151,6 +1151,53 @@ function updateFromTvState(state) {
         buzz(14);
         socket.emit('mobile:control', { action: 'SHOP', itemId: null });
       });
+    } else if (isMyTurn && state.phase === 'WAIT_SHRINE' && state.shrineInfo) {
+      dynBox.classList.remove('hidden');
+      const starCost = state.shrineInfo.starCost || 35;
+      const starUnlocked = Boolean(state.shrineInfo.starUnlocked);
+      const rivals = (state.players || []).filter((p) => p.id !== mySlot).sort((a, b) => b.stars - a.stars || b.flux - a.flux);
+      let pickId = rivals[0]?.id ?? 0;
+      const renderShrine = () => {
+        const tgt = rivals.find((r) => r.id === pickId) || rivals[0];
+        const canStar = starUnlocked && tgt && (tgt.stars || 0) > 0 && me.flux >= starCost;
+        dynBox.innerHTML = `
+          <div class="field-label" style="margin-top:0; color:#d8b4fe; text-align:center;">👻 PHANTOM HEIST SHRINE</div>
+          <div class="grid-2" style="margin-bottom:8px;">
+            ${rivals
+              .map(
+                (r) =>
+                  `<button class="ctrl-chip ${r.id === pickId ? 'active' : ''}" style="--chip-col:${r.hex}; font-size:11.5px; padding:8px 6px;" data-sh-pid="${r.id}">👻 ${r.name} (★${r.stars} · ${r.flux}⚡${r.hasShield ? ' · 🛡️' : ''})</button>`
+              )
+              .join('')}
+          </div>
+          <div class="grid-2" style="margin-bottom:6px;">
+            <button class="btn btn-play" id="m-sh-flux" style="padding:12px 6px; font-size:12px;">👻 Steal Flux (FREE)</button>
+            <button class="btn btn-gold" id="m-sh-star" style="padding:12px 6px; font-size:12px; opacity:${canStar ? 1 : 0.45};" ${canStar ? '' : 'disabled'}>${
+              !starUnlocked ? '🔒 Round 3+' : `🪝 Heist ★ (-${starCost}⚡)`
+            }</button>
+          </div>
+          <button class="btn btn-ghost" id="m-sh-skip" style="padding:10px;">Pass By</button>`;
+        dynBox.querySelectorAll('[data-sh-pid]').forEach((b) => {
+          b.addEventListener('click', () => {
+            buzz(14);
+            pickId = Number(b.dataset.shPid);
+            renderShrine();
+          });
+        });
+        $('m-sh-flux')?.addEventListener('click', () => {
+          buzz(25);
+          socket.emit('mobile:control', { action: 'SHRINE', mode: 'FLUX', targetPlayerId: pickId });
+        });
+        $('m-sh-star')?.addEventListener('click', () => {
+          buzz([30, 20, 60]);
+          socket.emit('mobile:control', { action: 'SHRINE', mode: 'STAR', targetPlayerId: pickId });
+        });
+        $('m-sh-skip')?.addEventListener('click', () => {
+          buzz(12);
+          socket.emit('mobile:control', { action: 'SHRINE', mode: 'SKIP', targetPlayerId: null });
+        });
+      };
+      renderShrine();
     } else if (isMyTurn && state.phase === 'WAIT_STAR') {
       dynBox.classList.remove('hidden');
       dynBox.innerHTML = `
