@@ -588,8 +588,8 @@ io.on('connection', (socket) => {
   });
 
   // ==================== STANDARD ONLINE ROOMS ====================
-  const VALID_HATS = ['NONE', 'CROWN', 'PARTY', 'TOPHAT', 'WIZARD', 'SHADES', 'VIKING', 'HALO'];
-  const DEFAULT_SLOT_HATS = ['CROWN', 'SHADES', 'PARTY', 'WIZARD'];
+  const VALID_HATS = ['NONE', 'CROWN', 'COWBOY', 'PARTY', 'PIRATE', 'SHADES', 'VIKING', 'TOPHAT'];
+  const DEFAULT_SLOT_HATS = ['CROWN', 'SHADES', 'COWBOY', 'TOPHAT'];
 
   socket.on('room:create', ({ name, maxRounds, boardId, auraId, hat }, cb) => {
     // Clean up any auto-created couch room first

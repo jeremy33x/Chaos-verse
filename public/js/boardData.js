@@ -215,13 +215,13 @@ export const ITEMS = {
   EMP_MINE: { id: 'EMP_MINE', name: 'EMP Mine', icon: '💣', cost: 7, tier: 'common', tierLabel: 'TRAP', color: '#ff2a54', desc: 'Plant a 3D landmine on your tile (-6⚡ to rivals who pass)!' },
   PRECISION_DIE: { id: 'PRECISION_DIE', name: 'Precision Rig', icon: '🎯', cost: 9, tier: 'tactical', tierLabel: 'TACTICAL', color: '#ffe600', desc: 'Hack the die to roll an exact 1–6!' },
   VAULT_MAGNET: { id: 'VAULT_MAGNET', name: 'Vault Magnet', icon: '💰', cost: 8, tier: 'tactical', tierLabel: 'TACTICAL', color: '#facc15', desc: 'Drain +3⚡ Flux from EVERY rival straight to your bank!' },
-  FLUX_SIPHON: { id: 'FLUX_SIPHON', name: 'Flux Siphon', icon: '⚡', cost: 9, tier: 'weapon', tierLabel: 'WEAPON', color: '#00ff9d', desc: 'Zap the richest rival & steal up to 6⚡ Flux!' },
-  CRYO_SHACKLE: { id: 'CRYO_SHACKLE', name: 'Cryo Shackle', icon: '❄️', cost: 9, tier: 'weapon', tierLabel: 'WEAPON', color: '#7dd3fc', desc: 'Freeze the closest Star-contender — halves their next dice roll (max 3)!' },
-  PLASMA_CANNON: { id: 'PLASMA_CANNON', name: 'Plasma Cannon', icon: '🔫', cost: 11, tier: 'weapon', tierLabel: 'WEAPON', color: '#ff5e00', desc: 'Blast the 1st-place leader for -8⚡ Flux & knock them back 2 tiles!' },
-  WARP_SWAP: { id: 'WARP_SWAP', name: 'Warp Swap', icon: '🌀', cost: 11, tier: 'tactical', tierLabel: 'TACTICAL', color: '#bd00ff', desc: 'Swap board positions with the rival closest to the Star!' },
+  FLUX_SIPHON: { id: 'FLUX_SIPHON', name: 'Flux Siphon', icon: '⚡', cost: 9, tier: 'weapon', tierLabel: 'WEAPON', color: '#00ff9d', desc: 'Pick a rival to zap & steal up to 6⚡ Flux!' },
+  CRYO_SHACKLE: { id: 'CRYO_SHACKLE', name: 'Cryo Shackle', icon: '❄️', cost: 9, tier: 'weapon', tierLabel: 'WEAPON', color: '#7dd3fc', desc: 'Pick a rival to freeze in ice — halves their next roll (max 3)!' },
+  PLASMA_CANNON: { id: 'PLASMA_CANNON', name: 'Plasma Cannon', icon: '🔫', cost: 11, tier: 'weapon', tierLabel: 'WEAPON', color: '#ff5e00', desc: 'Pick a rival to blast with a 3D missile (-8⚡ Flux & -2 spaces)!' },
+  WARP_SWAP: { id: 'WARP_SWAP', name: 'Warp Swap', icon: '🌀', cost: 11, tier: 'tactical', tierLabel: 'TACTICAL', color: '#bd00ff', desc: 'Pick any rival to swap board positions with!' },
   TRIPLE_TURBO: { id: 'TRIPLE_TURBO', name: 'Triple Rocket', icon: '🚀', cost: 13, tier: 'rare', tierLabel: 'RARE', color: '#00ffea', desc: 'Roll THREE dice (3–18 spaces!) for a mega Star-sprint!' },
   STAR_WARP: { id: 'STAR_WARP', name: 'Star Warp Pipe', icon: '🌟', cost: 16, tier: 'rare', tierLabel: 'RARE', color: '#ffe600', desc: 'Warp instantly to 2–4 spaces behind the Chaos Star!' },
-  PHANTOM_CLAW: { id: 'PHANTOM_CLAW', name: 'Star Siphon', icon: '🪝', cost: 32, tier: 'legendary', tierLabel: 'LEGENDARY', color: '#ff00c8', desc: 'RARE HEIST: Steal 1 ★ Chaos Star from the leader (blocked by Shield)!' }
+  PHANTOM_CLAW: { id: 'PHANTOM_CLAW', name: 'Star Siphon', icon: '🪝', cost: 32, tier: 'legendary', tierLabel: 'LEGENDARY', color: '#ff00c8', desc: 'RARE HEIST: Pick a rival & steal 1 ★ Chaos Star (blocked by Shield)!' }
 };
 
 export const ITEM_LIST = Object.values(ITEMS);

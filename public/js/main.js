@@ -1775,7 +1775,7 @@ function finishPartyCup() {
     cupTheme: cup.theme || 'ALL',
     wins: cupWins
   });
-  renderCareerProfile?.();
+  renderCareerUI();
 
   sfx.victoryFanfare();
   sfx.setMusicMode('victory');

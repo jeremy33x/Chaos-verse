@@ -2138,9 +2138,7 @@ export class GameEngine {
           const giveItem = player.items.length < MAX_ITEMS && this.rand() < 0.45;
           let rewardText = '+10⚡';
           if (giveItem) {
-            const pool = ['DUAL_DICE', 'SHIELD', 'EMP_MINE'].filter((id) => ITEMS[id]);
-            const dropId = pool[Math.floor(this.rand() * pool.length)] || 'DUAL_DICE';
-            const drop = ITEMS[dropId];
+            const drop = this._pickRandomDropItem();
             player.items.push(drop.id);
             rewardText = `${drop.icon} ${drop.name}`;
           } else {
