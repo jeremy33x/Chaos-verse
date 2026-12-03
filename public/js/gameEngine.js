@@ -97,6 +97,7 @@ export class GameEngine {
     this.usedHiddenTiles = new Set();
     this.starMarketCrashRounds = 0;
     this.bankJackpot = 6;
+    this.secondStarTileId = null;
     this.homestretchTwist = null;
     this.worldState = this._initWorldState();
 
@@ -471,6 +472,7 @@ export class GameEngine {
     this.usedHiddenTiles = new Set();
     this.starMarketCrashRounds = 0;
     this.bankJackpot = 6;
+    this.secondStarTileId = null;
     this.homestretchTwist = null;
     this.worldState = this._initWorldState();
 
@@ -592,6 +594,7 @@ export class GameEngine {
       teamMode: this.teamMode,
       mutators: { ...this.mutators },
       starTileId: this.starTileId,
+      secondStarTileId: this.secondStarTileId ?? null,
       overdriveActive: this.overdriveActive,
       starMarketCrashRounds: this.starMarketCrashRounds,
       bankJackpot: this.bankJackpot ?? 6,
@@ -670,6 +673,7 @@ export class GameEngine {
     this.homestretchTwist = save.homestretchTwist || null;
     this.worldState = { ...this._initWorldState(), ...(save.worldState || {}) };
     this.starTileId = save.starTileId ?? this._pickNextStarTile(null);
+    this.secondStarTileId = save.secondStarTileId ?? null;
 
     this._pendingBranchResolver = null;
     this._pendingStarResolver = null;
@@ -709,6 +713,7 @@ export class GameEngine {
     this.scene.syncAllPositions(this.players);
     this.scene.updateShields(this.players);
     this.scene.setStarTile(this.starTileId, false);
+    this.scene.setSecondStarTile?.(this.secondStarTileId, false);
     this.scene.setCameraMode('follow');
     this.scene.highlightBranches([]);
     sfx.setBiome(this.board.biome);
@@ -737,6 +742,7 @@ export class GameEngine {
     this.fluxCaches.clear();
     this.starMarketCrashRounds = 0;
     this.bankJackpot = 6;
+    this.secondStarTileId = null;
     this.homestretchTwist = null;
     this.worldState = this._initWorldState();
     this._pendingBranchResolver = null;
@@ -823,6 +829,7 @@ export class GameEngine {
       phase: this.phase,
       overdriveActive: this.overdriveActive,
       starTileId: this.starTileId,
+      secondStarTileId: this.secondStarTileId ?? null,
       starZoneName,
       starDistances: this.players.map((p) => shortestDistance(this.board, p.tileId, this.starTileId)),
       remainingSteps: this.remainingSteps,

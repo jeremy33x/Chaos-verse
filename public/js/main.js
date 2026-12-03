@@ -1160,6 +1160,8 @@ scene.onTileInspect = (tileId) => {
   const tags = [];
   if (info.hasStar) tags.push(`★ STAR (${info.starCost}⚡)`);
   if (info.tile.type === 'BANK') tags.push(`🏦 JACKPOT: ${engine.bankJackpot || 6}⚡`);
+  const tollGate = (engine.board?.tollGates || []).find((g) => g.fromId === info.tile.id);
+  if (tollGate) tags.push(`🌉 ${tollGate.cost}⚡ TOLL SHORTCUT`);
   if (info.hasMine) tags.push('💣 EMP MINE');
   if (info.hasCache) tags.push('☄️ +5⚡ CACHE');
   const distText = info.distFromActive === 0 ? 'HERE' : `${info.distFromActive} step${info.distFromActive === 1 ? '' : 's'} away`;

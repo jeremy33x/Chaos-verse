@@ -94,15 +94,48 @@ export class TacticalMinimap {
       }
     });
 
-    // 4. Draw golden GPS shortest-path route from Active Player -> Chaos Star!
+    // 3b. Draw 3D Shortcut Toll Gate badges on gated shortcut segments!
+    if (Array.isArray(board.tollGates)) {
+      board.tollGates.forEach((g) => {
+        const tA = board.tiles[g.fromId];
+        const tB = board.tiles[g.toId];
+        if (!tA || !tB) return;
+        const p1 = toScreen(tA);
+        const p2 = toScreen(tB);
+        const mx = (p1.x + p2.x) * 0.5;
+        const my = (p1.y + p2.y) * 0.5;
+        ctx.save();
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([2, 2]);
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#ff2a54';
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 1.6;
+        ctx.fillRect(mx - 3.6, my - 3.6, 7.2, 7.2);
+        ctx.strokeRect(mx - 3.6, my - 3.6, 7.2, 7.2);
+        ctx.restore();
+      });
+    }
+
+    // 4. Draw golden GPS shortest-path route from Active Player -> nearest Chaos Star (supports 2nd Overdrive Star!)
     const activePlayer = state?.players?.[state.turnIndex];
-    if (activePlayer && state?.starTileId != null && activePlayer.tileId !== state.starTileId) {
+    const starTargets = [state?.starTileId, state?.secondStarTileId].filter((id) => id != null && board.tiles[id]);
+    if (activePlayer && starTargets.length > 0 && !starTargets.includes(activePlayer.tileId)) {
       const prevMap = new Map();
       const q = [activePlayer.tileId];
       prevMap.set(activePlayer.tileId, null);
+      let reachedStar = null;
       while (q.length > 0) {
         const u = q.shift();
-        if (u === state.starTileId) break;
+        if (starTargets.includes(u)) {
+          reachedStar = u;
+          break;
+        }
         const tile = board.tiles[u];
         if (!tile) continue;
         for (const v of tile.next || []) {
@@ -112,9 +145,9 @@ export class TacticalMinimap {
           }
         }
       }
-      if (prevMap.has(state.starTileId)) {
+      if (reachedStar != null && prevMap.has(reachedStar)) {
         const path = [];
-        let cur = state.starTileId;
+        let cur = reachedStar;
         while (cur != null) {
           path.push(cur);
           cur = prevMap.get(cur);
@@ -136,14 +169,41 @@ export class TacticalMinimap {
       }
     }
 
-    // Draw board tiles
+    // Draw board tiles + distinct landmarks (🏦 Vault Bank, 🍀 Lucky Spaces, Shops, Mines, Caches)
     board.tiles.forEach((t) => {
       const pt = toScreen(t);
       const meta = TILE_TYPES[t.type];
-      ctx.fillStyle = meta?.hex || '#ffffff';
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, t.type === 'NEXUS' ? 4.2 : 2.6, 0, Math.PI * 2);
-      ctx.fill();
+
+      if (t.type === 'BANK') {
+        // Glowing golden Vault Safe square badge!
+        ctx.save();
+        ctx.fillStyle = '#facc15';
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 1.6;
+        ctx.fillRect(pt.x - 4.2, pt.y - 4.2, 8.4, 8.4);
+        ctx.strokeRect(pt.x - 4.2, pt.y - 4.2, 8.4, 8.4);
+        ctx.restore();
+      } else if (t.type === 'LUCKY') {
+        // Bright emerald diamond Lucky Space badge!
+        ctx.save();
+        ctx.fillStyle = '#22c55e';
+        ctx.strokeStyle = '#ffe600';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(pt.x, pt.y - 4.5);
+        ctx.lineTo(pt.x + 4.5, pt.y);
+        ctx.lineTo(pt.x, pt.y + 4.5);
+        ctx.lineTo(pt.x - 4.5, pt.y);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        ctx.fillStyle = meta?.hex || '#ffffff';
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, t.type === 'NEXUS' ? 4.2 : t.type === 'SHOP' ? 3.5 : 2.6, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       // Golden Flux Cache indicator
       if (fluxCaches && fluxCaches.has(t.id)) {
@@ -163,9 +223,9 @@ export class TacticalMinimap {
       }
     });
 
-    // Draw pulsing Chaos Star marker
-    if (state && state.starTileId != null && board.tiles[state.starTileId]) {
-      const sPt = toScreen(board.tiles[state.starTileId]);
+    // Draw pulsing Chaos Star markers (supports both primary & 2nd Overdrive Star!)
+    starTargets.forEach((sid) => {
+      const sPt = toScreen(board.tiles[sid]);
       ctx.save();
       ctx.fillStyle = '#ffe600';
       ctx.shadowColor = '#ffe600';
@@ -175,9 +235,9 @@ export class TacticalMinimap {
       ctx.textBaseline = 'middle';
       ctx.fillText('★', sPt.x, sPt.y - 1);
       ctx.restore();
-    }
+    });
 
-    // Draw all 4 Pilots
+    // Draw all 4 Pilots (with Shield / Cryo-Frozen status rings!)
     if (state && state.players) {
       state.players.forEach((p, idx) => {
         const tile = board.tiles[p.tileId];
@@ -189,6 +249,13 @@ export class TacticalMinimap {
         const py = pt.y + Math.sin(offA) * 3.2;
 
         ctx.save();
+        if (p.hasShield || (p.frozenTurns || 0) > 0) {
+          ctx.strokeStyle = (p.frozenTurns || 0) > 0 ? '#7dd3fc' : '#00e5ff';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(px, py, isActive ? 7.2 : 6.0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
         ctx.fillStyle = p.hex;
         ctx.strokeStyle = isActive ? '#ffffff' : '#080c1a';
         ctx.lineWidth = isActive ? 2 : 1.2;
