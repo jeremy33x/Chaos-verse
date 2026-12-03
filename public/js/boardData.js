@@ -1854,6 +1854,26 @@ function buildScaledBoard(baseBoard, sizeId = 'standard', matchSeed = null) {
 
   scatterOrganicTiles(tiles, variedWeights, effectiveSeed, cfg.shopCount || 3);
 
+  // 5. Interactive 3D Shortcut Toll Gate (1 per board at a strategic multi-branch junction; 1st route is ALWAYS free!)
+  const tollGates = [];
+  const junctions = tiles.filter((t) => Array.isArray(t.next) && t.next.length >= 2);
+  const preferredJunc = junctions.filter((t) => t.id !== 0);
+  const jPool = preferredJunc.length > 0 ? preferredJunc : junctions;
+  const clonedBranchMeta = {};
+  Object.keys(branchMeta || {}).forEach((k) => {
+    clonedBranchMeta[k] = (branchMeta[k] || []).map((o) => ({ ...o }));
+  });
+  if (jPool.length > 0) {
+    const jTile = jPool[Math.floor(rng() * jPool.length)];
+    const toId = jTile.next[jTile.next.length - 1];
+    const tollCost = 5;
+    tollGates.push({ fromId: jTile.id, toId, cost: tollCost });
+    if (clonedBranchMeta[jTile.id]) {
+      const m = clonedBranchMeta[jTile.id].find((o) => o.targetId === toId);
+      if (m) m.tollCost = tollCost;
+    }
+  }
+
   const built = {
     ...baseBoard,
     boardSize: cfg.id,
@@ -1861,7 +1881,8 @@ function buildScaledBoard(baseBoard, sizeId = 'standard', matchSeed = null) {
     worldScale: s,
     tiles,
     tracks,
-    branchMeta,
+    branchMeta: clonedBranchMeta,
+    tollGates,
     landmasses
   };
 

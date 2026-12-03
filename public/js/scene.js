@@ -355,6 +355,7 @@ export class ChaosScene {
     this.towerCrowns = [];
     this.mineMeshes = new Map();
     this.fluxCacheMeshes = new Map();
+    this.tollGateMeshes = new Map();
     this.shockwaves = [];
     this.diceMeshes = [];
     this.diceMaterials = null;
@@ -1913,6 +1914,137 @@ export class ChaosScene {
         hlMat,
         baseIntensity: isNexus ? 1.9 : 1.3
       };
+    });
+
+    this._buildTollGates();
+  }
+
+  // ==================== INTERACTIVE 3D SHORTCUT TOLL GATES ====================
+  _buildTollGates() {
+    this.tollGateMeshes?.clear();
+    const gates = this.board?.tollGates || [];
+    gates.forEach((gate) => {
+      const fromTile = this.board.tiles[gate.fromId];
+      const toTile = this.board.tiles[gate.toId];
+      if (!fromTile || !toTile) return;
+
+      const pA = new THREE.Vector3(fromTile.x, fromTile.y, fromTile.z);
+      const pB = new THREE.Vector3(toTile.x, toTile.y, toTile.z);
+      const mid = pA.clone().lerp(pB, 0.46);
+
+      const arch = new THREE.Group();
+      arch.position.set(mid.x, mid.y + 0.15, mid.z);
+      arch.lookAt(pB.x, mid.y + 0.15, pB.z);
+
+      const pillarMat = new THREE.MeshPhysicalMaterial({
+        color: 0x1e293b,
+        metalness: 0.72,
+        roughness: 0.22,
+        clearcoat: 0.85
+      });
+      const goldMat = new THREE.MeshPhysicalMaterial({
+        color: 0xfacc15,
+        emissive: 0xd97706,
+        emissiveIntensity: 0.55,
+        metalness: 0.85,
+        roughness: 0.18
+      });
+      const barrierMat = new THREE.MeshStandardMaterial({
+        color: 0xff2a54,
+        emissive: 0xff2a54,
+        emissiveIntensity: 1.45,
+        transparent: true,
+        opacity: 0.82
+      });
+
+      const leftPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 2.7, 10), pillarMat);
+      leftPillar.position.set(-1.32, 1.35, 0);
+      const rightPillar = leftPillar.clone();
+      rightPillar.position.x = 1.32;
+
+      const capL = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), goldMat);
+      capL.position.set(-1.32, 2.86, 0);
+      const capR = capL.clone();
+      capR.position.x = 1.32;
+
+      const header = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.28, 0.34), goldMat);
+      header.position.set(0, 2.65, 0);
+
+      // Animated Twin Laser Barrier Bars (retract upward & flash emerald when Toll is paid!)
+      const barGroup = new THREE.Group();
+      const bar1 = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 2.48, 8), barrierMat);
+      bar1.rotation.z = Math.PI / 2;
+      bar1.position.y = 0.85;
+      const bar2 = bar1.clone();
+      bar2.position.y = 1.55;
+      barGroup.add(bar1, bar2);
+
+      arch.add(leftPillar, rightPillar, capL, capR, header, barGroup);
+
+      // Floating crisp "🌉 5⚡ TOLL" Sign Sprite above arch!
+      if (typeof document !== 'undefined') {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 96;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = 'rgba(10, 14, 30, 0.9)';
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.roundRect(8, 8, 240, 80, 22);
+        ctx.fill();
+        ctx.stroke();
+        ctx.font = '900 34px system-ui, -apple-system, sans-serif';
+        ctx.fillStyle = '#ffe600';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`🌉 ${gate.cost}⚡ TOLL`, 128, 49);
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+        spr.scale.set(2.3, 0.86, 1);
+        spr.position.set(0, 3.55, 0);
+        spr.renderOrder = 22;
+        arch.add(spr);
+      }
+
+      this.boardGroup.add(arch);
+      this.tollGateMeshes.set(`${gate.fromId}->${gate.toId}`, { arch, barGroup, barrierMat, worldPos: mid.clone() });
+    });
+  }
+
+  openTollGate3D(fromId, toId) {
+    const entry = this.tollGateMeshes?.get(`${fromId}->${toId}`);
+    if (!entry) return;
+    const { barGroup, barrierMat, worldPos } = entry;
+    barrierMat.color.setHex(0x00ff9d);
+    barrierMat.emissive.setHex(0x00ff9d);
+    this._spawnBurstAt(worldPos.clone().add(new THREE.Vector3(0, 1.4, 0)), 0x00ff9d, 28);
+    this.spawn3DShockwave(worldPos, '#00ff9d');
+
+    this.activeAnimations.push({
+      startTime: performance.now(),
+      duration: 1800,
+      update: (t) => {
+        if (t < 0.2) {
+          const p = t / 0.2;
+          barGroup.position.y = p * 1.35;
+          barrierMat.opacity = 0.82 * (1 - p * 0.85);
+        } else if (t < 0.78) {
+          barGroup.position.y = 1.35;
+          barrierMat.opacity = 0.12;
+        } else {
+          const p = (t - 0.78) / 0.22;
+          barGroup.position.y = 1.35 * (1 - p);
+          barrierMat.opacity = 0.12 + p * 0.7;
+        }
+      },
+      done: () => {
+        barGroup.position.y = 0;
+        barrierMat.opacity = 0.82;
+        barrierMat.color.setHex(0xff2a54);
+        barrierMat.emissive.setHex(0xff2a54);
+      }
     });
   }
 

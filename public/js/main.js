@@ -642,11 +642,19 @@ const uiCallbacks = {
     grid.innerHTML = options
       .map((opt) => {
         const hasStar = opt.zone === starZone;
+        const toll = opt.tollCost || 0;
+        const canPick = canControl && (!toll || player.flux >= toll);
+        const tollTag = toll
+          ? (player.flux >= toll
+              ? `<div style="margin-top:6px; font-size:11px; font-weight:900; color:#facc15; background:rgba(250,204,21,0.16); border:1px solid #facc1566; border-radius:999px; padding:3px 8px;">🌉 TOLL SHORTCUT · ${toll}⚡</div>`
+              : `<div style="margin-top:6px; font-size:11px; font-weight:900; color:#ff6b8a; background:rgba(255,42,84,0.16); border:1px solid #ff2a5466; border-radius:999px; padding:3px 8px;">🔒 NEED ${toll}⚡ TOLL</div>`)
+          : '';
         return `
-          <button class="branch-card" style="border-color:${opt.color}" data-target-id="${opt.targetId}" ${canControl ? '' : 'disabled'}>
+          <button class="branch-card" style="border-color:${toll ? '#facc15' : opt.color}; ${canPick ? '' : 'opacity:0.48;'}" data-target-id="${opt.targetId}" ${canPick ? '' : 'disabled'}>
             <span style="color:${opt.color}; font-size:11px; font-weight:800;">[KEY ${opt.key}]</span>
             <h3 style="color:${opt.color};">${opt.label}</h3>
             <small>${opt.desc}</small>
+            ${tollTag}
             ${hasStar ? '<div class="star-tag">★ CHAOS STAR HERE</div>' : ''}
           </button>`;
       })

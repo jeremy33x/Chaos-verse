@@ -1077,10 +1077,12 @@ function updateFromTvState(state) {
     if (isMyTurn && state.phase === 'WAIT_BRANCH' && state.branchOptions?.length) {
       dynBox.classList.remove('hidden');
       dynBox.innerHTML = `<div class="field-label" style="margin-top:0; text-align:center;">🔀 CHOOSE CROSSROADS PATH</div><div class="grid-2">${state.branchOptions
-        .map(
-          (o) =>
-            `<button class="btn btn-ghost" style="border-color:${o.color}; color:${o.color}; font-size:12.5px;" data-branch="${o.targetId}">${o.label}</button>`
-        )
+        .map((o) => {
+          const toll = o.tollCost || 0;
+          const locked = toll > 0 && o.canAfford === false;
+          const lbl = toll > 0 ? (locked ? `🔒 ${o.label} (${toll}⚡)` : `🌉 ${o.label} (-${toll}⚡)`) : o.label;
+          return `<button class="btn btn-ghost" style="border-color:${toll ? '#facc15' : o.color}; color:${locked ? '#94a3b8' : o.color}; font-size:12.5px; ${locked ? 'opacity:0.48;' : ''}" data-branch="${o.targetId}" ${locked ? 'disabled' : ''}>${lbl}</button>`;
+        })
         .join('')}</div>`;
       dynBox.querySelectorAll('[data-branch]').forEach((b) => {
         b.addEventListener('click', () => {

@@ -992,8 +992,20 @@ export class GameEngine {
     }
   }
 
+  _getTollCost(fromId, toId) {
+    const gate = (this.board?.tollGates || []).find((g) => g.fromId === fromId && g.toId === toId);
+    return gate ? gate.cost : 0;
+  }
+
   requestBranchChoice(targetTileId) {
     if (this.phase !== 'WAIT_BRANCH' || !this.canLocalControl()) return;
+    const active = this.getActivePlayer();
+    const toll = this._getTollCost(active?.tileId, targetTileId);
+    if (toll > 0 && (active?.flux ?? 0) < toll) {
+      sfx.trap();
+      this.ui.showBanner(`🔒 NEED ${toll}⚡ TO UNLOCK TOLL SHORTCUT!`, '#ff2a54');
+      return;
+    }
     sfx.click();
     if (this.mode === 'online' && this.sendOnlineAction) {
       this.sendOnlineAction({ type: 'BRANCH', playerId: this.turnIndex, targetTileId });
@@ -1598,25 +1610,32 @@ export class GameEngine {
 
   _chooseBotBranch(player, nextIds) {
     const starCost = this._getStarCost(player);
+    const affordableIds = nextIds.filter((id) => player.flux >= this._getTollCost(player.tileId, id));
+    const pool = affordableIds.length > 0 ? affordableIds : [nextIds[0]];
     if (player.flux >= starCost - 6) {
-      let bestId = nextIds[0];
-      let bestDist = Infinity;
-      nextIds.forEach((id) => {
-        const d = shortestDistance(this.board, id, this.starTileId);
-        if (d < bestDist) {
-          bestDist = d;
+      let bestId = pool[0];
+      let bestScore = Infinity;
+      pool.forEach((id) => {
+        const toll = this._getTollCost(player.tileId, id);
+        // Only pay toll if it meaningfully shortens the Star path without starving Star purchase!
+        const tollPenalty = toll > 0 ? (player.flux - toll >= starCost ? 1.5 : 5.5) : 0;
+        const d = shortestDistance(this.board, id, this.starTileId) + tollPenalty;
+        if (d < bestScore) {
+          bestScore = d;
           bestId = id;
         }
       });
       return bestId;
     }
-    return nextIds[Math.floor(this.rand() * nextIds.length)];
+    const freePool = pool.filter((id) => this._getTollCost(player.tileId, id) === 0);
+    const pickFrom = freePool.length > 0 ? freePool : pool;
+    return pickFrom[Math.floor(this.rand() * pickFrom.length)];
   }
 
   async _promptBranch(player, sid) {
     this.phase = 'WAIT_BRANCH';
     const curTile = this.board.tiles[player.tileId];
-    const branchOptions = this.board.branchMeta[curTile.id] || curTile.next.map((id, i) => ({
+    const baseOpts = this.board.branchMeta[curTile.id] || curTile.next.map((id, i) => ({
       targetId: id,
       key: String(i + 1),
       zone: this.board.tiles[id].zone,
@@ -1624,6 +1643,14 @@ export class GameEngine {
       color: '#00e5ff',
       desc: ''
     }));
+    const branchOptions = baseOpts.map((o) => {
+      const tollCost = o.tollCost || this._getTollCost(curTile.id, o.targetId);
+      return {
+        ...o,
+        tollCost,
+        canAfford: !tollCost || player.flux >= tollCost
+      };
+    });
     this.currentBranchOptions = branchOptions;
 
     this.scene.highlightBranches(curTile.next, player.tileId);
@@ -1648,7 +1675,23 @@ export class GameEngine {
     this.currentShopStock = [];
     this.scene.highlightBranches([]);
     const picked = branchOptions.find((o) => o.targetId === chosenTileId);
-    this.ui.log(`${player.name} locked onto ${picked?.label || 'the circuit'}.`, picked?.color || '#00e5ff');
+
+    // Interactive 3D Shortcut Toll Gate payment (+3⚡ feeds the Vault Bank Jackpot!)
+    const tollCost = picked?.tollCost || this._getTollCost(curTile.id, chosenTileId);
+    if (tollCost > 0 && player.flux >= tollCost) {
+      player.flux -= tollCost;
+      this.bankJackpot = (this.bankJackpot || 6) + 3;
+      this.scene.updateBankJackpot?.(this.bankJackpot);
+      this.scene.openTollGate3D?.(curTile.id, chosenTileId);
+      sfx.bankDeposit?.();
+      sfx.boost();
+      this.scene.spawnFloatingText(chosenTileId, `🌉 TOLL -${tollCost}⚡!`, '#00ff9d', player.id);
+      this.ui.showBanner(`🌉 ${player.name} PAID ${tollCost}⚡ TOLL SHORTCUT! (+3⚡ → VAULT)`, '#00ff9d');
+      this.ui.log(`🌉 SHORTCUT TOLL: ${player.name} paid ${tollCost}⚡ to open the 3D Toll Gate (+3⚡ added to Vault Bank)!`, '#00ff9d');
+      this.ui.renderState(this.getSnapshot());
+    } else {
+      this.ui.log(`${player.name} locked onto ${picked?.label || 'the circuit'}.`, picked?.color || '#00e5ff');
+    }
     return chosenTileId;
   }
 
