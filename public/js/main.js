@@ -1485,11 +1485,33 @@ function matchesArcadeCat(g, cat) {
   return true;
 }
 
+let arcadeSearchQuery = '';
+let arcadeNeedGoldOnly = false;
+
 function renderArcadeRoster() {
   profile = loadProfile();
   const bests = profile.arcadeBest || {};
+  const goldCount = MINIGAME_ROSTER.filter((g) => (bests[g.id] || 0) >= 90).length;
+  const goldProg = $('arcade-gold-progress');
+  if (goldProg) goldProg.textContent = `🥇 ${goldCount}/${MINIGAME_ROSTER.length}`;
+
   const grid = $('arcade-roster-grid');
-  const list = MINIGAME_ROSTER.filter((g) => matchesArcadeCat(g, activeArcadeCategory));
+  const q = arcadeSearchQuery.trim().toLowerCase();
+  const list = MINIGAME_ROSTER.filter((g) => {
+    if (!matchesArcadeCat(g, activeArcadeCategory)) return false;
+    if (arcadeNeedGoldOnly && (bests[g.id] || 0) >= 90) return false;
+    if (q) {
+      const hay = `${g.title} ${g.shortName} ${g.subtitle} ${g.badge}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (list.length === 0) {
+    grid.innerHTML = `<div style="grid-column:1 / -1; text-align:center; padding:18px 10px; color:var(--muted); font-size:12.5px;">No mini-games match your filter — try clearing the search box!</div>`;
+    return;
+  }
+
   grid.innerHTML = list.map((g) => {
     const best = bests[g.id] || 0;
     const medal = getMedalForScore(best);
@@ -1508,6 +1530,23 @@ function renderArcadeRoster() {
     btn.addEventListener('click', () => launchPracticeMinigame(btn.dataset.gameId));
   });
 }
+
+$('arcade-search')?.addEventListener('input', (e) => {
+  arcadeSearchQuery = e.target.value || '';
+  renderArcadeRoster();
+});
+
+$('btn-arcade-need-gold')?.addEventListener('click', () => {
+  sfx.click();
+  arcadeNeedGoldOnly = !arcadeNeedGoldOnly;
+  const btn = $('btn-arcade-need-gold');
+  if (btn) {
+    btn.style.borderColor = arcadeNeedGoldOnly ? 'var(--gold)' : '';
+    btn.style.color = arcadeNeedGoldOnly ? 'var(--gold)' : '';
+    btn.style.background = arcadeNeedGoldOnly ? 'rgba(255,230,0,0.16)' : '';
+  }
+  renderArcadeRoster();
+});
 
 document.querySelectorAll('.arcade-filter-btn').forEach((btn) => {
   btn.addEventListener('click', () => {

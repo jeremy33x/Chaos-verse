@@ -40,7 +40,7 @@
         <div class="tab-row">
           <button class="tab-btn active" id="tab-local">Local / Bots</button>
           <button class="tab-btn" id="tab-online">Online Room</button>
-          <button class="tab-btn" id="tab-arcade">🎮 Mini-Games (64)</button>
+          <button class="tab-btn" id="tab-arcade">🎮 Mini-Games (75)</button>
         </div>
 
         <!-- LOCAL / SOLO VS BOTS -->
@@ -138,6 +138,11 @@
           <p style="font-size: 12px; color: var(--muted); margin: 0 0 8px;">
             All 75 distinct 3D Party Mini-Games (FFA, 2v2 Co-Op &amp; 1v3 Boss!) inspired by Mario Party, LEGO Party &amp; Pummel Party — themed to your selected World!
           </p>
+          <div style="display:flex; gap:6px; align-items:center; margin-bottom:8px;">
+            <input class="pilot-input" id="arcade-search" placeholder="🔍 Search 75 mini-games (e.g. boss, coop, golf, tank)..." maxlength="36" style="flex:1; padding:6px 10px; font-size:12px;" />
+            <button class="btn-secondary" id="btn-arcade-need-gold" style="padding:6px 10px; font-size:11px; white-space:nowrap;" title="Show only games without a Gold Medal (90+) yet">🥇 Need Gold</button>
+            <span id="arcade-gold-progress" style="font-size:11px; font-weight:900; color:var(--gold); white-space:nowrap;">🥇 0/75</span>
+          </div>
           <div id="arcade-filter-bar" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
             <button class="btn-secondary arcade-filter-btn active" data-cat="ALL" style="padding:4px 10px; font-size:11px; border-color:var(--cyan); color:var(--cyan);">All (75)</button>
             <button class="btn-secondary arcade-filter-btn" data-cat="BOSS" style="padding:4px 10px; font-size:11px;">👑 1v3 Boss (6)</button>

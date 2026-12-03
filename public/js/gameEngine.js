@@ -2082,7 +2082,8 @@ export class GameEngine {
           { id: 'COUPON', label: '🏷️ 10⚡ VIP STAR COUPON!' },
           { id: 'SHIELD', label: '🛡️ AEGIS SHIELD + 4⚡!' }
         ];
-        const pick = prizes[Math.floor(this.rand() * prizes.length)];
+        const pickIdx = Math.floor(this.rand() * prizes.length);
+        const pick = prizes[pickIdx];
         let outcome = '';
         if (pick.id === 'ITEM' && player.items.length < MAX_ITEMS) {
           const drop = this._pickRandomDropItem();
@@ -2100,6 +2101,19 @@ export class GameEngine {
           const amt = 8 * mult;
           this._addFlux(player, amt, tile.id);
           outcome = `Won +${amt}⚡ Lucky Flux!`;
+        }
+        if (this.scene.playLuckySpinCutscene) {
+          this.ui.setCutsceneMode?.(true, `🍀 LUCKY SPACE SPIN!`, '#22c55e');
+          await this.scene.playLuckySpinCutscene(
+            player.id,
+            tile.id,
+            pickIdx,
+            outcome,
+            this.hostFastForward ? 3.0 : 1.0,
+            () => sfx.diceTick()
+          );
+          this.ui.setCutsceneMode?.(false);
+          if (sid !== this.sessionId) return;
         }
         sfx.luckySpin?.();
         this.scene.spawnBurst(tile.id, 0x22c55e, 30);

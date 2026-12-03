@@ -5576,6 +5576,121 @@ export class ChaosScene {
     });
   }
 
+  // ==================== 3D LUCKY SPACE ROULETTE WHEEL CUTSCENE ====================
+  async playLuckySpinCutscene(playerIdx, tileId, prizeIndex = 0, labelText = '🍀 LUCKY PRIZE!', pace = 1.0, onTick = null) {
+    const pv = this.playerVisuals[playerIdx];
+    const tile = this.board?.tiles?.[tileId];
+    if (!pv || !tile) return;
+
+    const dur = Math.max(620, Math.round(1450 / pace));
+    const origin = new THREE.Vector3(tile.x, tile.y + 0.25, tile.z);
+    const prevPos = pv.group.position.clone();
+    const prevRotY = pv.group.rotation.y;
+
+    this.cinematicFocus = {
+      pos: origin.clone().add(new THREE.Vector3(0, 1.7, 0)),
+      startTime: performance.now(),
+      endTime: performance.now() + dur + 160,
+      startYaw: this.userYaw,
+      dist: 10.2,
+      height: 4.4,
+      orbitRange: 0.72
+    };
+
+    // Summon 3D Host Pip beside the Lucky Space!
+    this.showHostPipAt(origin.clone().add(new THREE.Vector3(-2.1, 2.2, -0.55)), 'hype', origin);
+
+    // Sculpt 3D 4-Quadrant Lucky Clover Wheel floating above the hero!
+    const wheelRoot = new THREE.Group();
+    wheelRoot.position.set(origin.x, origin.y + 3.05, origin.z);
+    const spinner = new THREE.Group();
+    const wedgeColors = [0xfacc15, 0x22c55e, 0x00e5ff, 0xe879f9];
+    const disposables = [];
+
+    const rimGeo = new THREE.TorusGeometry(1.18, 0.1, 10, 32);
+    const rimMat = new THREE.MeshPhysicalMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.65, metalness: 0.85, roughness: 0.18 });
+    const rim = new THREE.Mesh(rimGeo, rimMat);
+    disposables.push(rimGeo, rimMat);
+    wheelRoot.add(rim);
+
+    const hubGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.16, 16);
+    const hubMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, emissive: 0x22c55e, emissiveIntensity: 0.7, metalness: 0.5, roughness: 0.2 });
+    const hub = new THREE.Mesh(hubGeo, hubMat);
+    hub.rotation.x = Math.PI / 2;
+    disposables.push(hubGeo, hubMat);
+    wheelRoot.add(hub);
+
+    // Top golden pointer arrow
+    const ptrGeo = new THREE.ConeGeometry(0.22, 0.48, 8);
+    const ptrMat = new THREE.MeshBasicMaterial({ color: 0xffe600 });
+    const ptr = new THREE.Mesh(ptrGeo, ptrMat);
+    ptr.position.set(0, 1.48, 0.08);
+    ptr.rotation.z = Math.PI;
+    disposables.push(ptrGeo, ptrMat);
+    wheelRoot.add(ptr);
+
+    for (let q = 0; q < 4; q++) {
+      const segGeo = new THREE.CircleGeometry(1.12, 16, q * (Math.PI / 2), Math.PI / 2);
+      const segMat = new THREE.MeshBasicMaterial({ color: wedgeColors[q], side: THREE.DoubleSide });
+      const seg = new THREE.Mesh(segGeo, segMat);
+      disposables.push(segGeo, segMat);
+      spinner.add(seg);
+    }
+    wheelRoot.add(spinner);
+    this.scene.add(wheelRoot);
+
+    const targetAngle = Math.PI * 10 + (prizeIndex % 4) * (Math.PI / 2) + Math.PI / 4;
+    let lastQuarter = -1;
+    let burstDone = false;
+
+    await new Promise((resolve) => {
+      this.activeAnimations.push({
+        startTime: performance.now(),
+        duration: dur,
+        update: (t) => {
+          // Face camera cleanly
+          wheelRoot.lookAt(this.camera.position.x, wheelRoot.position.y, this.camera.position.z);
+
+          if (t < 0.74) {
+            const p = t / 0.74;
+            const eased = 1 - Math.pow(1 - p, 3);
+            const ang = targetAngle * eased;
+            spinner.rotation.z = -ang;
+            const quarter = Math.floor(ang / (Math.PI / 2));
+            if (quarter !== lastQuarter) {
+              lastQuarter = quarter;
+              onTick?.();
+            }
+            wheelRoot.scale.setScalar(0.35 + Math.min(1, p * 3.5) * 0.65);
+          } else {
+            spinner.rotation.z = -targetAngle;
+            if (!burstDone) {
+              burstDone = true;
+              pv.poseMode = 'celebrate';
+              this._spawnBurstAt(origin.clone().add(new THREE.Vector3(0, 1.6, 0)), 0x22c55e, 34);
+              this._spawnBurstAt(origin.clone().add(new THREE.Vector3(0, 2.8, 0)), 0xfacc15, 22);
+              this.spawn3DShockwave(origin, '#22c55e');
+              this.spawnFloatingText(tileId, `🍀 ${labelText}`, '#22c55e', playerIdx);
+            }
+            const cp = (t - 0.74) / 0.26;
+            wheelRoot.scale.setScalar(1 + Math.sin(cp * Math.PI) * 0.22);
+            pv.group.position.set(prevPos.x, prevPos.y + Math.sin(cp * Math.PI) * 1.15, prevPos.z);
+            pv.group.rotation.y = prevRotY + cp * Math.PI * 2;
+          }
+        },
+        done: () => {
+          this.scene.remove(wheelRoot);
+          disposables.forEach((d) => d.dispose?.());
+          pv.group.position.copy(prevPos);
+          pv.group.rotation.y = prevRotY;
+          pv.poseMode = 'idle';
+          this.hideHostPip();
+          resolve();
+        }
+      });
+    });
+  }
+
   teleportPlayer(playerIdx, toTileId) {
     const pv = this.playerVisuals[playerIdx];
     const dest = this.board.tiles[toTileId];
