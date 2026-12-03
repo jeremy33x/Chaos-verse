@@ -1663,6 +1663,8 @@ async function startPartyCup(count = 5, theme = 'ALL') {
   const humans = roster.filter((p) => !p.isBot);
 
   activePartyCup = {
+    online: false,
+    isHost: true,
     roster,
     humans: humans.length > 0 ? humans : [roster[0]],
     games: pickBalancedCupLineup(safeCount, safeTheme),
@@ -1670,7 +1672,57 @@ async function startPartyCup(count = 5, theme = 'ALL') {
     themeLabel: CUP_THEME_LABELS[safeTheme],
     index: 0,
     biome: getBoard(selectedBoardId, selectedBoardSize).biome,
-    nextTimer: null
+    nextTimer: null,
+    scoreCollector: null
+  };
+
+  runNextCupMatch();
+}
+
+function startOnlinePartyCup({ code, hostId, boardId, theme = 'ALL', gameIds = [], players = [] }) {
+  const safeTheme = CUP_THEME_LABELS[theme] ? theme : 'ALL';
+  const games = (gameIds || [])
+    .map((id) => MINIGAME_ROSTER.find((g) => g.id === id))
+    .filter(Boolean);
+  if (games.length === 0) return;
+
+  cancelPartyCup();
+  lastVictoryWasCup = false;
+  sfx.bonus();
+  sfx.setMusicMode('showdown');
+  $('qr-modal')?.classList.add('hidden');
+  $('victory-modal')?.classList.add('hidden');
+  $('lobby-screen').classList.add('hidden');
+  $('hud-room-badge').textContent = `CUP · ${code}`;
+  $('hud-room-badge').classList.remove('hidden');
+
+  const roster = players.map((p, idx) => ({
+    ...PLAYER_PRESETS[idx],
+    ...p,
+    id: idx,
+    teamId: idx < 2 ? 0 : 1,
+    stars: 0,
+    flux: 0,
+    cupPts: 0,
+    rawPts: 0,
+    wins: 0,
+    stats: { totalFluxEarned: 0 }
+  }));
+  const myHumans = roster.filter((p) => !p.isBot && p.socketId === socket?.id);
+
+  activePartyCup = {
+    online: true,
+    isHost: socket?.id === hostId,
+    roomCode: code,
+    roster,
+    humans: myHumans,
+    games,
+    theme: safeTheme,
+    themeLabel: `🌐 ${CUP_THEME_LABELS[safeTheme]}`,
+    index: 0,
+    biome: getBoard(boardId || 'TROPICAL_LAGOON', 'standard').biome,
+    nextTimer: null,
+    scoreCollector: null
   };
 
   runNextCupMatch();
@@ -1700,6 +1752,80 @@ async function runNextCupMatch() {
 
   const roundScores = new Map();
   let roundDone = false;
+  let settleFallbackTimer = null;
+
+  const finalizeCupRound = () => {
+    if (activePartyCup !== cup || roundDone) return;
+    roundDone = true;
+    clearTimeout(settleFallbackTimer);
+    cup.scoreCollector = null;
+    const cupBonuses = [10, 6, 3, 1];
+    const roundRank = cup.roster
+      .map((p) => ({ player: p, score: roundScores.get(p.id) ?? 20 }))
+      .sort((a, b) => b.score - a.score);
+
+    roundRank.forEach((entry, rankIdx) => {
+      const pts = cupBonuses[rankIdx] ?? 1;
+      entry.bonus = pts;
+      entry.player.cupPts += pts;
+      entry.player.rawPts += entry.score;
+      if (rankIdx === 0) entry.player.wins += 1;
+    });
+
+    const cupStandings = [...cup.roster].sort((a, b) => b.cupPts - a.cupPts || b.rawPts - a.rawPts);
+    const medals = ['🥇', '🥈', '🥉', '4️⃣'];
+    const winner = roundRank[0]?.player;
+    uiCallbacks.setCutsceneMode(true, `🏆 ${winner?.name || 'CHAMPION'} WINS MATCH ${matchNum}!`, winner?.hex || '#ffe600');
+    uiCallbacks.hostSpeak?.(
+      `${winner?.name || 'Winner'} takes Match ${matchNum}! Overall leader: ${cupStandings[0]?.name} with ${cupStandings[0]?.cupPts} pts!`,
+      'win',
+      3600
+    );
+    const showCupResults = () => {
+      if (activePartyCup !== cup) return;
+      uiCallbacks.setCutsceneMode(false);
+      minigameUI.showResults(roundRank);
+      const listEl = $('mg-results-list');
+      if (listEl) {
+        listEl.innerHTML =
+          `<div style="font-size:11px; font-weight:900; letter-spacing:1.2px; color:var(--gold); text-transform:uppercase; margin-bottom:6px;">${cup.themeLabel || '🏆 PARTY CUP'} — MATCH ${matchNum} / ${totalGames} STANDINGS</div>` +
+          cupStandings
+            .map((p, i) => {
+              const rEntry = roundRank.find((r) => r.player.id === p.id);
+              return `
+                <div class="podium-row ${i === 0 ? 'first' : ''}">
+                  <span>${medals[i]} <span style="color:${p.hex}">${p.name}</span></span>
+                  <span><strong style="color:#ffe600">🏆 ${p.cupPts} pts</strong> <span style="color:#00ff9d; font-size:11px;">(+${rEntry?.bonus || 0} · ${rEntry?.score || 0})</span></span>
+                </div>`;
+            })
+            .join('') +
+          `<div style="margin-top:8px; font-size:11px; color:var(--cyan); font-weight:800;">${
+            matchNum < totalGames ? `⏭️ Spinning Roulette for Match ${matchNum + 1} / ${totalGames}...` : `👑 Crowning the ${totalGames}-Game Party Cup Champion...`
+          }</div>`;
+      }
+      cup.index += 1;
+      cup.nextTimer = setTimeout(() => {
+        if (activePartyCup !== cup) return;
+        minigameUI.hide();
+        runNextCupMatch();
+      }, 3400);
+    };
+    if (winner && scene.playMinigameWinnerCutscene) {
+      scene.playMinigameWinnerCutscene(winner.id, winner.hex || '#ffe600', 1.0).then(showCupResults);
+    } else {
+      showCupResults();
+    }
+  };
+
+  cup.scoreCollector = (matchIdx, pid, score) => {
+    if (matchIdx !== cup.index || roundDone) return;
+    roundScores.set(pid, score);
+    if (roundScores.size >= cup.roster.length) {
+      finalizeCupRound();
+    } else if (cup.online && !settleFallbackTimer) {
+      settleFallbackTimer = setTimeout(finalizeCupRound, 6000);
+    }
+  };
 
   minigameUI.start(
     game.id,
@@ -1707,68 +1833,19 @@ async function runNextCupMatch() {
     cup.humans,
     (pid, score) => {
       if (activePartyCup !== cup || roundDone) return;
-      roundScores.set(pid, score);
-      if (roundScores.size >= cup.roster.length) {
-        roundDone = true;
-        const cupBonuses = [10, 6, 3, 1];
-        const roundRank = cup.roster
-          .map((p) => ({ player: p, score: roundScores.get(p.id) ?? 20 }))
-          .sort((a, b) => b.score - a.score);
-
-        roundRank.forEach((entry, rankIdx) => {
-          const pts = cupBonuses[rankIdx] ?? 1;
-          entry.bonus = pts;
-          entry.player.cupPts += pts;
-          entry.player.rawPts += entry.score;
-          if (rankIdx === 0) entry.player.wins += 1;
-        });
-
-        const cupStandings = [...cup.roster].sort((a, b) => b.cupPts - a.cupPts || b.rawPts - a.rawPts);
-        const medals = ['🥇', '🥈', '🥉', '4️⃣'];
-        const winner = roundRank[0]?.player;
-        uiCallbacks.setCutsceneMode(true, `🏆 ${winner?.name || 'CHAMPION'} WINS MATCH ${matchNum}!`, winner?.hex || '#ffe600');
-        uiCallbacks.hostSpeak?.(
-          `${winner?.name || 'Winner'} takes Match ${matchNum}! Overall leader: ${cupStandings[0]?.name} with ${cupStandings[0]?.cupPts} pts!`,
-          'win',
-          3600
-        );
-        const showCupResults = () => {
-          if (activePartyCup !== cup) return;
-          uiCallbacks.setCutsceneMode(false);
-          minigameUI.showResults(roundRank);
-          const listEl = $('mg-results-list');
-          if (listEl) {
-            listEl.innerHTML =
-              `<div style="font-size:11px; font-weight:900; letter-spacing:1.2px; color:var(--gold); text-transform:uppercase; margin-bottom:6px;">${cup.themeLabel || '🏆 PARTY CUP'} — MATCH ${matchNum} / ${totalGames} STANDINGS</div>` +
-              cupStandings
-                .map((p, i) => {
-                  const rEntry = roundRank.find((r) => r.player.id === p.id);
-                  return `
-                    <div class="podium-row ${i === 0 ? 'first' : ''}">
-                      <span>${medals[i]} <span style="color:${p.hex}">${p.name}</span></span>
-                      <span><strong style="color:#ffe600">🏆 ${p.cupPts} pts</strong> <span style="color:#00ff9d; font-size:11px;">(+${rEntry?.bonus || 0} · ${rEntry?.score || 0})</span></span>
-                    </div>`;
-                })
-                .join('') +
-              `<div style="margin-top:8px; font-size:11px; color:var(--cyan); font-weight:800;">${
-                matchNum < totalGames ? `⏭️ Spinning Roulette for Match ${matchNum + 1} / ${totalGames}...` : `👑 Crowning the ${totalGames}-Game Party Cup Champion...`
-              }</div>`;
-          }
-          cup.index += 1;
-          cup.nextTimer = setTimeout(() => {
-            if (activePartyCup !== cup) return;
-            minigameUI.hide();
-            runNextCupMatch();
-          }, 3400);
-        };
-        if (winner && scene.playMinigameWinnerCutscene) {
-          scene.playMinigameWinnerCutscene(winner.id, winner.hex || '#ffe600', 1.0).then(showCupResults);
-        } else {
-          showCupResults();
+      if (cup.online && socket) {
+        const pilot = cup.roster[pid];
+        const isMyPilot = pilot && !pilot.isBot && pilot.socketId === socket.id;
+        const isHostBot = cup.isHost && pilot?.isBot;
+        if (isMyPilot || isHostBot) {
+          socket.emit('room:cup_score', { matchIndex: cup.index, playerId: pid, score });
         }
+      } else {
+        cup.scoreCollector?.(cup.index, pid, score);
       }
     },
-    cup.biome
+    cup.biome,
+    cup.theme === 'COOP'
   );
 
   // Stamp the live HUD badge with Cup progress!
@@ -2249,6 +2326,19 @@ $('btn-start-online').addEventListener('click', () => {
   socket.emit('room:start');
 });
 
+$('btn-start-online-cup')?.addEventListener('click', () => {
+  if (!socket || !currentRoom) return;
+  const count = Number($('online-cup-length')?.value || 5);
+  const theme = $('online-cup-theme')?.value || 'ALL';
+  const games = pickBalancedCupLineup(count, theme);
+  sfx.bonus();
+  socket.emit('room:start_cup', {
+    count,
+    theme,
+    gameIds: games.map((g) => g.id)
+  });
+});
+
 $('btn-leave-room').addEventListener('click', () => {
   sfx.click();
   if (socket) socket.emit('room:leave');
@@ -2289,8 +2379,28 @@ if (socket) {
     });
   });
 
+  socket.on('room:cup_start', (payload) => {
+    startOnlinePartyCup(payload);
+  });
+
+  socket.on('room:cup_score', ({ matchIndex, playerId, score }) => {
+    if (activePartyCup?.online && activePartyCup.scoreCollector) {
+      activePartyCup.scoreCollector(matchIndex, playerId, score);
+    }
+  });
+
   socket.on('room:action', (action) => engine.handleOnlineAction(action));
-  socket.on('room:player_left', ({ slot, name }) => engine.convertPlayerToBot(slot, name));
+  socket.on('room:player_left', ({ slot, name, newHostId }) => {
+    engine.convertPlayerToBot(slot, name);
+    if (activePartyCup?.online) {
+      const p = activePartyCup.roster[slot];
+      if (p) {
+        p.isBot = true;
+        p.socketId = null;
+      }
+      if (newHostId) activePartyCup.isHost = socket.id === newHostId;
+    }
+  });
 }
 
 // ==================== GAMEPLAY & HUD EVENTS ====================

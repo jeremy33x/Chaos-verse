@@ -751,6 +751,52 @@ io.on('connection', (socket) => {
     });
   });
 
+  // Online Multiplayer 5/7/10-Game Party Cup (All-Star, 1v3 Boss, 2v2 Co-Op, Battle, etc.)
+  socket.on('room:start_cup', ({ count = 5, theme = 'ALL', gameIds = [] } = {}) => {
+    const code = socket.data.roomCode;
+    const room = rooms.get(code);
+    if (!room || room.hostId !== socket.id || room.started) return;
+    if (!Array.isArray(gameIds) || gameIds.length === 0) return;
+
+    room.started = true;
+    const players = SLOT_COLORS.map((preset, idx) => {
+      const member = room.members.find((m) => m.slot === idx);
+      return {
+        id: idx,
+        name: member ? member.name : `${preset.fallbackName} [AI]`,
+        color: preset.color,
+        hex: preset.hex,
+        shape: preset.shape,
+        auraId: member ? member.auraId : 'DEFAULT',
+        hat: member ? (member.hat || DEFAULT_SLOT_HATS[idx]) : (DEFAULT_SLOT_HATS[idx] || 'NONE'),
+        isBot: !member,
+        socketId: member ? member.socketId : null
+      };
+    });
+
+    io.to(code).emit('room:cup_start', {
+      code,
+      hostId: room.hostId,
+      boardId: room.boardId,
+      count: [5, 7, 10].includes(Number(count)) ? Number(count) : 5,
+      theme: String(theme || 'ALL'),
+      gameIds: gameIds.slice(0, 10),
+      players
+    });
+  });
+
+  socket.on('room:cup_score', ({ matchIndex, playerId, score }) => {
+    const code = socket.data.roomCode;
+    const room = rooms.get(code);
+    if (!room || !room.started) return;
+    io.to(code).emit('room:cup_score', {
+      matchIndex: Number(matchIndex) || 0,
+      playerId: Number(playerId) || 0,
+      score: Math.max(0, Math.min(100, Math.round(Number(score) || 0))),
+      senderId: socket.id
+    });
+  });
+
   socket.on('room:action', (payload) => {
     const code = socket.data.roomCode;
     const room = rooms.get(code);
