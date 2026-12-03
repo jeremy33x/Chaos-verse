@@ -596,28 +596,72 @@ const uiCallbacks = {
       ? stock
       : ITEM_LIST.slice(0, 4).map((it) => ({ ...it, price: Math.max(3, it.cost - discount) }));
     const econLabel = econ?.label || (discount > 0 ? `-${discount}⚡ Discount` : 'Rotating Stock');
+    const bagFull = (player.items?.length || 0) >= 3;
+    let selectedReplaceIdx = 0;
+    if (bagFull) {
+      let minCost = Infinity;
+      player.items.forEach((id, i) => {
+        const c = ITEMS[id]?.cost ?? 99;
+        if (c < minCost) { minCost = c; selectedReplaceIdx = i; }
+      });
+    }
+
     $('shop-desc').textContent = canControl
-      ? `${player.name} (${player.flux}⚡) · ${items.length} Rotating Items (${player.items.length}/3 slots) · ⚖️ ${econLabel}`
+      ? bagFull
+        ? `${player.name} (${player.flux}⚡) · 🎒 BAG FULL (3/3) — Buying swaps out your selected slot · ⚖️ ${econLabel}`
+        : `${player.name} (${player.flux}⚡) · ${items.length} Rotating Items (${player.items.length}/3 slots) · ⚖️ ${econLabel}`
       : `${player.name} is browsing the Item Shop (${econLabel})...`;
 
-    $('shop-grid').innerHTML = items.map((it) => {
-      const price = it.price ?? Math.max(3, it.cost - discount);
-      const canBuy = canControl && player.flux >= price;
-      const tierBadge = it.tierLabel
-        ? `<span style="font-size:9px; font-weight:900; letter-spacing:0.8px; padding:1px 6px; border-radius:999px; background:${it.color}22; color:${it.color}; border:1px solid ${it.color}66; margin-left:6px;">${it.tierLabel}</span>`
+    const swapBarHtml =
+      bagFull && canControl
+        ? `<div id="shop-swap-bar" style="grid-column:1 / -1; background:rgba(255,230,0,0.08); border:1px solid rgba(255,230,0,0.35); border-radius:10px; padding:7px 9px; margin-bottom:4px;">
+            <div style="font-size:10px; font-weight:900; letter-spacing:0.8px; color:var(--gold); text-transform:uppercase; margin-bottom:5px;">🔄 Bag Full (3/3) — Slot to Replace on Purchase:</div>
+            <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px;">
+              ${player.items
+                .map((id, idx) => {
+                  const held = ITEMS[id] || { icon: '📦', name: id };
+                  const on = idx === selectedReplaceIdx;
+                  return `<button type="button" class="btn-secondary shop-swap-chip ${on ? 'active' : ''}" data-swap-idx="${idx}" style="padding:5px 6px; font-size:11px; ${on ? 'border-color:var(--gold); color:var(--gold); background:rgba(255,230,0,0.16);' : ''}">${held.icon} ${held.name}</button>`;
+                })
+                .join('')}
+            </div>
+          </div>`
         : '';
-      return `
-        <button class="shop-card" style="--item-color:${it.color}" data-buy-id="${it.id}" ${canBuy ? '' : 'disabled'}>
-          <div class="shop-card-top">
-            <span>${it.icon} ${it.name}${tierBadge}</span>
-            <span style="color:var(--gold)">${price}⚡</span>
-          </div>
-          <small>${it.desc}</small>
-        </button>`;
-    }).join('');
+
+    $('shop-grid').innerHTML =
+      swapBarHtml +
+      items.map((it) => {
+        const price = it.price ?? Math.max(3, it.cost - discount);
+        const canBuy = canControl && player.flux >= price;
+        const tierBadge = it.tierLabel
+          ? `<span style="font-size:9px; font-weight:900; letter-spacing:0.8px; padding:1px 6px; border-radius:999px; background:${it.color}22; color:${it.color}; border:1px solid ${it.color}66; margin-left:6px;">${it.tierLabel}</span>`
+          : '';
+        return `
+          <button class="shop-card" style="--item-color:${it.color}" data-buy-id="${it.id}" ${canBuy ? '' : 'disabled'}>
+            <div class="shop-card-top">
+              <span>${it.icon} ${it.name}${tierBadge}</span>
+              <span style="color:var(--gold)">${bagFull ? '🔄 ' : ''}${price}⚡</span>
+            </div>
+            <small>${it.desc}</small>
+          </button>`;
+      }).join('');
+
+    $('shop-grid').querySelectorAll('.shop-swap-chip').forEach((chip) => {
+      chip.addEventListener('click', () => {
+        sfx.click();
+        selectedReplaceIdx = Number(chip.dataset.swapIdx);
+        $('shop-grid').querySelectorAll('.shop-swap-chip').forEach((c) => {
+          const on = Number(c.dataset.swapIdx) === selectedReplaceIdx;
+          c.classList.toggle('active', on);
+          c.style.borderColor = on ? 'var(--gold)' : '';
+          c.style.color = on ? 'var(--gold)' : '';
+          c.style.background = on ? 'rgba(255,230,0,0.16)' : '';
+        });
+      });
+    });
 
     $('shop-grid').querySelectorAll('.shop-card').forEach((btn) => {
-      btn.addEventListener('click', () => engine.requestShopDecision(btn.dataset.buyId));
+      btn.addEventListener('click', () => engine.requestShopDecision(btn.dataset.buyId, bagFull ? selectedReplaceIdx : null));
     });
     $('btn-shop-skip').disabled = !canControl;
     $('shop-modal').classList.remove('hidden');
@@ -3346,7 +3390,7 @@ if (socket) {
     else if (cmd.action === 'USE_ITEM') engine.requestUseItem(cmd.itemIndex, cmd.precisionValue || 5, cmd.targetPlayerId ?? null);
     else if (cmd.action === 'BRANCH') engine.requestBranchChoice(cmd.targetTileId);
     else if (cmd.action === 'STAR') engine.requestStarDecision(Boolean(cmd.buy));
-    else if (cmd.action === 'SHOP') engine.requestShopDecision(cmd.itemId || null);
+    else if (cmd.action === 'SHOP') engine.requestShopDecision(cmd.itemId || null, cmd.replaceIdx ?? null);
   });
 
   socket.on('couch:crowd_chaos', (payload) => {

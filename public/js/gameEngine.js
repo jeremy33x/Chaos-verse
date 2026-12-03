@@ -924,7 +924,7 @@ export class GameEngine {
     } else if (action.type === 'STAR' && this.phase === 'WAIT_STAR' && this._pendingStarResolver) {
       this._pendingStarResolver(Boolean(action.buy));
     } else if (action.type === 'SHOP' && this.phase === 'WAIT_SHOP' && this._pendingShopResolver) {
-      this._pendingShopResolver(action.itemId || null);
+      this._pendingShopResolver({ itemId: action.itemId || null, replaceIdx: action.replaceIdx ?? null });
     } else if (action.type === 'DUEL_RESULT' && this.phase === 'DUEL' && this._pendingDuelResolver) {
       this._pendingDuelResolver(Boolean(action.challengerWon));
     } else if (action.type === 'MINIGAME_SCORE' && this.phase === 'MINIGAME') {
@@ -1187,13 +1187,13 @@ export class GameEngine {
     }
   }
 
-  requestShopDecision(itemId) {
+  requestShopDecision(itemId, replaceIdx = null) {
     if (this.phase !== 'WAIT_SHOP' || !this.canLocalControl()) return;
     sfx.click();
     if (this.mode === 'online' && this.sendOnlineAction) {
-      this.sendOnlineAction({ type: 'SHOP', playerId: this.turnIndex, itemId });
+      this.sendOnlineAction({ type: 'SHOP', playerId: this.turnIndex, itemId, replaceIdx });
     } else if (this._pendingShopResolver) {
-      this._pendingShopResolver(itemId);
+      this._pendingShopResolver({ itemId, replaceIdx });
     }
   }
 
@@ -1927,13 +1927,69 @@ export class GameEngine {
     }
   }
 
+  _pickCheapestHeldIndex(player) {
+    if (!player?.items?.length) return 0;
+    let bestIdx = 0;
+    let lowestCost = Infinity;
+    player.items.forEach((id, idx) => {
+      const c = ITEMS[id]?.cost ?? 99;
+      if (c < lowestCost) {
+        lowestCost = c;
+        bestIdx = idx;
+      }
+    });
+    return bestIdx;
+  }
+
+  _pickSmartBotShopChoice(bot, stock) {
+    const bagFull = bot.items.length >= MAX_ITEMS;
+    const cheapestSlot = this._pickCheapestHeldIndex(bot);
+    const cheapestHeldCost = bagFull ? (ITEMS[bot.items[cheapestSlot]]?.cost ?? 99) : 0;
+    const distToStar = shortestDistance(this.board, bot.tileId, this.starTileId);
+    const rivalHasStar = this.players.some((p) => p.id !== bot.id && !this._areTeammates(bot, p) && p.stars > 0);
+    const rivalNearStar = this.players.some(
+      (p) => p.id !== bot.id && !this._areTeammates(bot, p) && shortestDistance(this.board, p.tileId, this.starTileId) <= 5
+    );
+    const leadingStars = this.players.every((p) => p.id === bot.id || bot.stars >= p.stars);
+
+    const affordable = stock.filter((it) => bot.flux >= it.price + (it.id === 'PHANTOM_CLAW' ? 0 : 4));
+    if (affordable.length === 0) return { itemId: null, replaceIdx: null };
+
+    let best = null;
+    let bestScore = -1;
+    affordable.forEach((it) => {
+      // At 3/3 bag full, bots only trade up if the new item is meaningfully stronger!
+      if (bagFull && (it.cost ?? it.price) < cheapestHeldCost + 5) return;
+      let score = 10 + this.rand() * 6;
+      if (it.id === 'PHANTOM_CLAW' && rivalHasStar) score += 45;
+      if (it.id === 'STAR_WARP' && distToStar > 7) score += 30;
+      if (it.id === 'TRIPLE_TURBO' && distToStar > 8) score += 24;
+      if ((it.id === 'CRYO_SHACKLE' || it.id === 'PLASMA_CANNON') && rivalNearStar) score += 22;
+      if (it.id === 'NEON_SHIELD' && !bot.hasShield && leadingStars) score += 20;
+      if (it.id === 'DUAL_DICE' && distToStar > 6) score += 14;
+      if (it.id === 'PRECISION_DIE' && distToStar <= 9) score += 16;
+      if (it.id === 'VAULT_MAGNET') score += 14;
+      if (score > bestScore) {
+        bestScore = score;
+        best = it;
+      }
+    });
+
+    if (!best || (!bagFull && this.rand() > 0.78)) return { itemId: null, replaceIdx: null };
+    return { itemId: best.id, replaceIdx: bagFull ? cheapestSlot : null };
+  }
+
   async _promptCyberShop(player, sid) {
-    if (player.items.length >= MAX_ITEMS) return;
     const stock = this._rollShopInventory(player);
     const cheapest = Math.min(...stock.map((s) => s.price));
     if (player.flux < cheapest) {
       this.scene.spawnFloatingText(player.tileId, `SHOP (NEED ${cheapest}⚡)`, '#94a3b8', player.id);
       return;
+    }
+    // Skip shop quickly for bots whose 3/3 bag is already stocked with high-tier gear
+    if (player.isBot && player.items.length >= MAX_ITEMS) {
+      const botPlan = this._pickSmartBotShopChoice(player, stock);
+      if (!botPlan.itemId) return;
     }
 
     this.currentShopStock = stock;
@@ -1943,35 +1999,50 @@ export class GameEngine {
     this.scene.focusShopTile?.(player.tileId);
     this.ui.renderState(this.getSnapshot());
 
-    let boughtId = null;
+    let decision = { itemId: null, replaceIdx: null };
     if (player.isBot) {
       if (!(await this._sleep(820, sid, 'ai'))) return;
-      const affordable = stock.filter((it) => player.flux >= it.price + 6);
-      if (affordable.length > 0 && this.rand() < 0.72) {
-        boughtId = affordable[Math.floor(this.rand() * affordable.length)].id;
-      }
+      decision = this._pickSmartBotShopChoice(player, stock);
     } else {
       this.ui.showShopModal(player, this.canLocalControl(player), econ.discount, stock, econ);
-      boughtId = await new Promise((resolve) => {
+      const raw = await new Promise((resolve) => {
         this._pendingShopResolver = resolve;
       });
       this._pendingShopResolver = null;
       this.ui.hideShopModal();
+      decision = typeof raw === 'string' || raw == null ? { itemId: raw, replaceIdx: null } : raw;
     }
 
+    const boughtId = decision?.itemId || null;
     const stockedEntry = stock.find((s) => s.id === boughtId);
     this.currentShopStock = [];
     if (sid !== this.sessionId) return;
 
-    if (stockedEntry && ITEMS[boughtId] && player.items.length < MAX_ITEMS) {
+    if (stockedEntry && ITEMS[boughtId]) {
       const it = ITEMS[boughtId];
       const finalCost = stockedEntry.price;
       if (player.flux >= finalCost) {
         player.flux -= finalCost;
-        player.items.push(it.id);
+        let swappedOut = null;
+        if (player.items.length >= MAX_ITEMS) {
+          const rIdx =
+            Number.isInteger(decision.replaceIdx) && decision.replaceIdx >= 0 && decision.replaceIdx < player.items.length
+              ? decision.replaceIdx
+              : this._pickCheapestHeldIndex(player);
+          swappedOut = ITEMS[player.items[rIdx]] || null;
+          player.items[rIdx] = it.id;
+        } else {
+          player.items.push(it.id);
+        }
         sfx.coin();
-        this.scene.spawnFloatingText(player.tileId, `+${it.icon} ${it.name}`, it.color, player.id);
-        this.ui.log(`${player.name} bought ${it.icon} ${it.name} (-${finalCost}⚡) from the Shop!`, it.color);
+        const floatMsg = swappedOut ? `🔄 SWAPPED → ${it.icon} ${it.name}` : `+${it.icon} ${it.name}`;
+        this.scene.spawnFloatingText(player.tileId, floatMsg, it.color, player.id);
+        this.ui.log(
+          swappedOut
+            ? `${player.name} traded ${swappedOut.icon} ${swappedOut.name} for ${it.icon} ${it.name} (-${finalCost}⚡) at the Shop!`
+            : `${player.name} bought ${it.icon} ${it.name} (-${finalCost}⚡) from the Shop!`,
+          it.color
+        );
         this.ui.renderState(this.getSnapshot());
         await this._sleep(400, sid);
       }

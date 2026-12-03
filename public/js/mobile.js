@@ -1099,8 +1099,24 @@ function updateFromTvState(state) {
     } else if (isMyTurn && state.phase === 'WAIT_SHOP' && state.shopItems?.length) {
       dynBox.classList.remove('hidden');
       const econTag = state.shopEconomy ? ` · ⚖️ ${state.shopEconomy}` : '';
+      const bagFull = (me.items?.length || 0) >= 3;
+      let replaceIdx = 0;
+      const swapHtml = bagFull
+        ? `<div style="margin-bottom:8px; padding:7px; border-radius:10px; background:rgba(255,230,0,0.1); border:1px solid rgba(255,230,0,0.4);">
+            <div style="font-size:10px; font-weight:900; color:var(--gold); margin-bottom:5px; text-align:center;">🔄 BAG FULL (3/3) — TAP SLOT TO REPLACE:</div>
+            <div class="grid-3" style="gap:5px;">
+              ${me.items
+                .map(
+                  (h, i) =>
+                    `<button class="ctrl-chip ${i === 0 ? 'active' : ''}" style="--chip-col:#ffe600; font-size:11px; padding:6px 4px;" data-m-swap="${i}">${h.icon} ${h.name}</button>`
+                )
+                .join('')}
+            </div>
+          </div>`
+        : '';
       dynBox.innerHTML = `
         <div class="field-label" style="margin-top:0; color:#00ffea;">🛒 ITEM SHOP (You have ${me.flux}⚡${econTag})</div>
+        ${swapHtml}
         <div class="grid-2" style="margin-bottom:8px;">
           ${state.shopItems
             .map((it) => {
@@ -1110,7 +1126,7 @@ function updateFromTvState(state) {
                 <button class="btn btn-ghost" style="text-align:left; padding:10px; border-color:${it.color}; opacity:${canBuy ? 1 : 0.4};" data-shop-id="${it.id}" ${canBuy ? '' : 'disabled'}>
                   <div style="display:flex; justify-content:space-between; font-size:12.5px; color:${it.color};">
                     <span>${it.icon} ${it.name}${tierTag}</span>
-                    <span style="color:var(--gold);">${it.cost}⚡</span>
+                    <span style="color:var(--gold);">${bagFull ? '🔄 ' : ''}${it.cost}⚡</span>
                   </div>
                   <div style="font-size:10.5px; color:var(--muted); font-weight:600; margin-top:3px; line-height:1.25;">${it.desc}</div>
                 </button>`;
@@ -1118,10 +1134,17 @@ function updateFromTvState(state) {
             .join('')}
         </div>
         <button class="btn btn-ghost" id="m-shop-skip" style="padding:10px;">Leave Shop</button>`;
+      dynBox.querySelectorAll('[data-m-swap]').forEach((sb) => {
+        sb.addEventListener('click', () => {
+          buzz(14);
+          replaceIdx = Number(sb.dataset.mSwap);
+          dynBox.querySelectorAll('[data-m-swap]').forEach((c) => c.classList.toggle('active', Number(c.dataset.mSwap) === replaceIdx));
+        });
+      });
       dynBox.querySelectorAll('[data-shop-id]').forEach((b) => {
         b.addEventListener('click', () => {
           buzz(22);
-          socket.emit('mobile:control', { action: 'SHOP', itemId: b.dataset.shopId });
+          socket.emit('mobile:control', { action: 'SHOP', itemId: b.dataset.shopId, replaceIdx: bagFull ? replaceIdx : null });
         });
       });
       $('m-shop-skip').addEventListener('click', () => {
