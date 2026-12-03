@@ -456,7 +456,10 @@ const uiCallbacks = {
         const teamTag = teamMeta
           ? `<span class="team-pill-tag" style="background:${teamMeta.hex}25; color:${teamMeta.hex}; border:1px solid ${teamMeta.hex}88;">${teamMeta.short}</span>`
           : '';
-        const badges = `${p.hasShield ? '<span title="Neon Shield">🛡️</span>' : ''}${
+        const orderIdx = Array.isArray(state.turnOrder) ? state.turnOrder.indexOf(p.id) : idx;
+        const orderLbl = ['1st', '2nd', '3rd', '4th'][orderIdx] || `#${idx + 1}`;
+        const orderPill = `<span title="Turn Order: ${orderLbl}" style="font-size:9.5px; font-weight:900; padding:1px 5px; border-radius:999px; background:${isActive ? 'rgba(255,230,0,0.22)' : 'rgba(255,255,255,0.07)'}; color:${isActive ? '#ffe600' : 'var(--muted)'}; border:1px solid ${isActive ? 'rgba(255,230,0,0.55)' : 'rgba(255,255,255,0.12)'};">${orderLbl}</span>`;
+        const badges = `${orderPill}${p.hasShield ? '<span title="Neon Shield">🛡️</span>' : ''}${
           p.starDiscount ? '<span title="VIP Star Pass (10⚡)">🏷️</span>' : ''
         }${p.frozenTurns > 0 ? '<span title="Cryo Shackled (Max Roll 3)">❄️</span>' : ''}`;
         const distStar = state.starDistances?.[idx];

@@ -6031,6 +6031,111 @@ export class ChaosScene {
     });
   }
 
+  // ==================== 3D OPENING TURN-ORDER ROLL-OFF CEREMONY (MARIO PARTY START!) ====================
+  async playTurnOrderRollOffCutscene(rolls = [9, 7, 4, 2], orderIds = [0, 1, 2, 3], pace = 1.0, onTick = null, onLock = null) {
+    const hub = this.board?.tiles?.[0];
+    if (!hub || !this.playerVisuals?.length) return;
+
+    const dur = Math.max(850, Math.round(2200 / pace));
+    const hubPos = new THREE.Vector3(hub.x, hub.y + 0.25, hub.z);
+
+    this.cinematicFocus = {
+      pos: hubPos.clone().add(new THREE.Vector3(0, 1.8, 0)),
+      startTime: performance.now(),
+      endTime: performance.now() + dur + 180,
+      startYaw: this.userYaw,
+      dist: 11.2,
+      height: 4.8,
+      orbitRange: 0.78
+    };
+
+    this.showHostPipAt(hubPos.clone().add(new THREE.Vector3(0, 3.3, -2.1)), 'hype', hubPos);
+
+    const diceGeo = new THREE.BoxGeometry(0.76, 0.76, 0.76);
+    const diceMat = new THREE.MeshPhysicalMaterial({
+      color: 0xfacc15,
+      emissive: 0xd97706,
+      emissiveIntensity: 0.65,
+      metalness: 0.55,
+      roughness: 0.18,
+      clearcoat: 1.0
+    });
+    const dieEntries = [];
+    this.playerVisuals.forEach((pv, pid) => {
+      if (!pv) return;
+      const mesh = new THREE.Mesh(diceGeo, diceMat);
+      mesh.position.set(pv.group.position.x, pv.group.position.y + 2.6, pv.group.position.z);
+      this.scene.add(mesh);
+      const rank = Math.max(1, orderIds.indexOf(pid) + 1);
+      dieEntries.push({
+        pid,
+        pv,
+        mesh,
+        baseY: pv.group.position.y,
+        rollVal: rolls[pid] ?? (10 - pid),
+        rank,
+        locked: false,
+        lockAt: 0.28 + (4 - rank) * 0.14 // Reveals 4th -> 3rd -> 2nd -> 1st!
+      });
+    });
+
+    let lastTickStep = -1;
+    await new Promise((resolve) => {
+      this.activeAnimations.push({
+        startTime: performance.now(),
+        duration: dur,
+        update: (t) => {
+          const tickStep = Math.floor(t * 14);
+          if (tickStep !== lastTickStep && t < 0.72) {
+            lastTickStep = tickStep;
+            onTick?.();
+          }
+
+          dieEntries.forEach((d) => {
+            if (!d.locked && t >= d.lockAt) {
+              d.locked = true;
+              onLock?.(d.pid, d.rollVal, d.rank);
+              const badge = d.rank === 1 ? `👑 1ST! (${d.rollVal})` : `#${d.rank} (${d.rollVal})`;
+              const col = d.rank === 1 ? '#ffe600' : d.rank === 2 ? '#00e5ff' : '#e2e8f0';
+              this.spawnFloatingText(0, badge, col, d.pid);
+              this._spawnBurstAt(d.mesh.position.clone(), d.rank === 1 ? 0xffe600 : 0x00e5ff, d.rank === 1 ? 30 : 14);
+              if (d.rank === 1) {
+                d.pv.poseMode = 'celebrate';
+                this.spawn3DShockwave(d.pv.group.position, '#ffe600');
+              }
+            }
+
+            if (!d.locked) {
+              d.mesh.rotation.x = t * 18 + d.pid;
+              d.mesh.rotation.y = t * 22 + d.pid * 1.4;
+              d.mesh.position.y = d.baseY + 2.55 + Math.sin(t * 16 + d.pid) * 0.22;
+            } else {
+              d.mesh.rotation.x *= 0.82;
+              d.mesh.rotation.y += 0.03;
+              const lp = Math.min(1, (t - d.lockAt) / 0.18);
+              const pop = 1 + Math.sin(lp * Math.PI) * 0.32;
+              d.mesh.scale.setScalar(d.rank === 1 ? pop * 1.15 : pop);
+              if (d.rank === 1) {
+                d.pv.group.position.y = d.baseY + Math.abs(Math.sin((t - d.lockAt) * Math.PI * 6)) * 0.85;
+              }
+            }
+          });
+        },
+        done: () => {
+          dieEntries.forEach((d) => {
+            this.scene.remove(d.mesh);
+            d.pv.group.position.y = d.baseY;
+            d.pv.poseMode = 'idle';
+          });
+          diceGeo.dispose();
+          diceMat.dispose();
+          this.hideHostPip();
+          resolve();
+        }
+      });
+    });
+  }
+
   teleportPlayer(playerIdx, toTileId) {
     const pv = this.playerVisuals[playerIdx];
     const dest = this.board.tiles[toTileId];

@@ -66,6 +66,8 @@ export class GameEngine {
     this.maxRounds = 10;
     this.round = 1;
     this.turnIndex = 0;
+    this.turnOrder = [0, 1, 2, 3];
+    this.turnOrderPos = 0;
     this.phase = 'IDLE';
     this.starTileId = 8;
     this.secondStarTileId = null;
@@ -452,6 +454,8 @@ export class GameEngine {
     this.maxRounds = maxRounds;
     this.round = 1;
     this.turnIndex = 0;
+    this.turnOrder = [0, 1, 2, 3];
+    this.turnOrderPos = 0;
     this.phase = 'WAIT_ROLL';
     this.remainingSteps = 0;
     this.lastDiceValue = null;
@@ -572,7 +576,55 @@ export class GameEngine {
     const baseStarCost = this.mutators.cheapStars ? Math.min(10, this.board.starCost) : this.board.starCost;
     this.ui.log(`Chaos Star (${baseStarCost}⚡) materialized in ${starZone?.name || 'the circuit'}!`, '#ffe600');
 
-    this._beginTurn(sid);
+    // Deterministic Opening 1-10 Turn-Order Roll-Off (Mario Party Start!)
+    const diceBag = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+    for (let i = diceBag.length - 1; i > 0; i--) {
+      const j = Math.floor(this.rand() * (i + 1));
+      [diceBag[i], diceBag[j]] = [diceBag[j], diceBag[i]];
+    }
+    const openingRolls = this.players.map((_, idx) => diceBag[idx % diceBag.length]);
+    this.turnOrder = this.players
+      .map((p) => p.id)
+      .sort((a, b) => openingRolls[b] - openingRolls[a]);
+    this.turnOrderPos = 0;
+    this.turnIndex = this.turnOrder[0] ?? 0;
+
+    const orderSummary = this.turnOrder
+      .map((pid, idx) => `${idx + 1}. ${this.players[pid]?.name} (${openingRolls[pid]})`)
+      .join(' → ');
+    this.ui.log(`🎲 TURN ORDER ROLL-OFF: ${orderSummary}`, '#ffe600');
+
+    const startFirstTurn = async () => {
+      if (sid !== this.sessionId) return;
+      if (this.scene.playTurnOrderRollOffCutscene) {
+        if (!(await this._sleep(1500, sid, 'transition'))) return;
+        this.ui.setCutsceneMode?.(true, '🎲 OPENING TURN-ORDER ROLL-OFF!', '#ffe600');
+        this.ui.hostSpeak?.(
+          `Roll for Turn Order! ${this.players[this.turnOrder[0]]?.name} rolls a ${openingRolls[this.turnOrder[0]]} and goes FIRST!`,
+          'hype',
+          3400
+        );
+        await this.scene.playTurnOrderRollOffCutscene(
+          openingRolls,
+          this.turnOrder,
+          this.hostFastForward ? 3.0 : 1.0,
+          () => sfx.diceTick(),
+          (_pid, val, rank) => (rank === 1 ? sfx.star() : sfx.diceLand(Math.min(6, val)))
+        );
+        if (sid !== this.sessionId) {
+          this.ui.setCutsceneMode?.(false);
+          return;
+        }
+        this.ui.setCutsceneMode?.(false);
+      }
+      this._beginTurn(sid);
+    };
+
+    if (this.scene.playTurnOrderRollOffCutscene) {
+      startFirstTurn();
+    } else {
+      this._beginTurn(sid);
+    }
   }
 
   exportSaveState() {
@@ -589,6 +641,8 @@ export class GameEngine {
       maxRounds: this.maxRounds,
       round: this.round,
       turnIndex: this.turnIndex,
+      turnOrder: [...(this.turnOrder || [0, 1, 2, 3])],
+      turnOrderPos: this.turnOrderPos || 0,
       showdownInterval: this.showdownInterval,
       aiDifficulty: this.aiDifficulty,
       teamMode: this.teamMode,
@@ -649,7 +703,14 @@ export class GameEngine {
 
     this.maxRounds = save.maxRounds || 10;
     this.round = save.round || 1;
-    this.turnIndex = Math.min(save.players.length - 1, Math.max(0, save.turnIndex || 0));
+    this.turnOrder =
+      Array.isArray(save.turnOrder) && save.turnOrder.length === save.players.length
+        ? [...save.turnOrder]
+        : save.players.map((_, i) => i);
+    this.turnOrderPos = Number.isInteger(save.turnOrderPos)
+      ? Math.min(this.turnOrder.length - 1, Math.max(0, save.turnOrderPos))
+      : Math.max(0, this.turnOrder.indexOf(save.turnIndex || 0));
+    this.turnIndex = this.turnOrder[this.turnOrderPos] ?? Math.min(save.players.length - 1, Math.max(0, save.turnIndex || 0));
     this.phase = 'WAIT_ROLL';
     this.remainingSteps = 0;
     this.lastDiceValue = null;
@@ -826,6 +887,8 @@ export class GameEngine {
       round: this.round,
       maxRounds: this.maxRounds,
       turnIndex: this.turnIndex,
+      turnOrder: [...(this.turnOrder || this.players.map((p) => p.id))],
+      turnOrderPos: this.turnOrderPos || 0,
       phase: this.phase,
       overdriveActive: this.overdriveActive,
       starTileId: this.starTileId,
@@ -1158,7 +1221,7 @@ export class GameEngine {
     this.scene.setStepBadge?.(null, 0);
     this.scene.setWaitingDice?.(this.turnIndex, true, Boolean(this.mutators?.alwaysDual));
     this.scene.highlightBranches([]);
-    if (this.round > 1 || this.turnIndex > 0) {
+    if (this.round > 1 || this.turnOrderPos > 0) {
       this.ui.showBanner(`🎯 ${player.name}'S TURN!`, player.hex);
     }
     this._saveCheckpoint();
@@ -2660,8 +2723,9 @@ export class GameEngine {
   async _advanceTurn(sid) {
     if (sid !== this.sessionId) return;
 
-    if (this.turnIndex < this.players.length - 1) {
-      this.turnIndex += 1;
+    if (this.turnOrderPos < this.players.length - 1) {
+      this.turnOrderPos += 1;
+      this.turnIndex = this.turnOrder[this.turnOrderPos] ?? this.turnOrderPos;
       this._beginTurn(sid);
       return;
     }
@@ -2680,7 +2744,8 @@ export class GameEngine {
     }
 
     this.round += 1;
-    this.turnIndex = 0;
+    this.turnOrderPos = 0;
+    this.turnIndex = this.turnOrder[0] ?? 0;
     if (this.starMarketCrashRounds > 0) this.starMarketCrashRounds -= 1;
     this.ui.onOutcome?.({ kind: 'NEW_ROUND', round: this.round });
 
