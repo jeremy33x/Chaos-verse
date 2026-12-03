@@ -1020,11 +1020,16 @@ function updateFromTvState(state) {
           const itemId = b.dataset.useId;
           if (itemId === 'PRECISION_DIE') {
             dynBox.classList.remove('hidden');
+            const previews = state.precisionPreviews || [];
             dynBox.innerHTML = `
               <div class="field-label" style="margin-top:0; color:var(--gold); text-align:center;">🎯 PRECISION RIG — PICK ROLL (1–6)</div>
-              <div style="display:grid; grid-template-columns:repeat(6,1fr); gap:6px; margin-bottom:8px;">
+              <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:8px;">
                 ${[1, 2, 3, 4, 5, 6]
-                  .map((n) => `<button class="btn btn-gold" style="padding:12px 0; font-size:16px;" data-prec="${n}">${n}</button>`)
+                  .map((n, i) => {
+                    const pv = previews[i];
+                    const sub = pv?.shortBadge ? `<div style="font-size:10px; color:${pv.color || '#ffe600'}; margin-top:2px;">${pv.shortBadge}</div>` : '';
+                    return `<button class="btn btn-ghost" style="padding:10px 4px; border-color:${pv?.color || 'var(--gold)'}; line-height:1.1;" data-prec="${n}"><div style="font-size:17px; font-weight:900; color:#fff;">${n}</div>${sub}</button>`;
+                  })
                   .join('')}
               </div>`;
             dynBox.querySelectorAll('[data-prec]').forEach((pb) => {
@@ -1081,7 +1086,8 @@ function updateFromTvState(state) {
           const toll = o.tollCost || 0;
           const locked = toll > 0 && o.canAfford === false;
           const lbl = toll > 0 ? (locked ? `🔒 ${o.label} (${toll}⚡)` : `🌉 ${o.label} (-${toll}⚡)`) : o.label;
-          return `<button class="btn btn-ghost" style="border-color:${toll ? '#facc15' : o.color}; color:${locked ? '#94a3b8' : o.color}; font-size:12.5px; ${locked ? 'opacity:0.48;' : ''}" data-branch="${o.targetId}" ${locked ? 'disabled' : ''}>${lbl}</button>`;
+          const pvSub = o.preview?.shortBadge ? `<div style="font-size:10px; color:${o.preview.color || '#00e5ff'}; margin-top:3px;">→ ${o.preview.shortBadge}</div>` : '';
+          return `<button class="btn btn-ghost" style="border-color:${toll ? '#facc15' : o.color}; color:${locked ? '#94a3b8' : o.color}; font-size:12.5px; ${locked ? 'opacity:0.48;' : ''}" data-branch="${o.targetId}" ${locked ? 'disabled' : ''}><div>${lbl}</div>${pvSub}</button>`;
         })
         .join('')}</div>`;
       dynBox.querySelectorAll('[data-branch]').forEach((b) => {

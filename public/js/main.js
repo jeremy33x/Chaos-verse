@@ -526,9 +526,7 @@ const uiCallbacks = {
           const idx = Number(btn.dataset.itemIdx);
           const id = btn.dataset.itemId;
           if (id === 'PRECISION_DIE') {
-            sfx.click();
-            pendingPrecisionItemIdx = idx;
-            $('precision-modal').classList.remove('hidden');
+            openPrecisionPicker(idx);
           } else if (TARGETED_ITEMS.has(id)) {
             openTargetPicker(idx, id);
           } else {
@@ -631,9 +629,10 @@ const uiCallbacks = {
 
   // Dynamic 2-Way / 3-Way Junction Picker!
   showBranchModal(player, options, starZone, canControl) {
+    const stepsLeft = engine.remainingSteps || 0;
     $('branch-title').textContent = `${player.name}: Choose Path`;
     $('branch-desc').textContent = canControl
-      ? 'Select your route from this Multiverse Crossroads:'
+      ? `Select your route${stepsLeft > 0 ? ` (${stepsLeft} step${stepsLeft === 1 ? '' : 's'} remaining)` : ''}:`
       : `Waiting for ${player.name} to pick a route...`;
 
     const grid = $('branch-grid');
@@ -644,16 +643,20 @@ const uiCallbacks = {
         const hasStar = opt.zone === starZone;
         const toll = opt.tollCost || 0;
         const canPick = canControl && (!toll || player.flux >= toll);
+        const previewTag = opt.preview?.badge
+          ? `<div style="margin-top:6px; font-size:11px; font-weight:900; color:${opt.preview.color}; background:${opt.preview.color}1e; border:1px solid ${opt.preview.color}66; border-radius:999px; padding:3px 8px;">→ ${opt.preview.badge}</div>`
+          : '';
         const tollTag = toll
           ? (player.flux >= toll
-              ? `<div style="margin-top:6px; font-size:11px; font-weight:900; color:#facc15; background:rgba(250,204,21,0.16); border:1px solid #facc1566; border-radius:999px; padding:3px 8px;">🌉 TOLL SHORTCUT · ${toll}⚡</div>`
-              : `<div style="margin-top:6px; font-size:11px; font-weight:900; color:#ff6b8a; background:rgba(255,42,84,0.16); border:1px solid #ff2a5466; border-radius:999px; padding:3px 8px;">🔒 NEED ${toll}⚡ TOLL</div>`)
+              ? `<div style="margin-top:5px; font-size:11px; font-weight:900; color:#facc15; background:rgba(250,204,21,0.16); border:1px solid #facc1566; border-radius:999px; padding:3px 8px;">🌉 TOLL SHORTCUT · ${toll}⚡</div>`
+              : `<div style="margin-top:5px; font-size:11px; font-weight:900; color:#ff6b8a; background:rgba(255,42,84,0.16); border:1px solid #ff2a5466; border-radius:999px; padding:3px 8px;">🔒 NEED ${toll}⚡ TOLL</div>`)
           : '';
         return `
           <button class="branch-card" style="border-color:${toll ? '#facc15' : opt.color}; ${canPick ? '' : 'opacity:0.48;'}" data-target-id="${opt.targetId}" ${canPick ? '' : 'disabled'}>
             <span style="color:${opt.color}; font-size:11px; font-weight:800;">[KEY ${opt.key}]</span>
             <h3 style="color:${opt.color};">${opt.label}</h3>
             <small>${opt.desc}</small>
+            ${previewTag}
             ${tollTag}
             ${hasStar ? '<div class="star-tag">★ CHAOS STAR HERE</div>' : ''}
           </button>`;
@@ -2419,6 +2422,26 @@ $('btn-buy-star').addEventListener('click', () => engine.requestStarDecision(tru
 $('btn-skip-star').addEventListener('click', () => engine.requestStarDecision(false));
 $('btn-shop-skip').addEventListener('click', () => engine.requestShopDecision(null));
 
+function openPrecisionPicker(itemIdx) {
+  sfx.click();
+  pendingPrecisionItemIdx = itemIdx;
+  const active = engine.getActivePlayer();
+  $('precision-grid').querySelectorAll('.precision-num-btn').forEach((btn) => {
+    const val = Number(btn.dataset.val);
+    const pv = active ? engine.previewLanding?.(active.tileId, val, null, active.id) : null;
+    if (pv) {
+      btn.style.borderColor = pv.color;
+      btn.innerHTML = `<div style="font-size:20px; font-weight:900; line-height:1;">${val}</div><div style="font-size:9.5px; font-weight:800; color:${pv.color}; margin-top:3px; line-height:1.1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${pv.shortBadge}</div>`;
+    } else {
+      btn.textContent = String(val);
+    }
+  });
+  $('precision-modal').classList.remove('hidden');
+  if (gamepad.connected) {
+    gpPrecIdx = gpHighlightList('#precision-grid .precision-num-btn', 4);
+  }
+}
+
 $('precision-grid').querySelectorAll('.precision-num-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     const val = Number(btn.dataset.val);
@@ -2810,10 +2833,7 @@ gamepad.onEvent((evt) => {
         const id = active.items[idx];
         const TARGETED = new Set(['FLUX_SIPHON', 'CRYO_SHACKLE', 'PLASMA_CANNON', 'WARP_SWAP', 'PHANTOM_CLAW']);
         if (id === 'PRECISION_DIE') {
-          sfx.click();
-          pendingPrecisionItemIdx = idx;
-          $('precision-modal').classList.remove('hidden');
-          gpPrecIdx = gpHighlightList('#precision-grid .precision-num-btn', 4);
+          openPrecisionPicker(idx);
         } else if (TARGETED.has(id)) {
           openTargetPicker(idx, id);
           gpTargetIdx = gpHighlightList('#target-grid .shop-card', 0);
@@ -2886,6 +2906,10 @@ function broadcastTvStateToPhones(state) {
     cameraOverview,
     hostFastForward: Boolean(engine.hostFastForward),
     activePlayerName: state.activePlayer?.name || '',
+    precisionPreviews:
+      state.phase === 'WAIT_ROLL' && state.activePlayer?.items?.includes('PRECISION_DIE')
+        ? [1, 2, 3, 4, 5, 6].map((n) => engine.previewLanding?.(state.activePlayer.tileId, n, null, state.activePlayer.id))
+        : null,
     branchOptions: engine.currentBranchOptions || [],
     duel: duelUI.active ? { active: true, state: duelUI.state, matchup: duelUI.matchupText } : null,
     minigame: inMinigame ? minigameUI.phoneMeta : null,

@@ -1004,6 +1004,93 @@ export class GameEngine {
     return gate ? gate.cost : 0;
   }
 
+  previewLanding(startTileId, steps = 1, firstNextId = null, forPlayerId = this.turnIndex) {
+    const tiles = this.board?.tiles;
+    if (!tiles || !tiles[startTileId] || steps <= 0) {
+      return { badge: 'Advance', shortBadge: 'Advance', color: '#00e5ff', tileId: startTileId };
+    }
+    let cur = startTileId;
+    let passesStar = false;
+    let passesShop = false;
+    let hitsMine = false;
+    let hitBranchAt = null;
+
+    for (let s = 1; s <= steps; s++) {
+      const t = tiles[cur];
+      if (!t || !t.next?.length) break;
+      let nextId;
+      if (s === 1 && firstNextId != null) {
+        nextId = firstNextId;
+      } else if (t.next.length > 1) {
+        hitBranchAt = s;
+        nextId = t.next[0];
+        break;
+      } else {
+        nextId = t.next[0];
+      }
+      cur = nextId;
+      if (cur === this.starTileId || (this.secondStarTileId != null && cur === this.secondStarTileId)) {
+        passesStar = true;
+      }
+      if (tiles[cur]?.type === 'SHOP') passesShop = true;
+      const mineOwner = this.tileMines?.get(cur);
+      if (mineOwner !== undefined && mineOwner !== forPlayerId) {
+        const ownerP = this.players?.[mineOwner];
+        const me = this.players?.[forPlayerId];
+        if (!ownerP || !me || !this._areTeammates(me, ownerP)) hitsMine = true;
+      }
+    }
+
+    if (passesStar) {
+      return { badge: '★ PASSES CHAOS STAR!', shortBadge: '★ STAR!', color: '#ffe600', tileId: cur };
+    }
+    if (hitBranchAt != null) {
+      return { badge: `🔀 Crossroads (${hitBranchAt - 1} steps)`, shortBadge: '🔀 Branch', color: '#00e5ff', tileId: cur };
+    }
+    if (hitsMine) {
+      return { badge: '💣 EMP MINE (-6⚡)!', shortBadge: '💣 MINE', color: '#ff2a54', tileId: cur };
+    }
+
+    const land = tiles[cur];
+    const meta = TILE_TYPES[land?.type] || { label: 'Space', hex: '#00e5ff' };
+    const duelRival = (this.players || []).find(
+      (p) => p.id !== forPlayerId && p.tileId === cur && !this._areTeammates(this.players[forPlayerId], p)
+    );
+
+    if (land?.type === 'BANK') {
+      const pot = this.bankJackpot || 6;
+      return { badge: `🏦 VAULT JACKPOT (${pot}⚡)!`, shortBadge: `🏦 ${pot}⚡`, color: '#facc15', tileId: cur };
+    }
+    if (land?.type === 'LUCKY') {
+      return { badge: '🍀 LUCKY WHEEL!', shortBadge: '🍀 LUCKY', color: '#22c55e', tileId: cur };
+    }
+    if (duelRival) {
+      return { badge: `⚔️ DUEL vs ${duelRival.name}!`, shortBadge: '⚔️ DUEL', color: '#ff2a54', tileId: cur };
+    }
+    if (passesShop || land?.type === 'SHOP') {
+      return { badge: '🛍️ ITEM SHOP', shortBadge: '🛍️ SHOP', color: '#00ffea', tileId: cur };
+    }
+    if (this.fluxCaches?.has(cur)) {
+      return { badge: '☄️ +5⚡ FLUX CACHE!', shortBadge: '☄️ +5⚡', color: '#ffe600', tileId: cur };
+    }
+    if (land?.type === 'BONUS') {
+      return { badge: '💰 TREASURE (+6⚡)', shortBadge: '💰 +6⚡', color: '#ffe600', tileId: cur };
+    }
+    if (land?.type === 'TRAP') {
+      return { badge: '⚠️ HAZARD (-3⚡)', shortBadge: '⚠️ -3⚡', color: '#ff2a54', tileId: cur };
+    }
+    if (land?.type === 'CHAOS') {
+      return { badge: '🌀 CHAOS CARD', shortBadge: '🌀 CHAOS', color: '#bd00ff', tileId: cur };
+    }
+    if (land?.type === 'BOOST') {
+      return { badge: '🚀 DASH PAD (+3)', shortBadge: '🚀 DASH', color: '#00ff9d', tileId: cur };
+    }
+    if (land?.type === 'PORTAL') {
+      return { badge: '🌀 WARP GATE', shortBadge: '🌀 WARP', color: '#ff00c8', tileId: cur };
+    }
+    return { badge: `${meta.short || '+3'} ${meta.label}`, shortBadge: meta.short || '+3⚡', color: meta.hex || '#00e5ff', tileId: cur };
+  }
+
   requestBranchChoice(targetTileId) {
     if (this.phase !== 'WAIT_BRANCH' || !this.canLocalControl()) return;
     const active = this.getActivePlayer();
@@ -1652,10 +1739,12 @@ export class GameEngine {
     }));
     const branchOptions = baseOpts.map((o) => {
       const tollCost = o.tollCost || this._getTollCost(curTile.id, o.targetId);
+      const preview = this.previewLanding(curTile.id, Math.max(1, this.remainingSteps || 1), o.targetId, player.id);
       return {
         ...o,
         tollCost,
-        canAfford: !tollCost || player.flux >= tollCost
+        canAfford: !tollCost || player.flux >= tollCost,
+        preview
       };
     });
     this.currentBranchOptions = branchOptions;
