@@ -9,6 +9,11 @@ const socket = window.io({
 
 socket.on('connect', () => {
   const code = $('input-room-code')?.value?.trim().toUpperCase();
+  if (role === 'controller' && code) {
+    $('top-status-pill').textContent = `🟢 Controller · Room ${code}`;
+  } else if (role === 'spectator' && code) {
+    $('top-status-pill').textContent = `🟢 Spectator · Room ${code}`;
+  }
   if (!code || code.length !== 4) return;
   if (!role) {
     inspectRoom(code);
@@ -19,20 +24,38 @@ socket.on('connect', () => {
       if (res?.ok) {
         mySlot = res.slot;
         renderedMgMode = null;
+        $('top-status-pill').textContent = `🟢 Controller · Room ${code}`;
         if (res.tvState) updateFromTvState(res.tvState);
+        showToast('🟢 Reconnected & synced with TV!');
       }
     });
   } else if (role === 'spectator') {
     const name = $('input-player-name')?.value?.trim() || 'VIP FAN';
     socket.emit('mobile:join_spectator', { code, name }, (res) => {
-      if (res?.ok && res.tvState) updateFromTvState(res.tvState);
+      if (res?.ok && res.tvState) {
+        $('top-status-pill').textContent = `🟢 Spectator · Room ${code}`;
+        updateFromTvState(res.tvState);
+      }
     });
   }
+});
+
+socket.on('disconnect', () => {
+  if (role) {
+    $('top-status-pill').textContent = '🟡 Reconnecting...';
+    showToast('🟡 Connection paused — auto-reconnecting...');
+  }
+});
+
+socket.io?.on?.('reconnect_attempt', (n) => {
+  if (role) $('top-status-pill').textContent = `🟡 Reconnecting (${n})...`;
 });
 
 socket.on('connect_error', (err) => {
   if (!role) {
     $('join-error').textContent = `Cannot reach game server (${err?.message || 'connection failed'}). Check Wi-Fi / VPN.`;
+  } else {
+    $('top-status-pill').textContent = '🔴 Offline — Retrying...';
   }
 });
 
@@ -54,11 +77,54 @@ let selectedChaosPilot = 0;
 let selectedWager = 25;
 let toastTimer = null;
 
-// Haptic & persistent mini-game controller tracking
+// Haptic, wake-lock & persistent mini-game controller tracking
 let lastTurnBuzzKey = '';
 let lastDuelState = '';
 let lastMgKey = '';
+let lastVictoryBuzzed = false;
 let renderedMgMode = null;
+let mobileWakeLock = null;
+
+async function requestMobileWakeLock() {
+  try {
+    if ('wakeLock' in navigator && !mobileWakeLock && document.visibilityState === 'visible') {
+      mobileWakeLock = await navigator.wakeLock.request('screen');
+      mobileWakeLock.addEventListener?.('release', () => {
+        mobileWakeLock = null;
+      });
+    }
+  } catch (_) {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && role) requestMobileWakeLock();
+});
+
+const fsBtn = $('btn-mobile-fs');
+if (fsBtn) {
+  if (!document.fullscreenEnabled && !document.webkitFullscreenEnabled) {
+    fsBtn.classList.add('hidden');
+  } else {
+    const syncFs = () => {
+      const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      fsBtn.textContent = isFs ? '🗗' : '⛶';
+    };
+    fsBtn.addEventListener('click', () => {
+      buzz(14);
+      requestMobileWakeLock();
+      const docEl = document.documentElement;
+      const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      if (!isFs) {
+        const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+        if (req) Promise.resolve(req.call(docEl)).catch(() => {});
+      } else {
+        const exit = document.exitFullscreen || document.webkitExitFullscreen;
+        if (exit) Promise.resolve(exit.call(document)).catch(() => {});
+      }
+    });
+    document.addEventListener('fullscreenchange', syncFs);
+    document.addEventListener('webkitfullscreenchange', syncFs);
+  }
+}
 
 function buzz(pattern) {
   try {
@@ -120,7 +186,8 @@ $('btn-join-controller').addEventListener('click', () => {
     }
     role = 'controller';
     mySlot = res.slot;
-    $('top-status-pill').textContent = `📱 Controller · Room ${code}`;
+    requestMobileWakeLock();
+    $('top-status-pill').textContent = `🟢 Controller · Room ${code}`;
     $('ctrl-pilot-name').textContent = res.name;
     $('ctrl-pilot-name').style.color = res.hex;
     $('ctrl-banner').style.setProperty('--pilot-hex', res.hex);
@@ -145,7 +212,8 @@ $('btn-join-spectator').addEventListener('click', () => {
     }
     role = 'spectator';
     myCredits = res.credits;
-    $('top-status-pill').textContent = `👁️ Spectator · Room ${code}`;
+    requestMobileWakeLock();
+    $('top-status-pill').textContent = `🟢 Spectator · Room ${code}`;
     $('spec-name-label').textContent = `👁️ ${res.name}`;
     $('screen-join').classList.add('hidden');
     $('screen-spectator').classList.remove('hidden');
@@ -878,6 +946,12 @@ function updateFromTvState(state) {
     const isLobby = !isMinigame && state.phase === 'IDLE';
     const isVictory = !isMinigame && state.phase === 'GAME_OVER';
     const isBoard = !isMinigame && !isLobby && !isVictory;
+    if (isVictory && !lastVictoryBuzzed) {
+      lastVictoryBuzzed = true;
+      buzz([55, 35, 95]);
+    } else if (!isVictory) {
+      lastVictoryBuzzed = false;
+    }
 
     $('ctrl-lobby-box').classList.toggle('hidden', !isLobby);
     $('ctrl-board-box').classList.toggle('hidden', !isBoard);

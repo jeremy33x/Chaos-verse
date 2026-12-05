@@ -2539,6 +2539,41 @@ body.cutscene-active .host-broadcast-bar {
   border: 2.5px solid rgba(0, 229, 255, 0.58);
   box-shadow: 0 0 20px rgba(0, 229, 255, 0.28);
   pointer-events: none;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.touch-stick-base.active {
+  border-color: rgba(0, 255, 157, 0.92);
+  box-shadow: 0 0 28px rgba(0, 229, 255, 0.55);
+}
+
+.touch-mg-pad.single-btn {
+  justify-content: flex-end;
+}
+
+.touch-mg-pad.single-btn .touch-stick-zone {
+  display: none;
+}
+
+.touch-mg-pad.single-btn .touch-action-btn {
+  width: 122px;
+  height: 122px;
+}
+
+@media (max-height: 520px) {
+  .touch-mg-pad {
+    height: 46vh;
+    max-height: 185px;
+    padding: 6px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+    opacity: 0.88;
+  }
+  .touch-stick-zone { width: 146px; height: 146px; }
+  .touch-stick-base { width: 108px; height: 108px; }
+  .touch-stick-knob { width: 46px; height: 46px; margin: -23px 0 0 -23px; }
+  .touch-action-btn { width: 92px; height: 92px; margin-bottom: 8px; }
+  .touch-mg-pad.single-btn .touch-action-btn { width: 104px; height: 104px; }
+  .touch-action-icon { font-size: 22px; }
+  .touch-action-lbl { font-size: 10px; }
 }
 
 .touch-stick-knob {

@@ -954,6 +954,7 @@ const uiCallbacks = {
 
   startMinigame(gameId, allPlayers, localHumans, onSubmit, biome, teamMode = false) {
     $('game-hud').classList.add('hidden');
+    vibrateTouch([25, 25, 45]);
     minigameUI.start(gameId, allPlayers, localHumans, onSubmit, biome, teamMode);
     broadcastTvStateToPhones(engine.getSnapshot());
   },
@@ -1273,6 +1274,7 @@ const uiCallbacks = {
       waitPill?.classList.add('hidden');
     }
     sfx.victoryFanfare?.();
+    vibrateTouch([50, 35, 85]);
     $('victory-modal').classList.remove('hidden');
   }
 };
@@ -1561,12 +1563,66 @@ const SETTINGS_KEY = 'chaos_verse_settings_v1';
 const loadSettings = () => {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
-    return { musicVol: 100, sfxVol: 100, skipBriefing: false, gfx: 'ultra', ...(raw ? JSON.parse(raw) : {}) };
+    return { musicVol: 100, sfxVol: 100, skipBriefing: false, haptics: true, touchPad: 'auto', gfx: 'ultra', ...(raw ? JSON.parse(raw) : {}) };
   } catch {
-    return { musicVol: 100, sfxVol: 100, skipBriefing: false, gfx: 'ultra' };
+    return { musicVol: 100, sfxVol: 100, skipBriefing: false, haptics: true, touchPad: 'auto', gfx: 'ultra' };
   }
 };
 let appSettings = loadSettings();
+
+function vibrateTouch(pattern) {
+  try {
+    if (appSettings.haptics && navigator.vibrate) navigator.vibrate(pattern);
+  } catch { /* ignore */ }
+}
+
+// Keep Android / iOS / mobile screens awake during active play!
+let screenWakeLock = null;
+async function requestScreenWakeLock() {
+  try {
+    if ('wakeLock' in navigator && !screenWakeLock && document.visibilityState === 'visible') {
+      screenWakeLock = await navigator.wakeLock.request('screen');
+      screenWakeLock.addEventListener?.('release', () => {
+        screenWakeLock = null;
+      });
+    }
+  } catch { /* ignore unsupported browsers */ }
+}
+window.addEventListener('pointerdown', () => requestScreenWakeLock(), { passive: true, once: true });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') requestScreenWakeLock();
+});
+
+// One-Tap Fullscreen Toggle (reclaims Android Chrome address bar space!)
+const syncFullscreenBtns = () => {
+  const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+  const label = isFs ? '🗗' : '⛶';
+  if ($('btn-open-fullscreen')) $('btn-open-fullscreen').textContent = label;
+  if ($('btn-hud-fullscreen')) $('btn-hud-fullscreen').textContent = label;
+};
+const toggleFullscreen = () => {
+  sfx.click();
+  vibrateTouch(14);
+  requestScreenWakeLock();
+  const docEl = document.documentElement;
+  const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+  if (!isFs) {
+    const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+    if (req) Promise.resolve(req.call(docEl)).catch(() => {});
+  } else {
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    if (exit) Promise.resolve(exit.call(document)).catch(() => {});
+  }
+};
+$('btn-open-fullscreen')?.addEventListener('click', toggleFullscreen);
+$('btn-hud-fullscreen')?.addEventListener('click', toggleFullscreen);
+document.addEventListener('fullscreenchange', syncFullscreenBtns);
+document.addEventListener('webkitfullscreenchange', syncFullscreenBtns);
+if (!document.fullscreenEnabled && !document.webkitFullscreenEnabled) {
+  $('btn-open-fullscreen')?.classList.add('hidden');
+  $('btn-hud-fullscreen')?.classList.add('hidden');
+}
+
 const applySettings = () => {
   sfx.setMusicVolume?.(appSettings.musicVol / 100);
   sfx.setSfxVolume?.(appSettings.sfxVol / 100);
@@ -1577,10 +1633,21 @@ const applySettings = () => {
   if ($('set-sfx-vol')) $('set-sfx-vol').value = String(appSettings.sfxVol);
   if ($('set-sfx-val')) $('set-sfx-val').textContent = `${appSettings.sfxVol}%`;
   if ($('set-skip-briefing')) $('set-skip-briefing').checked = Boolean(appSettings.skipBriefing);
+  if ($('set-haptics')) $('set-haptics').checked = appSettings.haptics !== false;
+  const tpMode = appSettings.touchPad || 'auto';
+  if ($('set-touchpad-val')) {
+    $('set-touchpad-val').textContent = tpMode === 'on' ? 'Always On' : tpMode === 'off' ? 'Off' : 'Auto';
+  }
+  $('set-touchpad-picker')?.querySelectorAll('.round-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.tp === tpMode);
+  });
   if ($('set-gfx-val')) $('set-gfx-val').textContent = appSettings.gfx === 'perf' ? 'Performance' : 'Ultra';
   $('set-gfx-picker')?.querySelectorAll('.round-btn').forEach((b) => {
     b.classList.toggle('active', b.dataset.gfx === (appSettings.gfx || 'ultra'));
   });
+  try {
+    if (typeof syncOnScreenTouchPad === 'function') syncOnScreenTouchPad(minigameUI.phoneMeta);
+  } catch { /* before init */ }
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(appSettings));
   } catch { /* ignore */ }
@@ -1610,6 +1677,19 @@ $('set-skip-briefing')?.addEventListener('change', (e) => {
   appSettings.skipBriefing = Boolean(e.target.checked);
   sfx.click();
   applySettings();
+});
+$('set-haptics')?.addEventListener('change', (e) => {
+  appSettings.haptics = Boolean(e.target.checked);
+  sfx.click();
+  if (appSettings.haptics) vibrateTouch(22);
+  applySettings();
+});
+$('set-touchpad-picker')?.querySelectorAll('.round-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    appSettings.touchPad = btn.dataset.tp || 'auto';
+    sfx.click();
+    applySettings();
+  });
 });
 $('set-gfx-picker')?.querySelectorAll('.round-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -2047,6 +2127,7 @@ function finishPartyCup() {
   renderCareerUI();
 
   sfx.victoryFanfare();
+  vibrateTouch([50, 35, 85]);
   sfx.setMusicMode('victory');
   scene.enterVictoryPodium(finalStandings);
 
@@ -2615,8 +2696,14 @@ if (socket) {
 }
 
 // ==================== GAMEPLAY & HUD EVENTS ====================
-$('btn-roll').addEventListener('click', () => engine.requestRoll());
-$('btn-buy-star').addEventListener('click', () => engine.requestStarDecision(true));
+$('btn-roll').addEventListener('click', () => {
+  vibrateTouch([22, 28, 18]);
+  engine.requestRoll();
+});
+$('btn-buy-star').addEventListener('click', () => {
+  vibrateTouch([45, 35, 75]);
+  engine.requestStarDecision(true);
+});
 $('btn-skip-star').addEventListener('click', () => engine.requestStarDecision(false));
 $('btn-shop-skip').addEventListener('click', () => engine.requestShopDecision(null));
 
@@ -3230,8 +3317,10 @@ function syncOnScreenTouchPad(meta) {
   const stickZone = $('touch-stick-zone');
   const actLbl = $('touch-action-lbl');
   if (!pad) return;
+  const tpPref = appSettings?.touchPad || 'auto';
+  const enabledByDevice = tpPref === 'on' ? true : tpPref === 'off' ? false : isTouchDevice;
   const shouldShow =
-    isTouchDevice &&
+    enabledByDevice &&
     minigameUI.active &&
     meta &&
     !meta.briefing &&
@@ -3245,6 +3334,7 @@ function syncOnScreenTouchPad(meta) {
   }
   const singleBtnIds = new Set(['RED_LIGHT_DASH', 'LASER_ROPE', 'TUG_MASH', 'BALLOON_BURST', 'BRICK_TOWER', 'QUICK_DRAW']);
   const isSingleBtn = singleBtnIds.has(meta.id) || meta.controlMode === 'JUMP' || meta.controlMode === 'DRAW';
+  pad.classList.toggle('single-btn', isSingleBtn);
   if (stickZone) stickZone.style.visibility = isSingleBtn ? 'hidden' : 'visible';
   if (actLbl) {
     const clean = (meta.actionLabel || 'ACTION').replace(/^[^\w]+/, '').trim() || 'ACTION';
@@ -3262,7 +3352,7 @@ function syncOnScreenTouchPad(meta) {
     let ox = 0;
     let oy = 0;
     const drive = (cx, cy) => {
-      const maxR = 46;
+      const maxR = Math.max(36, Math.round((base.offsetWidth || 128) * 0.36));
       let vx = cx - ox;
       let vy = cy - oy;
       const d = Math.hypot(vx, vy);
@@ -3280,9 +3370,16 @@ function syncOnScreenTouchPad(meta) {
       if (pid !== null) return;
       pid = e.pointerId;
       zone.setPointerCapture?.(e.pointerId);
-      const r = base.getBoundingClientRect();
-      ox = r.left + r.width / 2;
-      oy = r.top + r.height / 2;
+      // Floating-Origin Thumbstick: softly re-center base onto thumb landing spot!
+      const zr = zone.getBoundingClientRect();
+      const padMargin = Math.max(38, (base.offsetWidth || 128) * 0.38);
+      const localX = Math.max(padMargin, Math.min(zr.width - padMargin, e.clientX - zr.left));
+      const localY = Math.max(padMargin, Math.min(zr.height - padMargin, e.clientY - zr.top));
+      base.style.left = `${localX}px`;
+      base.style.top = `${localY}px`;
+      base.classList.add('active');
+      ox = zr.left + localX;
+      oy = zr.top + localY;
       drive(e.clientX, e.clientY);
     });
     zone.addEventListener('pointermove', (e) => {
@@ -3293,6 +3390,9 @@ function syncOnScreenTouchPad(meta) {
     const endStick = (e) => {
       if (pid !== e.pointerId) return;
       pid = null;
+      base.classList.remove('active');
+      base.style.left = '50%';
+      base.style.top = '50%';
       knob.style.transform = 'translate(0px, 0px)';
       const slot = minigameUI.localHumans?.[0]?.id ?? 0;
       minigameUI.setRemoteInput({ slot, dx: 0, dy: 0 });
@@ -3308,6 +3408,7 @@ function syncOnScreenTouchPad(meta) {
       actPid = e.pointerId;
       actBtn.setPointerCapture?.(e.pointerId);
       actBtn.classList.add('pressed');
+      vibrateTouch(14);
       const slot = minigameUI.localHumans?.[0]?.id ?? 0;
       minigameUI.setRemoteInput({ slot, actionHeld: true });
       minigameUI.triggerRemoteAction(slot);

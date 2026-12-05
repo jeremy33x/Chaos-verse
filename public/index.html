@@ -31,6 +31,7 @@
           <div style="display:flex; gap:6px;">
             <button class="career-pill" id="btn-open-qr" style="border-color:rgba(0,229,255,0.45); color:var(--cyan); background:rgba(0,229,255,0.1);">📱 QR</button>
             <button class="career-pill" id="btn-open-career">🏆 LVL 1</button>
+            <button class="career-pill" id="btn-open-fullscreen" title="Toggle Fullscreen (Edge-to-Edge on Android &amp; Desktop)" style="border-color:rgba(255,255,255,0.22); color:#fff; background:rgba(255,255,255,0.08);">⛶</button>
             <button class="career-pill" id="btn-open-settings" title="Audio, Briefing &amp; Graphics Settings" style="border-color:rgba(255,255,255,0.22); color:#fff; background:rgba(255,255,255,0.08);">⚙️</button>
           </div>
         </div>
@@ -324,6 +325,7 @@
             <button class="icon-btn" id="btn-cam-toggle" title="Toggle Camera (C)">🎥 Follow</button>
             <button class="icon-btn" id="btn-music-toggle" title="Toggle Music">🎵</button>
             <button class="icon-btn" id="btn-mute-toggle" title="Mute All Audio (M)">🔊</button>
+            <button class="icon-btn" id="btn-hud-fullscreen" title="Toggle Fullscreen">⛶</button>
             <button class="icon-btn" id="btn-hud-settings" title="Audio, Briefing &amp; Graphics Settings">⚙️</button>
             <button class="icon-btn" id="btn-legend-toggle" title="Tile &amp; Item Guide">? Guide</button>
             <button class="icon-btn" id="btn-exit-lobby" title="Return to Lobby">✕ Lobby</button>
@@ -470,6 +472,21 @@
             <div style="font-size:11px; color:var(--muted);">Skip the Pre-Minigame Ready-Up rules card</div>
           </div>
           <input type="checkbox" id="set-skip-briefing" style="width:20px; height:20px; accent-color:var(--gold); cursor:pointer;" />
+        </div>
+        <div class="settings-row toggle">
+          <div>
+            <div style="font-weight:800; font-size:13px; color:#fff;">📳 Touch Haptic Vibration</div>
+            <div style="font-size:11px; color:var(--muted);">Vibrate Android/mobile on rolls, stars &amp; action buttons</div>
+          </div>
+          <input type="checkbox" id="set-haptics" checked style="width:20px; height:20px; accent-color:var(--cyan); cursor:pointer;" />
+        </div>
+        <div class="settings-row">
+          <div class="settings-lbl"><span>📱 On-Screen Touch Gamepad</span><strong id="set-touchpad-val">Auto</strong></div>
+          <div class="round-picker" id="set-touchpad-picker" style="grid-template-columns:1fr 1fr 1fr; margin-top:4px;">
+            <button class="round-btn active" data-tp="auto">Auto</button>
+            <button class="round-btn" data-tp="on">Always On</button>
+            <button class="round-btn" data-tp="off">Off</button>
+          </div>
         </div>
         <div class="settings-row">
           <div class="settings-lbl"><span>🖥️ 3D Graphics Quality</span><strong id="set-gfx-val">Ultra</strong></div>
