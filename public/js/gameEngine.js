@@ -805,6 +805,7 @@ export class GameEngine {
     this.phase = 'IDLE';
     this.scene.setWaitingDice?.(null, false);
     this.scene.setStepBadge?.(null, 0);
+    this.scene.clearDuelStage3D?.();
     this.overdriveActive = false;
     this.tileMines.clear();
     this.fluxCaches.clear();
@@ -2378,16 +2379,37 @@ export class GameEngine {
     if (rivalsHere.length === 0) return;
 
     const defender = rivalsHere[0];
-    const wager = Math.min(5, Math.max(challenger.flux, defender.flux));
+    const isOverdriveDuel = this.overdriveActive || this.homestretchTwist === 'DUEL_MADNESS';
+    const maxWager = this.homestretchTwist === 'DUEL_MADNESS' ? 12 : isOverdriveDuel ? 10 : 5;
+    const wager = Math.min(maxWager, Math.max(challenger.flux, defender.flux));
     if (wager < 2) return;
 
     this.phase = 'DUEL';
     sfx.bossAlarm();
-    sfx.announce(`Cyber Duel! ${challenger.name} versus ${defender.name}!`);
-    this.scene.playDuelIntroCutscene?.(challenger.id, defender.id, challenger.tileId);
-    this.scene.spawnShockwave(challenger.tileId, '#ff2a54');
-    this.ui.showBanner(`⚔️ CYBER DUEL: ${challenger.name} vs ${defender.name}!`, '#ff2a54');
-    this.ui.log(`⚔️ TILE DUEL! ${challenger.name} vs ${defender.name} for ${wager}⚡ Flux!`, '#ff2a54');
+    sfx.announce(
+      isOverdriveDuel
+        ? `Overdrive Cyber Duel! ${challenger.name} versus ${defender.name} for double stakes!`
+        : `Cyber Duel! ${challenger.name} versus ${defender.name}!`
+    );
+    this.scene.playDuelIntroCutscene?.(challenger.id, defender.id, challenger.tileId, isOverdriveDuel);
+    this.scene.spawnShockwave(challenger.tileId, isOverdriveDuel ? '#ffe600' : '#ff2a54');
+    this.ui.showBanner(
+      isOverdriveDuel
+        ? `⚡ 2× OVERDRIVE DUEL: ${challenger.name} vs ${defender.name} (${wager}⚡)!`
+        : `⚔️ CYBER DUEL: ${challenger.name} vs ${defender.name}!`,
+      isOverdriveDuel ? '#ffe600' : '#ff2a54'
+    );
+    if (isOverdriveDuel) {
+      this.ui.hostSpeak?.(
+        `HIGH-STAKES OVERDRIVE DUEL!! ${challenger.name} and ${defender.name} are squaring off for ${wager}⚡ Flux and +35% Ultimate charge!`,
+        'hype',
+        3600
+      );
+    }
+    this.ui.log(
+      `⚔️ ${isOverdriveDuel ? 'OVERDRIVE ' : ''}TILE DUEL! ${challenger.name} vs ${defender.name} for ${wager}⚡ Flux!`,
+      isOverdriveDuel ? '#ffe600' : '#ff2a54'
+    );
     this.ui.renderState(this.getSnapshot());
 
     const botTargetMs =
@@ -2412,7 +2434,7 @@ export class GameEngine {
           } else if (this._pendingDuelResolver) {
             this._pendingDuelResolver(result);
           }
-        });
+        }, isOverdriveDuel);
       });
       this._pendingDuelResolver = null;
       this.ui.hideDuel();
@@ -2425,6 +2447,7 @@ export class GameEngine {
     } else {
       // Bot vs Bot instant clash
       if (!(await this._sleep(650, sid))) return;
+      this.scene.triggerDuelClash3D?.(challenger.tileId);
       challengerWon = this.rand() < 0.52;
     }
 
@@ -2434,17 +2457,18 @@ export class GameEngine {
     const stolen = this._addFlux(loser, -wager, loser.tileId);
     if (stolen > 0) this._addFlux(winner, stolen, winner.tileId);
     winner.stats.duelsWon += 1;
-    this._chargeUlt(winner, 20);
+    this._chargeUlt(winner, isOverdriveDuel ? 35 : 20);
     sfx.bonus();
     this.scene.spawnShockwave(winner.tileId, winner.hex);
     this.scene.spawnFloatingText(winner.tileId, `⚔️ WON +${stolen}⚡`, '#ffe600', winner.id);
     this.ui.log(`⚔️ ${winner.name} defeated ${loser.name} and claimed ${stolen}⚡!`, winner.hex);
     this.ui.renderState(this.getSnapshot());
     if (this.scene.playDuelOutcomeCutscene) {
-      await this.scene.playDuelOutcomeCutscene(winner.id, loser.id, this.hostFastForward ? 3.2 : 1.0);
+      await this.scene.playDuelOutcomeCutscene(winner.id, loser.id, stolen, isOverdriveDuel, this.hostFastForward ? 3.2 : 1.0);
       if (sid !== this.sessionId) return;
       this.scene.syncAllPositions(this.players);
     } else {
+      this.scene.clearDuelStage3D?.();
       await this._sleep(550, sid);
     }
   }

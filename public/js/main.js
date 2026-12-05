@@ -95,19 +95,21 @@ const duelUI = {
   matchupText: '',
   goTime: 0,
   timer: null,
+  autoFailTimer: null,
   botMs: 320,
   onResolve: null,
 
-  start(challenger, defender, wager, botTargetMs, humanIsChallenger, onResolve) {
+  start(challenger, defender, wager, botTargetMs, humanIsChallenger, onResolve, isOverdrive = false) {
     this.active = true;
     this.state = 'WAIT';
-    this.matchupText = `${challenger.name} vs ${defender.name} (${wager}⚡)`;
+    this.matchupText = `${isOverdrive ? '⚡ 2× ' : ''}${challenger.name} vs ${defender.name} (${wager}⚡)`;
     this.botMs = botTargetMs;
     this.onResolve = onResolve;
 
     const humanName = humanIsChallenger ? challenger.name : defender.name;
-    $('duel-matchup').innerHTML = `<span style="color:${challenger.hex}">${challenger.name}</span> vs <span style="color:${defender.hex}">${defender.name}</span>`;
-    $('duel-wager-text').textContent = `${humanName}: Wait for STRIKE! Beat rival's reflex to steal ${wager}⚡ + 20% Ult!`;
+    const ultBonus = isOverdrive ? '35%' : '20%';
+    $('duel-matchup').innerHTML = `${isOverdrive ? '<span style="color:var(--gold)">⚡ 2× </span>' : ''}<span style="color:${challenger.hex}">${challenger.name}</span> vs <span style="color:${defender.hex}">${defender.name}</span>`;
+    $('duel-wager-text').textContent = `${humanName}: Wait for STRIKE! Beat rival's reflex to steal ${wager}⚡ + ${ultBonus} Ult!`;
     const pad = $('btn-duel-strike');
     pad.textContent = 'HOLD STEADY...';
     pad.classList.remove('go');
@@ -116,26 +118,44 @@ const duelUI = {
 
     const delay = 1100 + Math.random() * 1450;
     clearTimeout(this.timer);
+    clearTimeout(this.autoFailTimer);
     this.timer = setTimeout(() => {
       if (!this.active || this.state !== 'WAIT') return;
       this.state = 'GO';
       this.goTime = performance.now();
       sfx.quickDrawGo();
+      vibrateTouch([35, 25, 45]);
+      scene.triggerDuelClash3D?.();
       pad.textContent = '⚔️ STRIKE NOW! ⚔️';
       pad.classList.add('go');
       $('duel-status').textContent = 'SLAM SPACE / TAP / XBOX A!';
       broadcastTvStateToPhones(engine.getSnapshot());
+      // Deadlock-proof timeout if player never strikes after GO!
+      this.autoFailTimer = setTimeout(() => {
+        if (!this.active || this.state !== 'GO') return;
+        this.state = 'DONE';
+        sfx.trap();
+        pad.textContent = 'TOO SLOW!';
+        $('duel-status').textContent = `Rival struck in ${this.botMs} ms!`;
+        setTimeout(() => {
+          const cb = this.onResolve;
+          this.hide();
+          if (cb) cb(false);
+        }, 780);
+      }, Math.max(1500, this.botMs + 1150));
     }, delay);
   },
 
   strike() {
     if (!this.active || this.state === 'DONE') return;
     clearTimeout(this.timer);
+    clearTimeout(this.autoFailTimer);
     const pad = $('btn-duel-strike');
 
     if (this.state === 'WAIT') {
       this.state = 'DONE';
       sfx.laserHit();
+      vibrateTouch([65, 35, 65]);
       pad.textContent = 'FALSE START!';
       $('duel-status').textContent = 'Too early — Rival wins the Cyber Duel!';
       setTimeout(() => {
@@ -153,10 +173,12 @@ const duelUI = {
       if (won) {
         sfx.star();
         gamepad.rumble(120, 0.4, 0.6);
+        vibrateTouch([30, 25, 70]);
         pad.textContent = `VICTORY · ${ms} ms!`;
         $('duel-status').textContent = `Faster than rival (${this.botMs} ms)!`;
       } else {
         sfx.trap();
+        vibrateTouch(55);
         pad.textContent = `OUTDRAWN · ${ms} ms`;
         $('duel-status').textContent = `Rival struck in ${this.botMs} ms!`;
       }
@@ -172,6 +194,7 @@ const duelUI = {
     this.active = false;
     this.state = 'IDLE';
     clearTimeout(this.timer);
+    clearTimeout(this.autoFailTimer);
     $('duel-modal').classList.add('hidden');
   }
 };
@@ -959,8 +982,8 @@ const uiCallbacks = {
     broadcastTvStateToPhones(engine.getSnapshot());
   },
 
-  runDuel(challenger, defender, wager, botTargetMs, humanIsChallenger, onResolve) {
-    duelUI.start(challenger, defender, wager, botTargetMs, humanIsChallenger, onResolve);
+  runDuel(challenger, defender, wager, botTargetMs, humanIsChallenger, onResolve, isOverdrive = false) {
+    duelUI.start(challenger, defender, wager, botTargetMs, humanIsChallenger, onResolve, isOverdrive);
     broadcastTvStateToPhones(engine.getSnapshot());
   },
 

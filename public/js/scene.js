@@ -356,6 +356,8 @@ export class ChaosScene {
     this.mineMeshes = new Map();
     this.fluxCacheMeshes = new Map();
     this.tollGateMeshes = new Map();
+    this._duelRingGroup = null;
+    this._duelRingTileId = null;
     this.shockwaves = [];
     this.diceMeshes = [];
     this.diceMaterials = null;
@@ -1435,6 +1437,7 @@ export class ChaosScene {
     this._clearBranchArrows();
     this.syncTileMines(new Map());
     this.syncFluxCaches(new Set());
+    this.clearDuelStage3D?.();
     this.showBossDrone(false);
 
     // Apply Biome Sky Dome Gradient, Fog, Lighting, Bloom & Floor Shader Mode!
@@ -5445,48 +5448,192 @@ export class ChaosScene {
     this.spawnBurst(tileId, 0xbd00ff, 28);
   }
 
-  playDuelIntroCutscene(pAIdx, pBIdx, tileId) {
+  clearDuelStage3D() {
+    if (this._duelRingGroup) {
+      this.scene.remove(this._duelRingGroup);
+      this._duelRingGroup.traverse((obj) => {
+        obj.geometry?.dispose?.();
+        if (Array.isArray(obj.material)) obj.material.forEach((m) => m?.dispose?.());
+        else obj.material?.dispose?.();
+      });
+      this._duelRingGroup = null;
+    }
+    this._duelRingTileId = null;
+  }
+
+  triggerDuelClash3D(tileId = null) {
+    const tid = tileId != null ? tileId : this._duelRingTileId;
+    const tile = tid != null ? this.board?.tiles?.[tid] : null;
+    if (!tile) return;
+    const center = new THREE.Vector3(tile.x, tile.y + 1.25, tile.z);
+    this._spawnBurstAt(center, 0xffe600, 34);
+    this.spawn3DShockwave(new THREE.Vector3(tile.x, tile.y + 0.16, tile.z), '#ffe600');
+    this.triggerShake(0.42, 0.24);
+  }
+
+  playDuelIntroCutscene(pAIdx, pBIdx, tileId, isOverdrive = false) {
     const tile = this.board.tiles[tileId];
     const pvA = this.playerVisuals[pAIdx];
     const pvB = this.playerVisuals[pBIdx];
     if (!tile) return;
+    this.clearDuelStage3D();
+    this._duelRingTileId = tileId;
+
+    const ringCol = isOverdrive ? 0xffe600 : 0xff2a54;
+    const ringHex = isOverdrive ? '#ffe600' : '#ff2a54';
+
+    // Sculpted 3D Neon Duel Face-Off Arena Ring + Twin Spotlights + Clash Tether!
+    const grp = new THREE.Group();
+    grp.position.set(tile.x, tile.y + 0.18, tile.z);
+
+    const outerRing = new THREE.Mesh(
+      new THREE.TorusGeometry(2.35, 0.11, 10, 32),
+      new THREE.MeshBasicMaterial({ color: ringCol, transparent: true, opacity: 0.92 })
+    );
+    outerRing.rotation.x = Math.PI / 2;
+    outerRing.name = 'duelOuterRing';
+
+    const innerDisc = new THREE.Mesh(
+      new THREE.RingGeometry(1.45, 2.22, 28),
+      new THREE.MeshBasicMaterial({ color: ringCol, transparent: true, opacity: 0.26, side: THREE.DoubleSide })
+    );
+    innerDisc.rotation.x = -Math.PI / 2;
+    innerDisc.position.y = 0.02;
+    innerDisc.name = 'duelInnerDisc';
+
+    // Twin vertical spotlight cones illuminating both rival mechs!
+    const spotMat = new THREE.MeshBasicMaterial({
+      color: ringCol,
+      transparent: true,
+      opacity: 0.16,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const spotA = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 1.05, 5.2, 16, 1, true), spotMat);
+    spotA.position.set(-1.15, 2.6, 0);
+    const spotB = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 1.05, 5.2, 16, 1, true), spotMat);
+    spotB.position.set(1.15, 2.6, 0);
+
+    // Crackling standoff energy tether connecting both duelists!
+    const tether = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.06, 0.06, 2.1, 8),
+      new THREE.MeshBasicMaterial({ color: 0xffe600, transparent: true, opacity: 0.78 })
+    );
+    tether.rotation.z = Math.PI / 2;
+    tether.position.set(0, 1.15, 0);
+    tether.name = 'duelTether';
+
+    grp.add(outerRing, innerDisc, spotA, spotB, tether);
+    this.scene.add(grp);
+    this._duelRingGroup = grp;
+
     this.cinematicFocus = {
       pos: new THREE.Vector3(tile.x, tile.y + 1.5, tile.z),
       startTime: performance.now(),
-      endTime: performance.now() + 3200,
+      endTime: performance.now() + 8500,
       startYaw: this.userYaw
     };
     if (pvA && pvB) {
-      pvA.group.position.set(tile.x - 0.95, tile.y + 0.22, tile.z);
-      pvB.group.position.set(tile.x + 0.95, tile.y + 0.22, tile.z);
+      pvA.group.position.set(tile.x - 1.15, tile.y + 0.22, tile.z);
+      pvB.group.position.set(tile.x + 1.15, tile.y + 0.22, tile.z);
       pvA.group.rotation.y = Math.PI / 2;
       pvB.group.rotation.y = -Math.PI / 2;
     }
-    this.spawnShockwave(tileId, '#ff2a54');
-    this.spawnBurst(tileId, 0xff2a54, 26);
-    this.triggerShake(0.35, 0.25);
+    this.spawnShockwave(tileId, ringHex);
+    this.spawnBurst(tileId, ringCol, 32);
+    this.triggerShake(0.38, 0.28);
   }
 
-  async playDuelOutcomeCutscene(winnerIdx, loserIdx, pace = 1.0) {
+  async playDuelOutcomeCutscene(winnerIdx, loserIdx, stolenFlux = 5, isOverdrive = false, pace = 1.0) {
     const pvW = this.playerVisuals[winnerIdx];
-    const dur = Math.max(300, Math.round(700 / pace));
+    const pvL = this.playerVisuals[loserIdx];
+    const dur = Math.max(420, Math.round((isOverdrive ? 1080 : 880) / pace));
+
+    // Fire 3D Energy Clash Beam + Orbiting Stolen Golden Flux Orbs from Loser -> Winner!
+    const tempGroup = new THREE.Group();
+    const disposables = [];
+    const track = (m) => {
+      if (m.geometry) disposables.push(m.geometry);
+      if (m.material) disposables.push(m.material);
+      return m;
+    };
+    const orbs = [];
+    let beamMat = null;
+    let wPos = null;
+    let lPos = null;
+
+    if (pvW && pvL) {
+      wPos = pvW.group.position.clone().add(new THREE.Vector3(0, 1.25, 0));
+      lPos = pvL.group.position.clone().add(new THREE.Vector3(0, 1.25, 0));
+      const dir = new THREE.Vector3().subVectors(lPos, wPos);
+      const len = Math.max(0.2, dir.length());
+      beamMat = new THREE.MeshBasicMaterial({ color: isOverdrive ? 0xffe600 : 0x00e5ff, transparent: true, opacity: 0.95 });
+      const beam = track(new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, len, 10), beamMat));
+      beam.position.copy(wPos).addScaledVector(dir, 0.5);
+      beam.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+      tempGroup.add(beam);
+
+      const orbCount = Math.max(3, Math.min(6, Math.ceil((stolenFlux || 4) / 2)));
+      const orbGeo = new THREE.OctahedronGeometry(0.26, 0);
+      const orbMat = new THREE.MeshStandardMaterial({
+        color: 0xffe600,
+        emissive: 0xffaa00,
+        emissiveIntensity: 1.8,
+        metalness: 0.4,
+        roughness: 0.15
+      });
+      disposables.push(orbGeo, orbMat);
+      for (let i = 0; i < orbCount; i++) {
+        const orb = new THREE.Mesh(orbGeo, orbMat);
+        orb.position.copy(lPos);
+        tempGroup.add(orb);
+        orbs.push({ mesh: orb, delay: i * 0.08, arcH: 2.1 + (i % 3) * 0.65, side: (i % 2 === 0 ? 1 : -1) * (0.4 + i * 0.15) });
+      }
+      this.scene.add(tempGroup);
+      this._spawnBurstAt(lPos, isOverdrive ? 0xffe600 : 0xff2a54, 34);
+      this.spawn3DShockwave(pvL.group.position, isOverdrive ? '#ffe600' : '#ff2a54');
+      this.triggerShake(0.45, 0.25);
+    }
+
     const tasks = [];
     if (pvW) {
       const baseY = pvW.group.position.y;
+      const baseRotX = pvW.group.rotation.x;
       pvW.poseMode = 'celebrate';
-      this._spawnBurstAt(pvW.group.position.clone().add(new THREE.Vector3(0, 1.8, 0)), 0xffe600, 26);
+      this._spawnBurstAt(pvW.group.position.clone().add(new THREE.Vector3(0, 1.8, 0)), 0xffe600, 32);
       tasks.push(
         new Promise((resolve) => {
           this.activeAnimations.push({
             startTime: performance.now(),
             duration: dur,
             update: (t) => {
-              pvW.group.position.y = baseY + Math.sin(t * Math.PI) * 1.9;
-              pvW.group.rotation.y += 0.25;
+              // 360° celebratory victory backflip!
+              pvW.group.position.y = baseY + Math.sin(t * Math.PI) * 2.25;
+              pvW.group.rotation.x = baseRotX - t * Math.PI * 2;
+              if (beamMat) beamMat.opacity = Math.max(0, 0.95 * (1 - t * 2.2));
+              if (lPos && wPos) {
+                orbs.forEach((o) => {
+                  const p = Math.max(0, Math.min(1, (t - o.delay) / Math.max(0.25, 1 - o.delay)));
+                  const ease = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+                  o.mesh.position.lerpVectors(lPos, wPos, ease);
+                  o.mesh.position.y += Math.sin(p * Math.PI) * o.arcH;
+                  o.mesh.position.z += Math.sin(p * Math.PI) * o.side;
+                  o.mesh.rotation.y = t * Math.PI * 8;
+                });
+              }
             },
             done: () => {
               pvW.group.position.y = baseY;
+              pvW.group.rotation.x = baseRotX;
               pvW.poseMode = 'idle';
+              this.scene.remove(tempGroup);
+              new Set(disposables).forEach((d) => d.dispose?.());
+              this.clearDuelStage3D();
+              this.cinematicFocus = null;
+              if (wPos) {
+                this._spawnBurstAt(wPos, 0xffe600, isOverdrive ? 40 : 24);
+                this.spawn3DShockwave(pvW.group.position, '#ffe600');
+              }
               resolve();
             }
           });
@@ -6541,6 +6688,18 @@ export class ChaosScene {
       if (this.board.biome === 'frost') r.rotation.y = elapsed * (0.65 + i * 0.2);
     });
     if (this.orbitalRing) this.orbitalRing.rotation.z = elapsed * 0.08;
+    if (this._duelRingGroup) {
+      this._duelRingGroup.rotation.y = elapsed * 1.45;
+      const tether = this._duelRingGroup.getObjectByName('duelTether');
+      if (tether) {
+        const pulse = 0.75 + Math.sin(elapsed * 22) * 0.45;
+        tether.scale.set(pulse, 1, pulse);
+      }
+      const disc = this._duelRingGroup.getObjectByName('duelInnerDisc');
+      if (disc && disc.material) {
+        disc.material.opacity = 0.2 + Math.sin(elapsed * 8) * 0.1;
+      }
+    }
 
     for (let i = this.activeAnimations.length - 1; i >= 0; i--) {
       const anim = this.activeAnimations[i];
