@@ -200,7 +200,8 @@ export const GAMES_GROUP_E = {
         s.vz *= drag;
         if (Math.hypot(s.vx, s.vz) < 0.08) { s.vx = 0; s.vz = 0; }
         if (Math.abs(s.x) > LANE_W / 2 - 0.85) { s.x = Math.sign(s.x) * (LANE_W / 2 - 0.85); s.vx *= -0.7; }
-        if (s.z < -LANE_D / 2 + 0.6) { s.z = -LANE_D / 2 + 0.6; s.vz *= -0.55; }
+        if (s.z < -LANE_D / 2 + 0.6) { s.z = -LANE_D / 2 + 0.6; s.vz = Math.abs(s.vz) * 0.55; }
+        if (s.z > LANE_D / 2 - 0.6) { s.z = LANE_D / 2 - 0.6; s.vz = -Math.abs(s.vz) * 0.55; }
         s.mesh.position.set(s.x, 0.24, s.z);
       }
 
@@ -343,7 +344,13 @@ export const GAMES_GROUP_E = {
           wantThrow = ctrl._consumeDash(f.pilot.id);
         } else {
           if (f.holding) {
-            const foe = fighters.find((o) => o !== f && o.alive);
+            let foe = null;
+            let bestFoeD = Infinity;
+            fighters.forEach((o) => {
+              if (o === f || !o.alive || ctrl.areTeammates(f.pilot, o.pilot)) return;
+              const d = Math.hypot(o.x - f.x, o.z - f.z);
+              if (d < bestFoeD) { bestFoeD = d; foe = o; }
+            });
             if (foe) {
               const ox = foe.x - f.x, oz = foe.z - f.z;
               const d = Math.max(0.1, Math.hypot(ox, oz));
@@ -390,19 +397,33 @@ export const GAMES_GROUP_E = {
           }
         }
 
-        // Throw held ball!
+        // Throw held ball! (Respects player aim cone, ignores teammates in 2v2, zero NaN risk)
         if (wantThrow && f.holding) {
           const b = f.holding;
           f.holding = null;
           b.state = 'live';
-          // Slight soft auto-aim toward closest living foe in front
-          let tx = f.faceX, tz = f.faceZ;
-          let bestD = Infinity;
+          let tx = f.faceX || 0, tz = f.faceZ || -1;
+          const fl = Math.hypot(tx, tz);
+          if (fl > 0.01) { tx /= fl; tz /= fl; } else { tx = 0; tz = -1; }
+          let bestConeD = Infinity;
+          let coneX = tx, coneZ = tz;
+          let bestAnyD = Infinity;
+          let anyX = tx, anyZ = tz;
           fighters.forEach((o) => {
-            if (o === f || !o.alive) return;
-            const d = Math.hypot(o.x - f.x, o.z - f.z);
-            if (d < bestD) { bestD = d; tx = (o.x - f.x) / d; tz = (o.z - f.z) / d; }
+            if (o === f || !o.alive || ctrl.areTeammates(f.pilot, o.pilot)) return;
+            const ox = o.x - f.x, oz = o.z - f.z;
+            const d = Math.hypot(ox, oz);
+            if (d < 0.05) return;
+            const nx = ox / d, nz = oz / d;
+            if (d < bestAnyD) { bestAnyD = d; anyX = nx; anyZ = nz; }
+            const dot = nx * tx + nz * tz;
+            if (dot > 0.25 && d < bestConeD) { bestConeD = d; coneX = nx; coneZ = nz; }
           });
+          if (bestConeD < Infinity) {
+            tx = coneX; tz = coneZ;
+          } else if (f.seatIdx === -1 && bestAnyD < Infinity) {
+            tx = anyX; tz = anyZ;
+          }
           b.vx = tx * 21.0;
           b.vz = tz * 21.0;
           b.x = f.x + tx * 1.1;
@@ -1548,6 +1569,14 @@ export const GAMES_GROUP_E = {
       balls.forEach((b) => {
         // Table gravity pulling down toward +Z flippers!
         b.vz += 11.5 * dt;
+        // Speed clamp & anti-stall nudge so multi-balls stay crisp & lively
+        const spd = Math.hypot(b.vx, b.vz);
+        if (spd > 24.0) {
+          b.vx = (b.vx / spd) * 24.0;
+          b.vz = (b.vz / spd) * 24.0;
+        } else if (spd < 2.2 && b.z < 5.2) {
+          b.vz += 3.5 * dt;
+        }
         b.x += b.vx * dt;
         b.z += b.vz * dt;
 
@@ -1602,6 +1631,26 @@ export const GAMES_GROUP_E = {
 
         b.mesh.position.set(b.x, 0.48, b.z);
       });
+
+      // Multi-ball elastic separation so chrome balls ricochet off each other cleanly
+      for (let i = 0; i < balls.length; i++) {
+        for (let j = i + 1; j < balls.length; j++) {
+          const a = balls[i], b = balls[j];
+          const dx = b.x - a.x, dz = b.z - a.z;
+          const d = Math.hypot(dx, dz);
+          if (d > 0.001 && d < 0.98) {
+            const nx = dx / d, nz = dz / d;
+            const ov = (0.98 - d) * 0.52;
+            a.x -= nx * ov; a.z -= nz * ov;
+            b.x += nx * ov; b.z += nz * ov;
+            const rel = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
+            if (rel < 0) {
+              a.vx += nx * rel * 0.9; a.vz += nz * rel * 0.9;
+              b.vx -= nx * rel * 0.9; b.vz -= nz * rel * 0.9;
+            }
+          }
+        }
+      }
 
       ctrl._updateLiveHUD(DURATION - elapsed, flippers.map((f) => ({ name: f.pilot.name, hex: f.pilot.hex, val: `🎰 ${f.pts}` })));
 

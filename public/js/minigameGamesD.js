@@ -539,6 +539,7 @@ export const GAMES_GROUP_D = {
         vx: 0,
         vz: 0,
         dashCd: 0,
+        hitCd: 0,
         pts: 50,
         shadow: ctrl._createDropShadow(1.0)
       };
@@ -573,6 +574,7 @@ export const GAMES_GROUP_D = {
 
       keepers.forEach((k) => {
         if (k.dashCd > 0) k.dashCd -= dt;
+        if (k.hitCd > 0) k.hitCd -= dt;
         let dx = 0;
         let dz = 0;
         if (k.seatIdx !== -1) {
@@ -611,24 +613,50 @@ export const GAMES_GROUP_D = {
         k.x = Math.max(-SIZE / 2 + 1.0, Math.min(SIZE / 2 - 1.0, k.x + k.vx * dt));
         k.z = Math.max(-SIZE / 2 + 1.0, Math.min(SIZE / 2 - 1.0, k.z + k.vz * dt));
 
-        // Slap pucks!
+        // Slap pucks with clean separation & slap cooldown (prevents 60fps wall-pin jitter!)
         pucks.forEach((pk) => {
           const px = pk.x - k.x, pz = pk.z - k.z;
           const pd = Math.hypot(px, pz);
-          if (pd > 0 && pd < 1.85) {
-            const nx = px / pd, nz = pz / pd;
-            const pwr = Math.max(12.5, Math.hypot(k.vx, k.vz) * 1.45);
-            pk.vx = nx * pwr;
-            pk.vz = nz * pwr;
-            pk.lastHitId = k.pilot.id;
-            sfx.pongHit();
-            ctrl.scene.spawn3DBurst({ x: pk.x, y: 0.4, z: pk.z }, k.pilot.color, 8);
+          if (pd < 1.85) {
+            const nx = pd > 0.001 ? px / pd : -Math.sign(k.side.x || 1);
+            const nz = pd > 0.001 ? pz / pd : -Math.sign(k.side.z || 1);
+            pk.x = Math.max(-SIZE / 2 + 0.72, Math.min(SIZE / 2 - 0.72, k.x + nx * 1.92));
+            pk.z = Math.max(-SIZE / 2 + 0.72, Math.min(SIZE / 2 - 0.72, k.z + nz * 1.92));
+            if (k.hitCd <= 0) {
+              k.hitCd = 0.14;
+              const pwr = Math.min(18.5, Math.max(12.5, Math.hypot(k.vx, k.vz) * 1.45));
+              pk.vx = nx * pwr;
+              pk.vz = nz * pwr;
+              pk.lastHitId = k.pilot.id;
+              sfx.pongHit();
+              ctrl.scene.spawn3DBurst({ x: pk.x, y: 0.4, z: pk.z }, k.pilot.color, 8);
+            }
           }
         });
 
         ctrl._syncMech3D(k, dt, 0.2);
         ctrl._syncDropShadow(k.shadow, k.x, k.z, 0);
       });
+
+      // Puck-to-puck elastic separation so multi-pucks bounce crisply
+      for (let i = 0; i < pucks.length; i++) {
+        for (let j = i + 1; j < pucks.length; j++) {
+          const a = pucks[i], b = pucks[j];
+          const dx = b.x - a.x, dz = b.z - a.z;
+          const d = Math.hypot(dx, dz);
+          if (d > 0.001 && d < 1.52) {
+            const nx = dx / d, nz = dz / d;
+            const ov = (1.52 - d) * 0.52;
+            a.x -= nx * ov; a.z -= nz * ov;
+            b.x += nx * ov; b.z += nz * ov;
+            const rel = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
+            if (rel < 0) {
+              a.vx += nx * rel; a.vz += nz * rel;
+              b.vx -= nx * rel; b.vz -= nz * rel;
+            }
+          }
+        }
+      }
 
       pucks.forEach((pk) => {
         pk.x += pk.vx * dt;

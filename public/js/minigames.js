@@ -1666,8 +1666,9 @@ export class ArcadeMinigameController {
       }
     }
 
-    this.scene.onMinigameTick = (dt, elapsed) => {
+    this.scene.onMinigameTick = (rawDt, elapsed) => {
       if (!this.active) return;
+      const dt = Math.min(0.05, Math.max(0.001, Number.isFinite(rawDt) ? rawDt : 0.016));
       if (this._hitStopTimer > 0) {
         this._hitStopTimer = Math.max(0, this._hitStopTimer - dt);
         return;

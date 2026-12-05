@@ -176,6 +176,8 @@ export const GAMES_GROUP_G = {
           }
         }
 
+        const prevX = g.bx;
+        const prevZ = g.bz;
         g.bx += g.vx * dt;
         g.bz += g.vz * dt;
         const drag = Math.pow(0.24, dt);
@@ -186,16 +188,41 @@ export const GAMES_GROUP_G = {
         if (Math.abs(g.bx) > W / 2 - 0.65) { g.bx = Math.sign(g.bx) * (W / 2 - 0.65); g.vx *= -0.82; }
         if (Math.abs(g.bz) > D / 2 - 0.65) { g.bz = Math.sign(g.bz) * (D / 2 - 0.65); g.vz *= -0.82; }
 
+        // Proper AABB axis-of-least-penetration bounce (prevents side-hit trapping!)
         bumpers.forEach((bm) => {
-          if (Math.abs(g.bx - bm.x) < bm.w / 2 + 0.45 && Math.abs(g.bz - bm.z) < bm.d / 2 + 0.45) {
-            g.vz *= -0.85;
-            g.bz += Math.sign(g.bz - bm.z || 1) * 0.35;
+          const halfW = bm.w / 2 + 0.44;
+          const halfD = bm.d / 2 + 0.44;
+          const dx = g.bx - bm.x;
+          const dz = g.bz - bm.z;
+          const ox = halfW - Math.abs(dx);
+          const oz = halfD - Math.abs(dz);
+          if (ox > 0 && oz > 0) {
+            if (ox < oz) {
+              const s = dx >= 0 ? 1 : -1;
+              g.bx = bm.x + s * (halfW + 0.04);
+              g.vx = Math.abs(g.vx) * s * 0.85;
+            } else {
+              const s = dz >= 0 ? 1 : -1;
+              g.bz = bm.z + s * (halfD + 0.04);
+              g.vz = Math.abs(g.vz) * s * 0.85;
+            }
             sfx.diceTick();
           }
         });
 
+        // Segment distance check to cup so fast dead-center putts never skip past!
+        const segDx = g.bx - prevX;
+        const segDz = g.bz - prevZ;
+        const segLenSq = segDx * segDx + segDz * segDz;
+        let tHole = 1;
+        if (segLenSq > 0.0001) {
+          tHole = Math.max(0, Math.min(1, ((holePos.x - prevX) * segDx + (holePos.z - prevZ) * segDz) / segLenSq));
+        }
+        const closestX = prevX + segDx * tHole;
+        const closestZ = prevZ + segDz * tHole;
+
         // Sunk the putt!
-        if (Math.hypot(g.bx - holePos.x, g.bz - holePos.z) < 1.1) {
+        if (Math.hypot(closestX - holePos.x, closestZ - holePos.z) < 1.12) {
           g.pts += 25;
           sfx.star();
           ctrl.scene.spawn3DBurst({ x: holePos.x, y: 0.9, z: holePos.z }, 0xffe600, 24);
@@ -665,15 +692,17 @@ export const GAMES_GROUP_G = {
     });
 
     const balls = [];
+    const sharedBallGeo = new THREE.SphereGeometry(0.45, 12, 10);
     const shootBall = (s) => {
       s.shootCd = 0.65;
       const m = new THREE.Mesh(
-        new THREE.SphereGeometry(0.45, 12, 10),
+        sharedBallGeo,
         new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: s.pilot.color, emissiveIntensity: 0.55, roughness: 0.35 })
       );
       m.position.set(s.x, 1.8, 3.5);
       ctrl.scene.minigameGroup.add(m);
-      balls.push({ owner: s, x: s.x, y: 1.8, z: 3.5, vy: 11.4, vz: -11.5, scored: false, mesh: m });
+      // High rainbow arc that peaks above the rim and drops downward through z = -3.75, y ≈ 4.85!
+      balls.push({ owner: s, x: s.x, y: 1.8, z: 3.5, vy: 12.2, vz: -11.5, scored: false, mesh: m });
       sfx.click();
     };
 
@@ -710,15 +739,24 @@ export const GAMES_GROUP_G = {
 
       for (let i = balls.length - 1; i >= 0; i--) {
         const b = balls[i];
-        b.vy -= 18 * dt;
+        const prevZ = b.z;
+        const prevY = b.y;
+        b.vy -= 20.5 * dt;
         b.y += b.vy * dt;
         b.z += b.vz * dt;
         b.mesh.position.set(b.x, b.y, b.z);
+        b.mesh.rotation.x -= dt * 11;
 
-        // Check swish through rim at z = -3.75, y ≈ 4.85!
-        if (!b.scored && Math.abs(b.z - -3.75) < 0.7 && Math.abs(b.y - 4.85) < 1.15 && Math.abs(b.x - b.owner.hoopX) < 0.95) {
+        // Interpolated swish check across the rim plane z = -3.75 (lag-proof!)
+        const crossedRim = prevZ >= -3.1 && b.z <= -4.35;
+        const nearRimZ = Math.abs(b.z - -3.75) < 0.72 || crossedRim;
+        const rimY = crossedRim ? (prevY + b.y) * 0.5 : b.y;
+        if (!b.scored && nearRimZ && Math.abs(rimY - 4.85) < 1.2 && Math.abs(b.x - b.owner.hoopX) < 0.98) {
           b.scored = true;
           b.owner.pts += 15;
+          // Guide ball cleanly downward through the net on swish!
+          b.vz *= 0.25;
+          b.vy = Math.min(b.vy, -3.5);
           sfx.coin();
           ctrl.scene.spawn3DBurst({ x: b.owner.hoopX, y: 4.9, z: -3.75 }, 0xffe600, 16);
           ctrl._spawnPopup(b.owner.hoopX, 6.2, -3.5, '🏀 SWISH +15!', b.owner.pilot.hex);
@@ -726,6 +764,7 @@ export const GAMES_GROUP_G = {
 
         if (b.y < -1 || b.z < -7.5) {
           ctrl.scene.minigameGroup.remove(b.mesh);
+          b.mesh.material?.dispose?.();
           balls.splice(i, 1);
         }
       }

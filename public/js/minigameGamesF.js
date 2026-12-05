@@ -481,11 +481,12 @@ export const GAMES_GROUP_F = {
       return b;
     });
 
+    const sharedBallGeo = new THREE.SphereGeometry(0.68, 14, 12);
     const launchBall = (b) => {
       if (b.ball || b.rollCd > 0) return;
       b.rollCd = 1.6;
       const m = new THREE.Mesh(
-        new THREE.SphereGeometry(0.68, 14, 12),
+        sharedBallGeo,
         new THREE.MeshStandardMaterial({ color: b.pilot.color, emissive: b.pilot.color, emissiveIntensity: 1.0, roughness: 0.15, metalness: 0.4 })
       );
       m.position.set(b.laneX + b.offsetX, 0.68, 7.2);
@@ -533,11 +534,12 @@ export const GAMES_GROUP_F = {
           b.ball.mesh.rotation.x -= dt * 16;
 
           b.pins.forEach((pn) => {
-            if (!pn.knocked && Math.hypot(b.ball.x - pn.x, b.ball.z - pn.z) < 1.35) {
+            if (!pn.knocked && Math.hypot(b.ball.x - pn.x, b.ball.z - pn.z) < 1.38) {
               pn.knocked = true;
-              pn.vx = (pn.x - b.ball.x) * 8 + (Math.random() - 0.5) * 4;
-              pn.vy = 5.5 + Math.random() * 3.0;
-              pn.vz = -10.0;
+              const spreadX = pn.x - b.ball.x;
+              pn.vx = (Math.abs(spreadX) < 0.15 ? (Math.random() < 0.5 ? -1 : 1) * 2.4 : spreadX * 8.5) + (Math.random() - 0.5) * 3.0;
+              pn.vy = 5.5 + Math.random() * 2.8;
+              pn.vz = -10.2;
               b.pts += 5;
               sfx.pongHit();
             }
@@ -545,6 +547,7 @@ export const GAMES_GROUP_F = {
 
           if (b.ball.z < -11.5) {
             ctrl.scene.minigameGroup.remove(b.ball.mesh);
+            b.ball.mesh.material?.dispose?.();
             b.ball = null;
             const allDown = b.pins.every((pn) => pn.knocked);
             if (allDown) {
@@ -557,15 +560,27 @@ export const GAMES_GROUP_F = {
           }
         }
 
+        // Pin-to-pin domino chain collisions so dead-center pocket shots trigger real Strikes!
         b.pins.forEach((pn) => {
           if (pn.knocked) {
             pn.vy -= 22 * dt;
-            pn.x += pn.vx * dt;
-            pn.y += pn.vy * dt;
-            pn.z += pn.vz * dt;
-            pn.mesh.position.set(pn.x, Math.max(0.2, pn.y), pn.z);
+            pn.x = Math.max(b.laneX - 2.4, Math.min(b.laneX + 2.4, pn.x + pn.vx * dt));
+            pn.y = Math.max(0.2, pn.y + pn.vy * dt);
+            pn.z = Math.max(-12.8, pn.z + pn.vz * dt);
+            if (pn.y <= 0.21 && pn.vy < 0) pn.vy *= -0.25;
+            pn.mesh.position.set(pn.x, pn.y, pn.z);
             pn.mesh.rotation.x += dt * 8;
             pn.mesh.rotation.z += dt * 6;
+            b.pins.forEach((other) => {
+              if (!other.knocked && Math.hypot(pn.x - other.x, pn.z - other.z) < 1.15) {
+                other.knocked = true;
+                other.vx = (other.x - pn.x) * 7.5 + (Math.random() - 0.5) * 2.6;
+                other.vy = 4.6 + Math.random() * 2.2;
+                other.vz = -8.4;
+                b.pts += 5;
+                sfx.diceTick();
+              }
+            });
           }
         });
       });
