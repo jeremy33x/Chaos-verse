@@ -107,6 +107,8 @@ function defaultProfile() {
     specialCupsWon: 0,
     vaultsCracked: 0,
     luckySpins: 0,
+    winStreak: 0,
+    bestStreak: 0,
     totalStars: 0,
     totalFlux: 0,
     showdownsWon: 0,
@@ -114,6 +116,8 @@ function defaultProfile() {
     level: 1,
     equippedAura: 'DEFAULT',
     arcadeBest: {},
+    worldRecords: {},
+    matchHistory: [],
     worldsPlayed: [],
     unlockedAchievements: []
   };
@@ -187,14 +191,35 @@ export function setEquippedAura(auraId) {
   return profile;
 }
 
-export function recordMatchResult({ won, stars, fluxEarned, showdownsWon, boardId, vaultsCracked = 0, luckySpins = 0, teamWin = false }) {
+export function recordMatchResult({
+  won,
+  stars,
+  fluxEarned,
+  showdownsWon,
+  boardId,
+  boardName = '',
+  winnerName = '',
+  winnerHex = '#ffe600',
+  rounds = 10,
+  online = false,
+  finalFlux = 0,
+  vaultsCracked = 0,
+  luckySpins = 0,
+  teamWin = false
+}) {
   const profile = loadProfile();
   const prevLevel = profile.level;
   const prevUnlocked = new Set(COSMETIC_AURAS.filter((a) => a.isUnlocked(profile)).map((a) => a.id));
 
   const xpGained = 60 + (won ? 80 : 0) + stars * 25 + showdownsWon * 20 + vaultsCracked * 15;
   profile.matchesPlayed += 1;
-  if (won) profile.wins += 1;
+  if (won) {
+    profile.wins += 1;
+    profile.winStreak = (profile.winStreak || 0) + 1;
+    profile.bestStreak = Math.max(profile.bestStreak || 0, profile.winStreak);
+  } else {
+    profile.winStreak = 0;
+  }
   if (won && teamWin) profile.teamWins = (profile.teamWins || 0) + 1;
   profile.vaultsCracked = (profile.vaultsCracked || 0) + (vaultsCracked || 0);
   profile.luckySpins = (profile.luckySpins || 0) + (luckySpins || 0);
@@ -203,6 +228,36 @@ export function recordMatchResult({ won, stars, fluxEarned, showdownsWon, boardI
   profile.showdownsWon += showdownsWon;
   if (!Array.isArray(profile.worldsPlayed)) profile.worldsPlayed = [];
   if (boardId && !profile.worldsPlayed.includes(boardId)) profile.worldsPlayed.push(boardId);
+
+  // Per-World Hall of Fame Record
+  if (!profile.worldRecords || typeof profile.worldRecords !== 'object') profile.worldRecords = {};
+  if (boardId) {
+    const rec = profile.worldRecords[boardId] || { played: 0, wins: 0, bestStars: 0, bestFlux: 0 };
+    rec.played += 1;
+    if (won) rec.wins += 1;
+    rec.bestStars = Math.max(rec.bestStars || 0, stars || 0);
+    rec.bestFlux = Math.max(rec.bestFlux || 0, finalFlux || fluxEarned || 0);
+    profile.worldRecords[boardId] = rec;
+  }
+
+  // Rolling 12-Entry Recent Match History
+  if (!Array.isArray(profile.matchHistory)) profile.matchHistory = [];
+  profile.matchHistory.unshift({
+    kind: 'BOARD',
+    at: Date.now(),
+    boardId: boardId || 'TROPICAL_LAGOON',
+    boardName: boardName || boardId || 'Chaos Board',
+    winnerName: winnerName || (won ? 'YOU' : 'RIVAL'),
+    winnerHex: winnerHex || '#ffe600',
+    won: Boolean(won),
+    stars: stars || 0,
+    flux: finalFlux || fluxEarned || 0,
+    rounds: rounds || 10,
+    teamMode: Boolean(teamWin),
+    online: Boolean(online)
+  });
+  profile.matchHistory = profile.matchHistory.slice(0, 12);
+
   profile.xp += xpGained;
   profile.level = computeLevel(profile.xp);
 
@@ -219,7 +274,16 @@ export function recordMatchResult({ won, stars, fluxEarned, showdownsWon, boardI
   };
 }
 
-export function recordPartyCupResult({ won, cupTheme = 'ALL', wins = 0 }) {
+export function recordPartyCupResult({
+  won,
+  cupTheme = 'ALL',
+  wins = 0,
+  cupCount = 5,
+  winnerName = '',
+  winnerHex = '#ffe600',
+  cupPts = 0,
+  online = false
+}) {
   const profile = loadProfile();
   const prevLevel = profile.level;
   const prevUnlocked = new Set(COSMETIC_AURAS.filter((a) => a.isUnlocked(profile)).map((a) => a.id));
@@ -227,11 +291,31 @@ export function recordPartyCupResult({ won, cupTheme = 'ALL', wins = 0 }) {
   const xpGained = (won ? 120 : 50) + (wins || 0) * 15;
   if (won) {
     profile.cupsWon = (profile.cupsWon || 0) + 1;
+    profile.winStreak = (profile.winStreak || 0) + 1;
+    profile.bestStreak = Math.max(profile.bestStreak || 0, profile.winStreak);
     if (cupTheme === 'BOSS' || cupTheme === 'COOP') {
       profile.specialCupsWon = (profile.specialCupsWon || 0) + 1;
     }
+  } else {
+    profile.winStreak = 0;
   }
   profile.showdownsWon = (profile.showdownsWon || 0) + (wins || 0);
+
+  if (!Array.isArray(profile.matchHistory)) profile.matchHistory = [];
+  profile.matchHistory.unshift({
+    kind: 'CUP',
+    at: Date.now(),
+    cupTheme: cupTheme || 'ALL',
+    cupCount: cupCount || 5,
+    winnerName: winnerName || (won ? 'YOU' : 'RIVAL'),
+    winnerHex: winnerHex || '#ffe600',
+    won: Boolean(won),
+    cupPts: cupPts || 0,
+    wins: wins || 0,
+    online: Boolean(online)
+  });
+  profile.matchHistory = profile.matchHistory.slice(0, 12);
+
   profile.xp += xpGained;
   profile.level = computeLevel(profile.xp);
 

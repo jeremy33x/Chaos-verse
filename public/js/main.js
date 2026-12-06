@@ -233,11 +233,12 @@ function renderCareerUI() {
   $('career-xp-label').textContent = `${xpInLevel} / 150 XP to Level ${profile.level + 1} (${profile.xp} Total XP)`;
   $('career-xp-fill').style.width = `${Math.round((xpInLevel / 150) * 100)}%`;
 
+  const winPct = profile.matchesPlayed > 0 ? Math.round((profile.wins / profile.matchesPlayed) * 100) : 0;
   $('career-stats-grid').innerHTML = [
     { val: profile.matchesPlayed, lbl: 'Matches' },
-    { val: profile.wins, lbl: 'Wins' },
-    { val: profile.totalStars, lbl: 'Stars ★' },
-    { val: profile.showdownsWon, lbl: 'Showdowns' }
+    { val: `${profile.wins} (${winPct}%)`, lbl: 'Wins' },
+    { val: `★ ${profile.totalStars}`, lbl: 'Stars' },
+    { val: `🔥 ${profile.winStreak || 0} / ${profile.bestStreak || 0}`, lbl: 'Streak / Best' }
   ]
     .map(
       (s) => `
@@ -280,6 +281,74 @@ function renderCareerUI() {
         <div style="color:var(--muted); font-size:10px;">${a.desc}</div>
       </div>`;
   }).join('');
+
+  // 🌍 8-World Hall of Fame Records
+  const worldRecs = profile.worldRecords || {};
+  const exploredCount = BOARD_LIST.filter((b) => (worldRecs[b.id]?.played || 0) > 0 || (profile.worldsPlayed || []).includes(b.id)).length;
+  if ($('career-world-summary')) $('career-world-summary').textContent = `${exploredCount} / ${BOARD_LIST.length} Explored`;
+  if ($('career-world-records')) {
+    $('career-world-records').innerHTML = BOARD_LIST.map((b) => {
+      const r = worldRecs[b.id];
+      const visited = (r?.played || 0) > 0 || (profile.worldsPlayed || []).includes(b.id);
+      return `
+        <div class="world-rec-chip ${visited ? 'explored' : 'unexplored'}">
+          <div style="min-width:0;">
+            <div style="font-weight:900; color:${b.accent || '#fff'}; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${b.name}</div>
+            <div style="font-size:10px; color:var(--muted);">${r?.played ? `${r.wins}W / ${r.played} played` : visited ? 'Visited' : 'Unexplored'}</div>
+          </div>
+          <div style="text-align:right; font-weight:900; color:var(--gold); white-space:nowrap;">
+            ${r?.played ? `★ ${r.bestStars || 0}` : '—'}
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  // 📜 Recent Match History (Last 12 Board Matches & Party Cups)
+  const history = Array.isArray(profile.matchHistory) ? profile.matchHistory : [];
+  if ($('career-history-count')) $('career-history-count').textContent = `${history.length} Recorded`;
+  if ($('career-history-list')) {
+    if (history.length === 0) {
+      $('career-history-list').innerHTML = `<div style="font-size:11.5px; color:var(--muted); text-align:center; padding:10px 0;">Finish a Board Match or Party Cup to log it in your Hall of Fame!</div>`;
+    } else {
+      const fmtAge = (ts) => {
+        if (!ts) return '';
+        const mins = Math.max(0, Math.round((Date.now() - ts) / 60000));
+        if (mins < 2) return 'Just now';
+        if (mins < 60) return `${mins}m ago`;
+        const hrs = Math.round(mins / 60);
+        if (hrs < 24) return `${hrs}h ago`;
+        return new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      };
+      $('career-history-list').innerHTML = history
+        .map((h) => {
+          const badge = h.won
+            ? `<span class="history-badge" style="background:rgba(0,255,157,0.2); color:var(--emerald);">👑 WIN</span>`
+            : `<span class="history-badge" style="background:rgba(255,42,84,0.18); color:#ff7b93;">⚔️ LOSS</span>`;
+          const title =
+            h.kind === 'CUP'
+              ? `${h.online ? '🌐 ' : ''}🏆 ${h.cupCount || 5}-Game ${CUP_THEME_LABELS?.[h.cupTheme] || 'Party Cup'}`
+              : `${h.online ? '🌐 ' : ''}${h.boardName || h.boardId} (${h.rounds || 10}R${h.teamMode ? ' · 2v2' : ''})`;
+          const stat =
+            h.kind === 'CUP'
+              ? `<span style="color:var(--gold)">🏆 ${h.cupPts || 0} pts</span>`
+              : `<span style="color:var(--gold)">★ ${h.stars || 0}</span> · <span style="color:var(--cyan)">⚡ ${h.flux || 0}</span>`;
+          return `
+            <div class="history-row ${h.won ? 'won' : ''}">
+              <div style="min-width:0; flex:1;">
+                <div style="display:flex; align-items:center; gap:6px;">
+                  ${badge}
+                  <strong style="color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${title}</strong>
+                </div>
+                <div style="font-size:10px; color:var(--muted); margin-top:2px;">
+                  Champ: <span style="color:${h.winnerHex || '#ffe600'}; font-weight:800;">${h.winnerName || 'PILOT'}</span> · ${fmtAge(h.at)}
+                </div>
+              </div>
+              <div style="font-weight:900; font-size:11px; white-space:nowrap;">${stat}</div>
+            </div>`;
+        })
+        .join('');
+    }
+  }
 
   // 64-Mini-Game Medal Cabinet (Gold / Silver / Bronze high scores — click any game to jump straight into Practice!)
   const bestMap = profile.arcadeBest || {};
@@ -2145,7 +2214,12 @@ function finishPartyCup() {
   const cupCareer = recordPartyCupResult({
     won: humanWonCup,
     cupTheme: cup.theme || 'ALL',
-    wins: cupWins
+    wins: cupWins,
+    cupCount: cup.games.length,
+    winnerName: champ.name,
+    winnerHex: champ.hex,
+    cupPts: champ.cupPts,
+    online: Boolean(cup.online)
   });
   renderCareerUI();
 

@@ -2560,6 +2560,73 @@ body.cutscene-active .host-broadcast-bar {
   height: 122px;
 }
 
+/* Career Profile — 8-World Hall of Fame & Recent Match History */
+.world-records-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  margin-bottom: 12px;
+  text-align: left;
+}
+
+.world-rec-chip {
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.world-rec-chip.explored {
+  border-color: rgba(0, 229, 255, 0.32);
+  background: rgba(0, 229, 255, 0.06);
+}
+
+.world-rec-chip.unexplored {
+  opacity: 0.52;
+}
+
+.match-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 165px;
+  overflow-y: auto;
+  margin-bottom: 12px;
+  text-align: left;
+  padding-right: 2px;
+}
+
+.history-row {
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+}
+
+.history-row.won {
+  border-color: rgba(0, 255, 157, 0.35);
+  background: rgba(0, 255, 157, 0.07);
+}
+
+.history-badge {
+  font-size: 9.5px;
+  font-weight: 900;
+  padding: 2px 6px;
+  border-radius: 999px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
 @media (max-height: 520px) {
   .touch-mg-pad {
     height: 46vh;
