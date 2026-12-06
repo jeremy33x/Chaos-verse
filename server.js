@@ -182,6 +182,8 @@ function createRoomObject({ code, hostId, maxRounds, boardId, couchMode = false,
     started: false,
     couchMode,
     members: firstMember ? [firstMember] : [],
+    disconnectedSeats: new Map(), // token -> { slot, name, auraId, hat, disconnectedAt }
+    cleanupTimer: null,
     phoneControllers: new Map(), // slot -> { socketId, name }
     spectators: new Map(),       // socketId -> { socketId, name, credits, showdownBet, starBet, lastChaosAt }
     activePoll: null,            // { options: [...], votes: Map<socketId, gameId> }
@@ -593,7 +595,60 @@ io.on('connection', (socket) => {
   const VALID_HATS = ['NONE', 'CROWN', 'COWBOY', 'PARTY', 'PIRATE', 'SHADES', 'VIKING', 'TOPHAT', 'WIZARD', 'HALO', 'SAMURAI', 'HEADPHONES'];
   const DEFAULT_SLOT_HATS = ['CROWN', 'SHADES', 'COWBOY', 'TOPHAT'];
 
-  socket.on('room:create', ({ name, maxRounds, boardId, auraId, hat }, cb) => {
+  const reclaimOnlineSeat = (room, token, cleanName, cb) => {
+    const cleanToken = String(token || '').trim();
+    const reserved = cleanToken ? room.disconnectedSeats.get(cleanToken) : null;
+    if (!reserved) return false;
+
+    if (room.cleanupTimer) {
+      clearTimeout(room.cleanupTimer);
+      room.cleanupTimer = null;
+    }
+    room.disconnectedSeats.delete(cleanToken);
+    // Remove any duplicate member occupying this slot
+    room.members = room.members.filter((m) => m.slot !== reserved.slot && m.socketId !== socket.id);
+    const restoredName = reserved.name || cleanName || SLOT_COLORS[reserved.slot].fallbackName;
+    room.members.push({
+      socketId: socket.id,
+      name: restoredName,
+      slot: reserved.slot,
+      auraId: reserved.auraId || 'DEFAULT',
+      hat: reserved.hat || DEFAULT_SLOT_HATS[reserved.slot] || 'NONE',
+      token: cleanToken
+    });
+    if (!room.members.some((m) => m.socketId === room.hostId)) {
+      room.hostId = socket.id;
+    }
+    socket.join(room.code);
+    socket.data.roomCode = room.code;
+    socket.data.role = room.hostId === socket.id ? 'host' : 'member';
+    socket.data.token = cleanToken;
+
+    const snapshot = serializeRoom(room);
+    if (room.started) {
+      io.to(room.code).emit('room:player_rejoined', {
+        slot: reserved.slot,
+        name: restoredName,
+        socketId: socket.id,
+        hostId: room.hostId
+      });
+      // Request live state snapshot from current Host to hydrate this rejoining client!
+      if (room.hostId !== socket.id) {
+        io.to(room.hostId).emit('room:request_sync', {
+          targetSocketId: socket.id,
+          slot: reserved.slot,
+          name: restoredName
+        });
+      }
+      if (cb) cb({ ok: true, rejoined: true, started: true, slot: reserved.slot, room: snapshot });
+    } else {
+      io.to(room.code).emit('room:update', snapshot);
+      if (cb) cb({ ok: true, rejoined: true, started: false, slot: reserved.slot, room: snapshot });
+    }
+    return true;
+  };
+
+  socket.on('room:create', ({ name, maxRounds, boardId, auraId, hat, token }, cb) => {
     // Clean up any auto-created couch room first
     if (socket.data.roomCode && rooms.has(socket.data.roomCode)) {
       const prev = rooms.get(socket.data.roomCode);
@@ -604,28 +659,34 @@ io.on('connection', (socket) => {
     const code = generateRoomCode();
     const cleanName = (name || 'NOVA').trim().slice(0, 12).toUpperCase() || 'NOVA';
     const cleanHat = VALID_HATS.includes(hat) ? hat : DEFAULT_SLOT_HATS[0];
+    const cleanToken = String(token || socket.id).slice(0, 48);
     const room = createRoomObject({
       code,
       hostId: socket.id,
       maxRounds,
       boardId,
       couchMode: false,
-      firstMember: { socketId: socket.id, name: cleanName, slot: 0, auraId: auraId || 'DEFAULT', hat: cleanHat }
+      firstMember: { socketId: socket.id, name: cleanName, slot: 0, auraId: auraId || 'DEFAULT', hat: cleanHat, token: cleanToken }
     });
     rooms.set(code, room);
     socket.join(code);
     socket.data.roomCode = code;
     socket.data.role = 'host';
+    socket.data.token = cleanToken;
     if (cb) cb({ ok: true, room: serializeRoom(room) });
   });
 
-  socket.on('room:join', ({ code, name, auraId, hat }, cb) => {
+  socket.on('room:join', ({ code, name, auraId, hat, token }, cb) => {
     const cleanCode = (code || '').trim().toUpperCase();
     const room = rooms.get(cleanCode);
     if (!room) {
       if (cb) cb({ ok: false, error: `Room "${cleanCode}" not found.` });
       return;
     }
+    const cleanToken = String(token || socket.id).slice(0, 48);
+    // Seamless Mid-Match Reconnect if this player's token holds a disconnected seat!
+    if (reclaimOnlineSeat(room, cleanToken, name, cb)) return;
+
     if (room.started) {
       if (cb) cb({ ok: false, error: 'Match already launched — scan QR to join as Spectator!' });
       return;
@@ -641,10 +702,11 @@ io.on('connection', (socket) => {
     const cleanName = (name || fallback).trim().slice(0, 12).toUpperCase() || fallback;
     const cleanHat = VALID_HATS.includes(hat) ? hat : (DEFAULT_SLOT_HATS[slot] || 'NONE');
 
-    room.members.push({ socketId: socket.id, name: cleanName, slot, auraId: auraId || 'DEFAULT', hat: cleanHat });
+    room.members.push({ socketId: socket.id, name: cleanName, slot, auraId: auraId || 'DEFAULT', hat: cleanHat, token: cleanToken });
     socket.join(cleanCode);
     socket.data.roomCode = cleanCode;
     socket.data.role = 'member';
+    socket.data.token = cleanToken;
 
     const snapshot = serializeRoom(room);
     io.to(cleanCode).emit('room:update', snapshot);
@@ -654,6 +716,30 @@ io.on('connection', (socket) => {
       text: `${cleanName} docked into the lobby.`
     });
     if (cb) cb({ ok: true, room: snapshot });
+  });
+
+  socket.on('room:rejoin', ({ code, token, name }, cb) => {
+    const cleanCode = (code || '').trim().toUpperCase();
+    const room = rooms.get(cleanCode);
+    if (!room) {
+      if (cb) cb({ ok: false, error: `Room "${cleanCode}" no longer exists.` });
+      return;
+    }
+    if (reclaimOnlineSeat(room, token, name, cb)) return;
+    if (cb) cb({ ok: false, error: 'No reserved seat found in this room.' });
+  });
+
+  socket.on('room:send_sync', ({ targetSocketId, snapshot }) => {
+    const code = socket.data.roomCode;
+    const room = rooms.get(code);
+    if (!room || room.hostId !== socket.id || !targetSocketId || !snapshot) return;
+    io.to(targetSocketId).emit('room:sync_state', {
+      code: room.code,
+      hostId: room.hostId,
+      turnTimerSec: Number(room.turnTimerSec) || 0,
+      room: serializeRoom(room),
+      snapshot
+    });
   });
 
   socket.on('room:set_hat', ({ hat }) => {
@@ -842,7 +928,7 @@ io.on('connection', (socket) => {
     io.to(code).emit('room:action', { ...payload, senderId: socket.id });
   });
 
-  const handleLeave = () => {
+  const handleLeave = (explicitLeave = false) => {
     const code = socket.data.roomCode;
     if (!code) return;
     const room = rooms.get(code);
@@ -877,7 +963,29 @@ io.on('connection', (socket) => {
       return;
     }
 
+    // Reserve seat for Mid-Match Reconnect on unintentional drops/refreshes!
+    if (!explicitLeave && leaving && leaving.token && room.started) {
+      room.disconnectedSeats.set(leaving.token, {
+        slot: leaving.slot,
+        name: leaving.name,
+        auraId: leaving.auraId,
+        hat: leaving.hat,
+        disconnectedAt: Date.now()
+      });
+    } else if (explicitLeave && leaving?.token) {
+      room.disconnectedSeats.delete(leaving.token);
+    }
+
     if (room.members.length === 0) {
+      if (!explicitLeave && room.started && room.disconnectedSeats.size > 0) {
+        if (room.cleanupTimer) clearTimeout(room.cleanupTimer);
+        room.cleanupTimer = setTimeout(() => {
+          const r = rooms.get(code);
+          if (r && r.members.length === 0) rooms.delete(code);
+        }, 90000);
+        return;
+      }
+      if (room.cleanupTimer) clearTimeout(room.cleanupTimer);
       rooms.delete(code);
       return;
     }
@@ -904,10 +1012,10 @@ io.on('connection', (socket) => {
     }
   };
 
-  socket.on('room:leave', handleLeave);
+  socket.on('room:leave', () => handleLeave(true));
   socket.on('disconnect', () => {
     console.log('[Chaos Verse] Client disconnected:', socket.id);
-    handleLeave();
+    handleLeave(false);
   });
 });
 

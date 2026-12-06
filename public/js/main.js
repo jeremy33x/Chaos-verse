@@ -1804,6 +1804,7 @@ function returnToLobby({ keepOnlineRoom = false, roomSnapshot = null } = {}) {
     sfx.setMusicMode?.('lobby');
   } else if (currentRoom && socket) {
     socket.emit('room:leave');
+    clearActiveOnlineRoom();
     currentRoom = null;
     $('online-waiting').classList.add('hidden');
     $('online-entry').classList.remove('hidden');
@@ -2822,6 +2823,42 @@ function renderOnlineRoom(room) {
   });
 }
 
+// Persistent Online Reconnect Token & Active Room Session (survives Android Wi-Fi drops & browser refreshes!)
+const ONLINE_TOKEN_KEY = 'cv_online_token_v1';
+const ONLINE_ROOM_KEY = 'cv_online_active_room_v1';
+const onlineClientToken = (() => {
+  try {
+    let tok = localStorage.getItem(ONLINE_TOKEN_KEY);
+    if (!tok) {
+      tok = `cv_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+      localStorage.setItem(ONLINE_TOKEN_KEY, tok);
+    }
+    return tok;
+  } catch {
+    return `cv_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+  }
+})();
+const saveActiveOnlineRoom = (code, name) => {
+  try {
+    if (!code) return;
+    sessionStorage.setItem(ONLINE_ROOM_KEY, JSON.stringify({ code, name: name || 'PILOT', savedAt: Date.now() }));
+  } catch { /* ignore */ }
+};
+const loadActiveOnlineRoom = () => {
+  try {
+    const raw = sessionStorage.getItem(ONLINE_ROOM_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed?.code || Date.now() - (parsed.savedAt || 0) > 2 * 60 * 60 * 1000) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+};
+const clearActiveOnlineRoom = () => {
+  try { sessionStorage.removeItem(ONLINE_ROOM_KEY); } catch { /* ignore */ }
+};
+
 $('btn-create-room').addEventListener('click', () => {
   if (!socket) return;
   sfx.click();
@@ -2830,10 +2867,14 @@ $('btn-create-room').addEventListener('click', () => {
   const name = $('online-name').value.trim() || 'NOVA';
   socket.emit(
     'room:create',
-    { name, maxRounds: 10, boardId: selectedBoardId, auraId: profile.equippedAura, hat: localConfig[0]?.hat || 'CROWN' },
+    { name, maxRounds: 10, boardId: selectedBoardId, auraId: profile.equippedAura, hat: localConfig[0]?.hat || 'CROWN', token: onlineClientToken },
     (res) => {
-      if (res?.ok) renderOnlineRoom(res.room);
-      else $('online-error').textContent = res?.error || 'Could not create room.';
+      if (res?.ok) {
+        saveActiveOnlineRoom(res.room.code, name);
+        renderOnlineRoom(res.room);
+      } else {
+        $('online-error').textContent = res?.error || 'Could not create room.';
+      }
     }
   );
 });
@@ -2849,9 +2890,18 @@ $('btn-join-room').addEventListener('click', () => {
     $('online-error').textContent = 'Enter a 4-character room code.';
     return;
   }
-  socket.emit('room:join', { code, name, auraId: profile.equippedAura, hat: localConfig[0]?.hat || 'CROWN' }, (res) => {
-    if (res?.ok) renderOnlineRoom(res.room);
-    else $('online-error').textContent = res?.error || 'Could not join room.';
+  socket.emit('room:join', { code, name, auraId: profile.equippedAura, hat: localConfig[0]?.hat || 'CROWN', token: onlineClientToken }, (res) => {
+    if (res?.ok) {
+      saveActiveOnlineRoom(res.room.code, name);
+      if (res.rejoined && res.started) {
+        currentRoom = res.room;
+        uiCallbacks.showBanner(`🔄 REJOINING LIVE MATCH ${res.room.code}...`, '#00ff9d');
+      } else {
+        renderOnlineRoom(res.room);
+      }
+    } else {
+      $('online-error').textContent = res?.error || 'Could not join room.';
+    }
   });
 });
 
@@ -2963,6 +3013,7 @@ $('btn-start-online-cup')?.addEventListener('click', () => {
 $('btn-leave-room').addEventListener('click', () => {
   sfx.click();
   if (socket) socket.emit('room:leave');
+  clearActiveOnlineRoom();
   currentRoom = null;
   $('online-waiting').classList.add('hidden');
   $('online-entry').classList.remove('hidden');
@@ -2971,6 +3022,43 @@ $('btn-leave-room').addEventListener('click', () => {
 
 if (socket) {
   socket.on('room:update', (room) => renderOnlineRoom(room));
+
+  socket.on('room:request_sync', ({ targetSocketId }) => {
+    if (!currentRoom || engine.mode !== 'online' || engine.phase === 'IDLE') return;
+    const snap = engine.exportSaveState(true);
+    if (snap) {
+      socket.emit('room:send_sync', { targetSocketId, snapshot: snap });
+    }
+  });
+
+  socket.on('room:player_rejoined', ({ slot, name, socketId, hostId }) => {
+    if (currentRoom && hostId) currentRoom.hostId = hostId;
+    if (engine.mode === 'online' && engine.phase !== 'IDLE') {
+      engine.reclaimHumanPlayer(slot, name, socketId);
+      if (hostId) engine.isHost = socket.id === hostId;
+    }
+    if (activePartyCup?.online) {
+      const p = activePartyCup.roster[slot];
+      if (p) {
+        p.isBot = false;
+        p.socketId = socketId;
+        if (name) p.name = name;
+      }
+      if (hostId) activePartyCup.isHost = socket.id === hostId;
+    }
+  });
+
+  socket.on('room:sync_state', ({ code, hostId, turnTimerSec, room, snapshot }) => {
+    if (!snapshot) return;
+    currentRoom = room || currentRoom;
+    enterGameUI(code);
+    engine.syncOnlineState(snapshot, {
+      isHost: hostId === socket.id,
+      mySocketId: socket.id,
+      turnTimerSec: Number(turnTimerSec) || 0,
+      sendOnlineAction: (payload) => socket.emit('room:action', payload)
+    });
+  });
 
   socket.on('room:chat', ({ sender, hex, text }) => {
     appendLobbyChat(sender, hex, text);
@@ -3937,6 +4025,35 @@ fetch('/api/server-info')
 
 if (socket) {
   socket.on('connect', () => {
+    // Auto-rejoin an active Online Room after a mid-match Android Wi-Fi drop or page refresh!
+    const savedOnline = loadActiveOnlineRoom();
+    if (savedOnline && (!currentRoom || engine.phase === 'IDLE' || engine.mode === 'online')) {
+      socket.emit('room:rejoin', { code: savedOnline.code, token: onlineClientToken, name: savedOnline.name }, (res) => {
+        if (res?.ok) {
+          currentRoom = res.room;
+          if (!res.started) {
+            switchLobbyTab('online');
+            renderOnlineRoom(res.room);
+            uiCallbacks.showBanner(`🔄 RECONNECTED TO ROOM ${res.room.code}!`, '#00ff9d');
+          } else {
+            uiCallbacks.showBanner(`🔄 SYNCING LIVE MATCH ${res.room.code}...`, '#00ff9d');
+          }
+          return;
+        }
+        clearActiveOnlineRoom();
+        if (!currentRoom) {
+          socket.emit('couch:ensure', { boardId: selectedBoardId }, (cRes) => {
+            if (cRes?.ok) {
+              couchRoomCode = cRes.room.code;
+              latestCrowdInfo = cRes.room.crowd || latestCrowdInfo;
+              renderQrModalContent();
+              broadcastTvStateToPhones(engine.getSnapshot());
+            }
+          });
+        }
+      });
+      return;
+    }
     if (!currentRoom) {
       socket.emit('couch:ensure', { boardId: selectedBoardId }, (res) => {
         if (res?.ok) {

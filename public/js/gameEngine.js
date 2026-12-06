@@ -41,13 +41,16 @@ export function clearSavedMatch() {
 
 function createPRNG(seed) {
   let a = seed >>> 0;
-  return function rand() {
+  const rand = function rand() {
     a |= 0;
     a = (a + 0x6d2b79f5) | 0;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+  rand.getState = () => a;
+  rand.setState = (nextA) => { a = nextA >>> 0; };
+  return rand;
 }
 
 export class GameEngine {
@@ -685,8 +688,8 @@ export class GameEngine {
     }
   }
 
-  exportSaveState() {
-    if (this.mode !== 'local' || this.phase === 'IDLE' || this.phase === 'GAME_OVER' || this.players.length === 0) {
+  exportSaveState(allowOnline = false) {
+    if ((!allowOnline && this.mode !== 'local') || this.phase === 'IDLE' || this.phase === 'GAME_OVER' || this.players.length === 0) {
       return null;
     }
     return {
@@ -695,12 +698,15 @@ export class GameEngine {
       boardId: this.board.id,
       boardSize: this.boardSize || 'standard',
       boardSeed: this.boardSeed ?? null,
+      prngState: this.rand?.getState?.() ?? null,
       boardName: this.board.name,
       maxRounds: this.maxRounds,
       round: this.round,
+      phase: this.phase,
       turnIndex: this.turnIndex,
       turnOrder: [...(this.turnOrder || [0, 1, 2, 3])],
       turnOrderPos: this.turnOrderPos || 0,
+      turnTimerSec: this.turnTimerSec || 0,
       showdownInterval: this.showdownInterval,
       aiDifficulty: this.aiDifficulty,
       teamMode: this.teamMode,
@@ -739,15 +745,25 @@ export class GameEngine {
     }
   }
 
-  resumeFromSave(save) {
+  syncOnlineState(save, onlineOpts) {
+    return this.resumeFromSave(save, onlineOpts);
+  }
+
+  resumeFromSave(save, onlineOpts = null) {
     if (!save || !Array.isArray(save.players) || save.players.length === 0) return false;
+    this._clearTurnTimer();
     this.sessionId += 1;
     const sid = this.sessionId;
+    const isOnlineSync = Boolean(onlineOpts);
 
     this.boardSize = save.boardSize || 'standard';
     this.boardSeed = save.boardSeed ?? null;
     this.board = getBoard(save.boardId || 'TROPICAL_LAGOON', this.boardSize, this.boardSeed);
-    this.mode = 'local';
+    this.mode = isOnlineSync ? 'online' : 'local';
+    this.isHost = isOnlineSync ? Boolean(onlineOpts.isHost) : true;
+    this.turnTimerSec = isOnlineSync
+      ? (Number(onlineOpts.turnTimerSec ?? save.turnTimerSec) || 0)
+      : 0;
     this.aiDifficulty = save.aiDifficulty || 'pro';
     this.teamMode = Boolean(save.teamMode);
     this.mutators = {
@@ -758,9 +774,12 @@ export class GameEngine {
       phantomFever: Boolean(save.mutators?.phantomFever),
       jackpotRush: Boolean(save.mutators?.jackpotRush)
     };
-    this.mySocketId = null;
-    this.sendOnlineAction = null;
-    this.rand = createPRNG(Date.now());
+    this.mySocketId = isOnlineSync ? (onlineOpts.mySocketId || null) : null;
+    this.sendOnlineAction = isOnlineSync ? (onlineOpts.sendOnlineAction || null) : null;
+    this.rand = createPRNG(save.boardSeed ?? Date.now());
+    if (Number.isFinite(save.prngState)) {
+      this.rand.setState(save.prngState);
+    }
 
     this.maxRounds = save.maxRounds || 10;
     this.round = save.round || 1;
@@ -848,15 +867,22 @@ export class GameEngine {
     sfx.setMusicMode(this.overdriveActive ? 'overdrive' : 'board');
 
     this.ui.clearLog();
-    this.ui.showBanner(`💾 RESUMED ROUND ${this.round} / ${this.maxRounds}!`, '#00ff9d');
-    sfx.announce(`Match resumed! Round ${this.round}!`);
-    this.ui.log(`💾 Restored saved match on ${this.board.name} (Round ${this.round}/${this.maxRounds}).`, '#00ff9d');
+    if (isOnlineSync) {
+      this.ui.showBanner(`🔄 RECONNECTED · ROUND ${this.round} / ${this.maxRounds}!`, '#00ff9d');
+      this.ui.log(`🔄 Reconnected to Online Match on ${this.board.name} (Round ${this.round}/${this.maxRounds}).`, '#00ff9d');
+    } else {
+      this.ui.showBanner(`💾 RESUMED ROUND ${this.round} / ${this.maxRounds}!`, '#00ff9d');
+      sfx.announce(`Match resumed! Round ${this.round}!`);
+      this.ui.log(`💾 Restored saved match on ${this.board.name} (Round ${this.round}/${this.maxRounds}).`, '#00ff9d');
+    }
 
     // Resume directly without double-charging ult for this turn
     this.scene.setActivePlayer(this.turnIndex);
+    this.scene.setWaitingDice?.(this.turnIndex, this.phase === 'WAIT_ROLL', Boolean(this.mutators?.alwaysDual));
     this.ui.renderState(this.getSnapshot());
     const active = this.getActivePlayer();
-    if (active?.isBot) this._scheduleBotTurn(sid);
+    if (!isOnlineSync && active?.isBot) this._scheduleBotTurn(sid);
+    else if (isOnlineSync && !active?.isBot && this.phase === 'WAIT_ROLL') this._armTurnTimer('WAIT_ROLL', sid);
     return true;
   }
 
@@ -891,6 +917,18 @@ export class GameEngine {
     this.scene.highlightBranches([]);
     this.scene.setCameraMode('menu');
     sfx.setMusicMode('lobby');
+  }
+
+  reclaimHumanPlayer(slot, restoredName, newSocketId) {
+    const p = this.players[slot];
+    if (!p) return;
+    p.isBot = false;
+    p.socketId = newSocketId || null;
+    if (restoredName) p.name = restoredName;
+    sfx.coin();
+    this.ui.showBanner(`🔄 ${p.name} RECONNECTED!`, '#00ff9d');
+    this.ui.log(`🔄 ${p.name} reconnected and reclaimed Pilot #${slot + 1}!`, '#00ff9d');
+    this.ui.renderState(this.getSnapshot());
   }
 
   convertPlayerToBot(slot, leavingName) {
