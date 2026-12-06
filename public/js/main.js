@@ -7,6 +7,7 @@ import { drawQRToCanvas } from './qrcode.js';
 import { ACHIEVEMENTS, COSMETIC_AURAS, getMedalForScore, getRankTitle, loadProfile, recordPartyCupResult, setEquippedAura, toggleFavoriteGame } from './profile.js';
 import { sfx } from './audio.js';
 import { gamepad } from './gamepad.js';
+import { buildVictoryScorecardPayload, shareOrDownloadScorecard } from './scorecard.js';
 
 const NEON_PAINTS = [
   { color: 0xff2a54, hex: '#ff2a54' },
@@ -1468,6 +1469,27 @@ const uiCallbacks = {
       if (lobbyBtn) lobbyBtn.textContent = 'Lobby';
       waitPill?.classList.add('hidden');
     }
+    lastVictoryScorecard = buildVictoryScorecardPayload({
+      isCup: false,
+      online: isOnline,
+      headline: $('victory-headline').textContent,
+      headlineColor: teamStandings && teamStandings.length > 0 ? teamStandings[0].hex : champ.hex,
+      worldName: engine.board?.name || 'Chaos Verse',
+      rounds: engine.maxRounds || 0,
+      isTeamMode: Boolean(teamStandings && teamStandings.length > 0),
+      teamStandings,
+      standings,
+      bonusAwards,
+      superlatives,
+      roundTimeline,
+      xpSummary: careerResult ? xpBanner.textContent : ''
+    });
+    const shareBtn = $('btn-share-scorecard');
+    if (shareBtn) {
+      shareBtn.textContent = '📸 Share PNG';
+      shareBtn.disabled = false;
+    }
+
     sfx.victoryFanfare?.();
     vibrateTouch([50, 35, 85]);
     $('victory-modal').classList.remove('hidden');
@@ -2133,6 +2155,7 @@ document.querySelectorAll('.arcade-filter-btn').forEach((btn) => {
 // ==================== 🏆 5/7/10-GAME PARTY CUP (LOCAL & ONLINE) ====================
 let activePartyCup = null;
 let lastVictoryWasCup = false;
+let lastVictoryScorecard = null;
 let lastCupConfig = { online: false, isHost: true, count: 5, theme: 'ALL' };
 
 function cancelPartyCup() {
@@ -2502,6 +2525,22 @@ function finishPartyCup() {
     if (lobbyBtn) lobbyBtn.textContent = 'Lobby';
     waitPill?.classList.add('hidden');
   }
+  lastVictoryScorecard = buildVictoryScorecardPayload({
+    isCup: true,
+    online: Boolean(cup.online),
+    headline: $('victory-headline').textContent,
+    headlineColor: champ.hex,
+    cupThemeLabel: cup.themeLabel || `${cup.games.length}-Game Cup`,
+    cupGames: cup.games,
+    standings: finalStandings,
+    xpSummary: xpEl && cupCareer ? xpEl.textContent : ''
+  });
+  const shareBtn = $('btn-share-scorecard');
+  if (shareBtn) {
+    shareBtn.textContent = '📸 Share PNG';
+    shareBtn.disabled = false;
+  }
+
   $('victory-modal').classList.remove('hidden');
   broadcastTvStateToPhones(engine.getSnapshot());
 }
@@ -3394,6 +3433,37 @@ $('btn-legend-toggle').addEventListener('click', () => {
 });
 
 $('btn-exit-lobby').addEventListener('click', () => returnToLobby());
+$('btn-share-scorecard')?.addEventListener('click', async () => {
+  if (!lastVictoryScorecard) return;
+  const btn = $('btn-share-scorecard');
+  if (btn.disabled) return;
+  btn.disabled = true;
+  btn.textContent = '⏳ Rendering...';
+  sfx.click();
+  vibrateTouch(18);
+  try {
+    const res = await shareOrDownloadScorecard(lastVictoryScorecard);
+    if (res.method === 'share') {
+      btn.textContent = '✅ Shared!';
+      uiCallbacks.showBanner('📸 SCORECARD SHARED!', '#00e5ff');
+    } else if (res.method === 'download') {
+      btn.textContent = '✅ Saved PNG!';
+      uiCallbacks.showBanner('📸 SCORECARD SAVED!', '#00ff9d');
+    } else {
+      btn.textContent = '📸 Share PNG';
+    }
+  } catch (err) {
+    btn.textContent = '⚠️ Try Again';
+    uiCallbacks.showBanner('⚠️ Could not export PNG', '#ff2a54');
+  } finally {
+    setTimeout(() => {
+      if (btn) {
+        btn.disabled = false;
+        if (btn.textContent !== '📸 Share PNG') btn.textContent = '📸 Share PNG';
+      }
+    }, 2200);
+  }
+});
 $('btn-victory-lobby').addEventListener('click', () => {
   const isOnlineVictory = Boolean(currentRoom && socket && (engine.mode === 'online' || (lastVictoryWasCup && lastCupConfig.online)));
   const isRoomHost = isOnlineVictory && (currentRoom.hostId === socket.id || engine.isHost || lastCupConfig.isHost);
@@ -3637,10 +3707,11 @@ gamepad.onEvent((evt) => {
     return;
   }
 
-  // Victory screen quick replay / Next World / lobby (Board Match or Party Cup, Local & Online!)
+  // Victory screen quick replay / Next World / Share PNG / lobby (Board Match or Party Cup, Local & Online!)
   if (engine.phase === 'GAME_OVER' || !$('victory-modal')?.classList.contains('hidden')) {
     if (evt.button === 'A' && !$('btn-play-again')?.classList.contains('hidden')) $('btn-play-again').click();
     else if (evt.button === 'Y' && !$('btn-play-random-world')?.classList.contains('hidden')) $('btn-play-random-world').click();
+    else if (evt.button === 'X' && !$('btn-share-scorecard')?.classList.contains('hidden')) $('btn-share-scorecard').click();
     else if (evt.button === 'B') $('btn-victory-lobby')?.click();
     return;
   }
