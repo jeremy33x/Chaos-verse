@@ -361,6 +361,7 @@ export class ChaosScene {
     this.shockwaves = [];
     this.diceMeshes = [];
     this.diceMaterials = null;
+    this._confettiGeo = new THREE.PlaneGeometry(0.34, 0.14);
     this.tilePickTargets = [];
     this.raycaster = new THREE.Raycaster();
     this.ndcPointer = new THREE.Vector2();
@@ -3148,17 +3149,69 @@ export class ChaosScene {
           });
         },
         done: () => {
+          const totalVal = values.reduce((a, b) => a + b, 0);
           cubes.forEach(({ cube, val }) => {
             cube.rotation.copy(DICE_FACE_EULER[val] || DICE_FACE_EULER[1]);
             cube.scale.setScalar(1.08);
             this._spawnBurstAt(cube.position, 0xffe600, 14);
           });
+          if (totalVal >= 10 || (values.length === 1 && totalVal === 6)) {
+            this.spawnConfetti3D(new THREE.Vector3(anchor.x, anchor.y + 3.4, anchor.z), 36);
+          }
           resolve();
         }
       });
     });
 
     setTimeout(() => this._clearDice3D(), 880);
+  }
+
+  // Tumbling Multi-Color Metallic 3D Ribbon Confetti (Mario Party / Fall Guys celebration feel!)
+  spawnConfetti3D(posOrTileId, count = 48) {
+    let origin = null;
+    if (typeof posOrTileId === 'number') {
+      const tile = this.board?.tiles?.[posOrTileId];
+      if (tile) origin = new THREE.Vector3(tile.x, (tile.y || 0) + 1.8, tile.z);
+    } else if (posOrTileId && typeof posOrTileId.x === 'number') {
+      origin = new THREE.Vector3(posOrTileId.x, posOrTileId.y, posOrTileId.z);
+    }
+    if (!origin) return;
+
+    const palette = [0xffe600, 0x00e5ff, 0xff2a54, 0x00ff9d, 0xc084fc, 0xff8c00, 0xffffff];
+    const safeCount = Math.min(80, Math.max(8, count));
+    for (let i = 0; i < safeCount; i++) {
+      const col = palette[i % palette.length];
+      const mat = new THREE.MeshBasicMaterial({
+        color: col,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 1
+      });
+      const mesh = new THREE.Mesh(this._confettiGeo, mat);
+      mesh.position.set(
+        origin.x + (Math.random() - 0.5) * 0.9,
+        origin.y + Math.random() * 0.6,
+        origin.z + (Math.random() - 0.5) * 0.9
+      );
+      mesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+      this.scene.add(mesh);
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 2.4 + Math.random() * 5.2;
+      this.particles.push({
+        mesh,
+        mat,
+        isConfetti: true,
+        vx: Math.cos(ang) * spd,
+        vy: 5.5 + Math.random() * 5.8,
+        vz: Math.sin(ang) * spd,
+        rx: (Math.random() - 0.5) * 14,
+        ry: (Math.random() - 0.5) * 14,
+        rz: (Math.random() - 0.5) * 12,
+        swayPhase: Math.random() * Math.PI * 2,
+        life: 0,
+        maxLife: 1.55 + Math.random() * 0.85
+      });
+    }
   }
 
   _clearDice3D() {
@@ -7117,13 +7170,26 @@ export class ChaosScene {
         this.particles.splice(i, 1);
         continue;
       }
-      p.vy -= 9.8 * dt;
-      p.mesh.position.x += p.vx * dt;
-      p.mesh.position.y += p.vy * dt;
-      p.mesh.position.z += p.vz * dt;
-      p.mesh.rotation.x += 5 * dt;
-      p.mesh.rotation.y += 5 * dt;
-      p.mat.opacity = 1 - p.life / p.maxLife;
+      if (p.isConfetti) {
+        p.vy -= 5.2 * dt;
+        p.vx *= Math.pow(0.45, dt);
+        p.vz *= Math.pow(0.45, dt);
+        p.mesh.position.x += (p.vx + Math.sin(elapsed * 6.5 + p.swayPhase) * 1.45) * dt;
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.z += (p.vz + Math.cos(elapsed * 5.8 + p.swayPhase) * 1.45) * dt;
+        p.mesh.rotation.x += p.rx * dt;
+        p.mesh.rotation.y += p.ry * dt;
+        p.mesh.rotation.z += p.rz * dt;
+        p.mat.opacity = p.life > p.maxLife * 0.65 ? Math.max(0, 1 - (p.life - p.maxLife * 0.65) / (p.maxLife * 0.35)) : 1;
+      } else {
+        p.vy -= 9.8 * dt;
+        p.mesh.position.x += p.vx * dt;
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.z += p.vz * dt;
+        p.mesh.rotation.x += 5 * dt;
+        p.mesh.rotation.y += 5 * dt;
+        p.mat.opacity = 1 - p.life / p.maxLife;
+      }
     }
 
     for (let i = this.floatingSprites.length - 1; i >= 0; i--) {

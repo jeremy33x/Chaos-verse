@@ -2208,7 +2208,9 @@ export class ArcadeMinigameController {
         if (roundWinner && winPv) {
           const wp = winPv.group.position;
           winPv.poseMode = 'celebrate';
+          sfx.crowdCheer?.(0.85);
           this.scene.spawn3DBurst({ x: wp.x, y: Math.max(1.2, wp.y + 1.4), z: wp.z }, 0xffe600, 32);
+          this.scene.spawnConfetti3D?.({ x: wp.x, y: Math.max(1.8, wp.y + 1.8), z: wp.z }, 32);
           this.scene.spawn3DShockwave({ x: wp.x, y: Math.max(0.2, wp.y), z: wp.z }, roundWinner.hex);
           this._spawnPopup(wp.x, Math.max(2.6, wp.y + 2.6), wp.z, `🏆 R${finishedRound}: ${roundWinner.name}!`, '#ffe600');
         }
@@ -2293,7 +2295,10 @@ export class ArcadeMinigameController {
       const wp = winnerPv.group.position;
       const baseY = wp.y;
       winnerPv.poseMode = 'celebrate';
+      sfx.crowdCheer?.(1.1);
+      sfx.crowdApplause?.(1.25);
       this.scene.spawn3DBurst({ x: wp.x, y: Math.max(1.2, baseY + 1.5), z: wp.z }, 0xffe600, 44);
+      this.scene.spawnConfetti3D?.({ x: wp.x, y: Math.max(2.0, baseY + 2.0), z: wp.z }, 54);
       this.scene.spawn3DShockwave({ x: wp.x, y: Math.max(0.2, baseY), z: wp.z }, topWinner.hex);
       this._spawnPopup(wp.x, Math.max(2.8, baseY + 2.8), wp.z, `🏆 ${topWinner.name} WINS!`, '#ffe600');
 

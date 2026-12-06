@@ -1437,6 +1437,7 @@ export class GameEngine {
         player.stars += 1;
         player.stats.shrineHeists = (player.stats.shrineHeists || 0) + 1;
         sfx.star();
+        sfx.crowdGasp?.();
         this.scene.updateLeaderCrown?.(this.players);
         this.scene.spawnFloatingText(target.tileId, '👻 -1 ★ HEIST!', '#a855f7', target.id);
         this.scene.spawnFloatingText(player.tileId, '👻 +1 ★ HEIST!', '#ffe600', player.id);
@@ -2408,9 +2409,11 @@ export class GameEngine {
       player.stats.starsBought += 1;
       const oldStarTileId = activeStarTile;
       sfx.star();
+      sfx.crowdCheer?.(1.15);
       this.scene.spawnFluxOrbs?.(oldStarTileId, 12);
       this.scene.triggerShake(0.38, 0.35);
       this.scene.spawnBurst(oldStarTileId, 0xffe600, 42);
+      this.scene.spawnConfetti3D?.(oldStarTileId, 56);
       this.scene.spawnFloatingText(oldStarTileId, '★ CHAOS STAR! ★', '#ffe600', player.id);
       this.scene.updateLeaderCrown?.(this.players);
       this.ui.showBanner(`★ ${player.name} CAPTURED A CHAOS STAR! ★`, '#ffe600');
@@ -2600,6 +2603,7 @@ export class GameEngine {
       player.stats.trapsHit += 1;
       const armorTag = player.shape === 'titan' ? ' (🛡️ Fortified Hull)' : '';
       this.ui.showBanner(`💥 EMP MINE DETONATED! -${loss}⚡${armorTag}`, '#ff2a54');
+      sfx.crowdGasp?.();
       this._maybeBotEmote(player, '💀', 0.8);
       this.ui.log(`${player.name} triggered ${owner?.name || 'an'} EMP Mine (-${loss}⚡${armorTag})!`, '#ff2a54');
       await this.scene.playHazardHitCutscene?.(player.id, this.hostFastForward ? 3.2 : 1.0);
@@ -2876,7 +2880,9 @@ export class GameEngine {
     winner.stats.duelsWon += 1;
     this._chargeUlt(winner, isOverdriveDuel ? 35 : 20);
     sfx.bonus();
+    sfx.crowdCheer?.(0.95);
     this.scene.spawnShockwave(winner.tileId, winner.hex);
+    this.scene.spawnConfetti3D?.(winner.tileId, 34);
     this.scene.spawnFloatingText(winner.tileId, `⚔️ WON +${stolen}⚡`, '#ffe600', winner.id);
     this.ui.log(`⚔️ ${winner.name} defeated ${loser.name} and claimed ${stolen}⚡!`, winner.hex);
     this.ui.renderState(this.getSnapshot());
@@ -2914,6 +2920,8 @@ export class GameEngine {
         this._chargeUlt(player, 20);
         player.stats.vaultsCracked = (player.stats.vaultsCracked || 0) + 1;
         sfx.bankJackpot?.();
+        sfx.crowdCheer?.(1.1);
+        this.scene.spawnConfetti3D?.(tile.id, 52);
         this.scene.updateBankJackpot?.(this.bankJackpot);
         this.ui.showBanner(`🏦 VAULT JACKPOT! ${player.name} WON +${payout}⚡!`, '#facc15');
         this.ui.hostSpeak?.(

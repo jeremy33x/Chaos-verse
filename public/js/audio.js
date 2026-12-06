@@ -1045,7 +1045,116 @@ class SoundEngine {
     this._tone(987.77, 0.16, 'sawtooth', 0.12, 0, 1480);
   }
 
+  // ==================== LIVE STADIUM CROWD ROARS, GASPS & APPLAUSE ====================
+  crowdCheer(intensity = 1.0) {
+    const ctx = this._ensureCtx();
+    if (!ctx || (this.sfxVol ?? 1.0) <= 0.005) return;
+    const noiseBuf = this._getPinkNoiseBuffer();
+    if (!noiseBuf) return;
+
+    const now = ctx.currentTime;
+    const dest = this._getSfxDest();
+    const dur = 1.15 + Math.min(0.65, intensity * 0.35);
+
+    // Dual vocal-band formant roar (crowd "YEEEAAAH!!" swell)
+    [
+      { fStart: 520, fPeak: 820, q: 1.9, gain: 0.72 * intensity },
+      { fStart: 1280, fPeak: 1920, q: 2.4, gain: 0.48 * intensity }
+    ].forEach((band) => {
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuf;
+      src.loop = true;
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.value = band.q;
+      bp.frequency.setValueAtTime(band.fStart, now);
+      bp.frequency.exponentialRampToValueAtTime(band.fPeak, now + 0.32);
+      bp.frequency.exponentialRampToValueAtTime(band.fStart * 1.12, now + dur);
+
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, now);
+      env.gain.linearRampToValueAtTime(Math.min(1.1, band.gain), now + 0.2);
+      env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+      src.connect(bp);
+      bp.connect(env);
+      env.connect(dest);
+      src.start(now, Math.random() * 1.2);
+      src.stop(now + dur + 0.04);
+    });
+  }
+
+  crowdGasp() {
+    const ctx = this._ensureCtx();
+    if (!ctx || (this.sfxVol ?? 1.0) <= 0.005) return;
+    const noiseBuf = this._getPinkNoiseBuffer();
+    if (!noiseBuf) return;
+
+    const now = ctx.currentTime;
+    const dest = this._getSfxDest();
+    const dur = 0.78;
+
+    // Classic Mario Party stadium "OOOOH!!" downward crowd gasp
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+    src.loop = true;
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 3.2;
+    bp.frequency.setValueAtTime(1080, now);
+    bp.frequency.exponentialRampToValueAtTime(490, now + dur);
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(0.82, now + 0.11);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+    src.connect(bp);
+    bp.connect(env);
+    env.connect(dest);
+    src.start(now, Math.random() * 1.5);
+    src.stop(now + dur + 0.04);
+  }
+
+  crowdApplause(durationSec = 1.25) {
+    const ctx = this._ensureCtx();
+    if (!ctx || (this.sfxVol ?? 1.0) <= 0.005) return;
+    const noiseBuf = this._getPinkNoiseBuffer();
+    if (!noiseBuf) return;
+
+    const now = ctx.currentTime;
+    const dest = this._getSfxDest();
+    const claps = Math.max(10, Math.min(20, Math.round(durationSec * 14)));
+
+    for (let i = 0; i < claps; i++) {
+      const t0 = now + (i / claps) * durationSec + Math.random() * 0.045;
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuf;
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1400 + Math.random() * 1200, t0);
+      bp.Q.value = 2.2;
+
+      const fade = 1 - (i / claps) * 0.55;
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, t0);
+      env.gain.linearRampToValueAtTime(0.42 * fade, t0 + 0.008);
+      env.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.075);
+
+      src.connect(bp);
+      bp.connect(env);
+      env.connect(dest);
+      src.start(t0, Math.random() * 1.5);
+      src.stop(t0 + 0.09);
+    }
+  }
+
   victory() {
+    this.crowdCheer(1.15);
+    this.crowdApplause(1.5);
     const chord = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98, 2093];
     chord.forEach((f, i) => {
       this._tone(f, 0.5, 'triangle', 0.12, i * 0.08);

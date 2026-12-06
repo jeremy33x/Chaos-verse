@@ -1798,6 +1798,7 @@ $('btn-guide-tiles')?.addEventListener('click', () => { sfx.click(); switchGuide
 $('btn-guide-controls')?.addEventListener('click', () => { sfx.click(); switchGuideTab('controls'); });
 
 function enterGameUI(roomCode = null) {
+  $('title-screen')?.classList.add('hidden');
   $('lobby-screen').classList.add('hidden');
   $('career-modal').classList.add('hidden');
   $('victory-modal').classList.add('hidden');
@@ -2044,6 +2045,34 @@ function switchLobbyTab(tabName) {
     $(`panel-${t}`).classList.toggle('hidden', t !== tabName);
   });
 }
+
+let titleWelcomeSpoken = false;
+function enterLobbyFromTitle(tabName = 'local', openCareer = false) {
+  sfx.unlock();
+  sfx.click();
+  vibrateTouch(18);
+  $('title-screen')?.classList.add('hidden');
+  $('lobby-screen')?.classList.remove('hidden');
+  switchLobbyTab(tabName);
+  if (openCareer) {
+    renderCareerUI();
+    $('career-modal')?.classList.remove('hidden');
+  }
+  if (!titleWelcomeSpoken) {
+    titleWelcomeSpoken = true;
+    uiCallbacks.hostSpeak('WELCOME TO CHAOS VERSE! Pick a world or jump straight into 80 3D mini-games!', 'hype', 4200, 'welcome');
+  }
+}
+
+$('btn-title-local')?.addEventListener('click', () => enterLobbyFromTitle('local'));
+$('btn-title-online')?.addEventListener('click', () => enterLobbyFromTitle('online'));
+$('btn-title-arcade')?.addEventListener('click', () => enterLobbyFromTitle('arcade'));
+$('btn-title-career')?.addEventListener('click', () => enterLobbyFromTitle('local', true));
+$('btn-back-title')?.addEventListener('click', () => {
+  sfx.click();
+  $('lobby-screen')?.classList.add('hidden');
+  $('title-screen')?.classList.remove('hidden');
+});
 
 $('tab-local').addEventListener('click', () => switchLobbyTab('local'));
 $('tab-online').addEventListener('click', () => switchLobbyTab('online'));
@@ -3707,6 +3736,14 @@ gamepad.onEvent((evt) => {
   if (evt.type !== 'press') return;
   sfx.unlock();
 
+  // Cinematic Console Title Screen quick-enter on Xbox Gamepad!
+  if (!$('title-screen')?.classList.contains('hidden')) {
+    if (evt.button === 'A' || evt.button === 'MENU') $('btn-title-local')?.click();
+    else if (evt.button === 'X') $('btn-title-arcade')?.click();
+    else if (evt.button === 'Y') $('btn-title-online')?.click();
+    return;
+  }
+
   // Head-to-Head Cyber Duel Strike on Xbox A / RT!
   if (duelUI.active) {
     if (evt.button === 'A' || evt.button === 'RT') duelUI.strike();
@@ -4511,6 +4548,8 @@ refreshLobbyPreview(selectedBoardId);
   const joinParam = new URLSearchParams(window.location.search).get('join');
   const cleanJoin = String(joinParam || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
   if (cleanJoin.length === 4) {
+    $('title-screen')?.classList.add('hidden');
+    $('lobby-screen')?.classList.remove('hidden');
     switchLobbyTab('online');
     if ($('join-code-input')) $('join-code-input').value = cleanJoin;
     uiCallbacks.showBanner(`🌐 ROOM INVITE ${cleanJoin} READY — TAP JOIN!`, '#00e5ff');

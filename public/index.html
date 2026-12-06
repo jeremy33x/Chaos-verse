@@ -24,11 +24,51 @@
   <div id="canvas-container"></div>
 
   <div id="ui-root">
+    <!-- ==================== CINEMATIC CONSOLE TITLE SCREEN ==================== -->
+    <div id="title-screen" class="title-screen interactive">
+      <div class="title-hero-top">
+        <div class="title-kicker">★ MULTIVERSE 3D PARTY EDITION ★</div>
+        <h1 class="title-logo">CHAOS VERSE</h1>
+        <div class="title-sub-pills">
+          <span>🌍 8 3D WORLDS</span>
+          <span>🤖 7 HEROES</span>
+          <span>🎮 80 MINI-GAMES</span>
+          <span>📱 QR PHONES &amp; XBOX PAD</span>
+        </div>
+      </div>
+
+      <div class="title-menu-dock">
+        <button class="title-mode-btn primary" id="btn-title-local">
+          <span class="tm-icon">🎲</span>
+          <span class="tm-label">LOCAL PARTY</span>
+          <span class="tm-sub">Couch · Solo vs Bots · 2v2</span>
+        </button>
+        <button class="title-mode-btn cyan" id="btn-title-online">
+          <span class="tm-icon">🌐</span>
+          <span class="tm-label">ONLINE ROOM</span>
+          <span class="tm-sub">Play Friends · Invite Links</span>
+        </button>
+        <button class="title-mode-btn gold" id="btn-title-arcade">
+          <span class="tm-icon">🕹️</span>
+          <span class="tm-label">80-GAME ARCADE</span>
+          <span class="tm-sub">Quick-Play · Best-of-3 · Cups</span>
+        </button>
+        <button class="title-mode-btn emerald" id="btn-title-career">
+          <span class="tm-icon">🏆</span>
+          <span class="tm-label">CAREER &amp; STATS</span>
+          <span class="tm-sub">Ranks · Auras · Hall of Fame</span>
+        </button>
+      </div>
+    </div>
+
     <!-- ==================== LOBBY / START SCREEN ==================== -->
-    <div id="lobby-screen">
+    <div id="lobby-screen" class="hidden">
       <div class="lobby-card interactive">
         <div class="lobby-header-row">
-          <div class="brand-pill" id="gamepad-lobby-pill" style="margin-bottom: 0;">8 Worlds · 80 Party Mini-Games</div>
+          <div style="display:flex; align-items:center; gap:6px; min-width:0;">
+            <button class="career-pill" id="btn-back-title" title="Back to Title Screen" style="border-color:rgba(255,255,255,0.24); color:#e2e8f0; background:rgba(255,255,255,0.08);">← Menu</button>
+            <div class="brand-pill" id="gamepad-lobby-pill" style="margin-bottom: 0;">8 Worlds · 80 Party Mini-Games</div>
+          </div>
           <div style="display:flex; gap:6px;">
             <button class="career-pill hidden" id="btn-install-pwa" title="Install Chaos Verse App to Home Screen" style="border-color:rgba(0,255,157,0.55); color:var(--emerald); background:rgba(0,255,157,0.14);">📲 Install</button>
             <button class="career-pill" id="btn-open-qr" style="border-color:rgba(0,229,255,0.45); color:var(--cyan); background:rgba(0,229,255,0.1);">📱 QR</button>
