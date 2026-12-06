@@ -4,7 +4,7 @@ import { clearSavedMatch, GameEngine, loadSavedMatch } from './gameEngine.js';
 import { ArcadeMinigameController, MINIGAME_ROSTER } from './minigames.js';
 import { TacticalMinimap } from './minimap.js';
 import { drawQRToCanvas } from './qrcode.js';
-import { ACHIEVEMENTS, COSMETIC_AURAS, getMedalForScore, getRankTitle, loadProfile, recordPartyCupResult, setEquippedAura } from './profile.js';
+import { ACHIEVEMENTS, COSMETIC_AURAS, getMedalForScore, getRankTitle, loadProfile, recordPartyCupResult, setEquippedAura, toggleFavoriteGame } from './profile.js';
 import { sfx } from './audio.js';
 import { gamepad } from './gamepad.js';
 
@@ -1273,7 +1273,7 @@ const uiCallbacks = {
     if (engine.phase !== 'IDLE') $('game-hud').classList.remove('hidden');
   },
 
-  showVictoryModal(standings, bonusAwards = [], careerResult = null, superlatives = [], teamStandings = null) {
+  showVictoryModal(standings, bonusAwards = [], careerResult = null, superlatives = [], teamStandings = null, roundTimeline = []) {
     lastVictoryWasCup = false;
     const champ = standings[0];
     if (teamStandings && teamStandings.length > 0) {
@@ -1342,21 +1342,80 @@ const uiCallbacks = {
     }
 
     const supBox = $('victory-superlatives-box');
-    if (superlatives && superlatives.length > 0) {
-      supBox.classList.remove('hidden');
-      supBox.innerHTML =
-        `<div style="font-size:10.5px; font-weight:900; letter-spacing:1.2px; color:var(--cyan); text-transform:uppercase; margin-bottom:2px;">📊 Match Highlights &amp; Superlatives</div>` +
-        superlatives
-          .map(
-            (s) => `
+    if (supBox) {
+      if (superlatives && superlatives.length > 0) {
+        supBox.classList.remove('hidden');
+        supBox.innerHTML =
+          `<div style="font-size:10.5px; font-weight:900; letter-spacing:1.2px; color:var(--cyan); text-transform:uppercase; margin-bottom:2px;">📊 Match Highlights &amp; Superlatives</div>` +
+          superlatives
+            .map(
+              (s) => `
           <div class="bonus-row">
             <span>${s.icon} ${s.label}</span>
             <span style="color:${s.winner.hex}">${s.winner.name} <span style="color:var(--muted); font-weight:600;">(${s.value})</span></span>
           </div>`
-          )
+            )
+            .join('');
+      } else {
+        supBox.classList.add('hidden');
+      }
+    }
+
+    // 📈 Mario Party-Style Round-by-Round Star Race Comeback Chart!
+    const chartBox = $('victory-chart-box');
+    if (chartBox) {
+      if (Array.isArray(roundTimeline) && roundTimeline.length >= 2) {
+        const W = 440;
+        const H = 104;
+        const padL = 24;
+        const padR = 14;
+        const padT = 12;
+        const padB = 20;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+        const vals = roundTimeline.flatMap((pt) => pt.scores.map((s) => s.stars + Math.min(0.85, (s.flux || 0) / 80)));
+        const maxY = Math.max(2, Math.ceil(Math.max(...vals, 1)));
+        const xAt = (i) => padL + (roundTimeline.length > 1 ? (i / (roundTimeline.length - 1)) * plotW : plotW / 2);
+        const yAt = (v) => padT + plotH - (Math.min(maxY, Math.max(0, v)) / maxY) * plotH;
+
+        const gridLines = [0, Math.round(maxY / 2), maxY]
+          .filter((v, idx, arr) => arr.indexOf(v) === idx)
+          .map((v) => {
+            const y = yAt(v).toFixed(1);
+            return `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="rgba(255,255,255,0.1)" stroke-dasharray="3 3" /><text x="${padL - 5}" y="${Number(y) + 3}" fill="rgba(255,255,255,0.45)" font-size="8.5" text-anchor="end">★${v}</text>`;
+          })
           .join('');
-    } else {
-      supBox.classList.add('hidden');
+
+        const xLabels = roundTimeline
+          .map((pt, i) => {
+            const show = i === 0 || i === roundTimeline.length - 1 || roundTimeline.length <= 8 || i % Math.ceil(roundTimeline.length / 6) === 0;
+            if (!show) return '';
+            return `<text x="${xAt(i).toFixed(1)}" y="${H - 4}" fill="rgba(255,255,255,0.52)" font-size="8.5" text-anchor="middle">${pt.label}</text>`;
+          })
+          .join('');
+
+        const pilotSeries = (roundTimeline[0]?.scores || []).map((meta) => {
+          const pts = roundTimeline.map((pt, i) => {
+            const sc = pt.scores.find((s) => s.id === meta.id) || { stars: 0, flux: 0 };
+            const yVal = sc.stars + Math.min(0.85, (sc.flux || 0) / 80);
+            return `${xAt(i).toFixed(1)},${yAt(yVal).toFixed(1)}`;
+          });
+          const last = pts[pts.length - 1]?.split(',') || ['0', '0'];
+          return `<polyline fill="none" stroke="${meta.hex}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" points="${pts.join(' ')}" /><circle cx="${last[0]}" cy="${last[1]}" r="3.6" fill="${meta.hex}" stroke="#fff" stroke-width="1" />`;
+        }).join('');
+
+        const legendHtml = (roundTimeline[roundTimeline.length - 1]?.scores || [])
+          .map((s) => `<span style="color:${s.hex};">● ${s.name} (★${s.stars})</span>`)
+          .join('');
+
+        chartBox.innerHTML =
+          `<div style="font-size:10.5px; font-weight:900; letter-spacing:1.2px; color:var(--gold); text-transform:uppercase; margin-bottom:4px;">📈 Star Race Comeback Timeline</div>` +
+          `<svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block;">${gridLines}${xLabels}${pilotSeries}</svg>` +
+          `<div class="victory-chart-legend">${legendHtml}</div>`;
+        chartBox.classList.remove('hidden');
+      } else {
+        chartBox.classList.add('hidden');
+      }
     }
 
     const medals = ['👑', '🥈', '🥉', '4️⃣'];
@@ -1861,8 +1920,12 @@ function launchPracticeMinigame(gameId) {
 }
 
 let activeArcadeCategory = 'ALL';
-function matchesArcadeCat(g, cat) {
+function matchesArcadeCat(g, cat, favSet = null) {
   if (cat === 'ALL') return true;
+  if (cat === 'FAVS') {
+    const set = favSet || new Set(loadProfile()?.favoriteGames || []);
+    return set.has(g.id);
+  }
   const b = (g.badge || '').toUpperCase();
   if (cat === 'BOSS') return /1V3|BOSS/.test(b);
   if (cat === 'COOP') return /2V2|CO-OP/.test(b);
@@ -1879,6 +1942,9 @@ let arcadeNeedGoldOnly = false;
 function renderArcadeRoster() {
   profile = loadProfile();
   const bests = profile.arcadeBest || {};
+  const favSet = new Set(profile.favoriteGames || []);
+  const favBtn = $('btn-arcade-favs');
+  if (favBtn) favBtn.textContent = `⭐ Favs (${favSet.size})`;
   const goldCount = MINIGAME_ROSTER.filter((g) => (bests[g.id] || 0) >= 90).length;
   const goldProg = $('arcade-gold-progress');
   if (goldProg) goldProg.textContent = `🥇 ${goldCount}/${MINIGAME_ROSTER.length}`;
@@ -1886,7 +1952,7 @@ function renderArcadeRoster() {
   const grid = $('arcade-roster-grid');
   const q = arcadeSearchQuery.trim().toLowerCase();
   const list = MINIGAME_ROSTER.filter((g) => {
-    if (!matchesArcadeCat(g, activeArcadeCategory)) return false;
+    if (!matchesArcadeCat(g, activeArcadeCategory, favSet)) return false;
     if (arcadeNeedGoldOnly && (bests[g.id] || 0) >= 90) return false;
     if (q) {
       const hay = `${g.title} ${g.shortName} ${g.subtitle} ${g.badge}`.toLowerCase();
@@ -1896,7 +1962,11 @@ function renderArcadeRoster() {
   });
 
   if (list.length === 0) {
-    grid.innerHTML = `<div style="grid-column:1 / -1; text-align:center; padding:18px 10px; color:var(--muted); font-size:12.5px;">No mini-games match your filter — try clearing the search box!</div>`;
+    const emptyMsg =
+      activeArcadeCategory === 'FAVS' && favSet.size === 0
+        ? 'No favorite mini-games yet — tap the ☆ star on any game card to build your custom Favorites Cup playlist!'
+        : 'No mini-games match your filter — try clearing the search box!';
+    grid.innerHTML = `<div style="grid-column:1 / -1; text-align:center; padding:18px 10px; color:var(--muted); font-size:12.5px;">${emptyMsg}</div>`;
     return;
   }
 
@@ -1904,15 +1974,34 @@ function renderArcadeRoster() {
     const best = bests[g.id] || 0;
     const medal = getMedalForScore(best);
     const bestLabel = best > 0 ? `${medal ? medal.icon : ''} BEST ${best}` : g.badge;
+    const isFav = favSet.has(g.id);
     return `
     <button class="arcade-card" style="--game-color:${g.color}" data-game-id="${g.id}">
       <div class="arcade-card-top">
         <span style="color:${g.color}">${g.icon} ${g.shortName}</span>
-        <span class="arcade-card-badge" style="${medal ? `color:${medal.color}; border:1px solid ${medal.color}55;` : ''}">${bestLabel}</span>
+        <span style="display:flex; align-items:center; gap:5px;">
+          <span class="arcade-card-badge" style="${medal ? `color:${medal.color}; border:1px solid ${medal.color}55;` : ''}">${bestLabel}</span>
+          <span class="arcade-fav-btn ${isFav ? 'fav' : ''}" role="button" tabindex="0" data-fav-id="${g.id}" title="${isFav ? 'Remove from Favorites' : 'Add to Favorites Cup Playlist'}">${isFav ? '★' : '☆'}</span>
+        </span>
       </div>
       <div class="arcade-card-desc">${g.subtitle}</div>
     </button>`;
   }).join('');
+
+  grid.querySelectorAll('.arcade-fav-btn').forEach((star) => {
+    const onFav = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      sfx.click();
+      vibrateTouch(14);
+      profile = toggleFavoriteGame(star.dataset.favId);
+      renderArcadeRoster();
+    };
+    star.addEventListener('click', onFav);
+    star.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') onFav(e);
+    });
+  });
 
   grid.querySelectorAll('.arcade-card').forEach((btn) => {
     btn.addEventListener('click', () => launchPracticeMinigame(btn.dataset.gameId));
@@ -1991,6 +2080,7 @@ function pickBalancedCupLineup(count = 5, theme = 'ALL') {
 
 const CUP_THEME_LABELS = {
   ALL: '🌟 ALL-STAR CUP',
+  FAVS: '⭐ FAVORITES CUP',
   BOSS: '👑 1v3 BOSS CUP',
   COOP: '🤝 2v2 CO-OP CUP',
   BATTLE: '⚔️ BATTLE CUP',
@@ -2272,6 +2362,7 @@ function finishPartyCup() {
   }
   $('victory-team-box')?.classList.add('hidden');
   $('victory-superlatives-box')?.classList.add('hidden');
+  $('victory-chart-box')?.classList.add('hidden');
 
   const bonusBox = $('victory-bonus-box');
   if (bonusBox) {

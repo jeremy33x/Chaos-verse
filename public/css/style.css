@@ -2650,6 +2650,42 @@ body.cutscene-active .host-broadcast-bar {
   transform: translateY(-2px);
 }
 
+/* Favorite Mini-Game Star Button on Arcade Cards & Victory Star-Race Chart */
+.arcade-fav-btn {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.55);
+  border-radius: 999px;
+  padding: 2px 7px;
+  font-size: 12px;
+  line-height: 1.1;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.arcade-fav-btn:hover {
+  transform: scale(1.14);
+  border-color: rgba(255, 230, 0, 0.65);
+  color: var(--gold);
+}
+
+.arcade-fav-btn.fav {
+  border-color: rgba(255, 230, 0, 0.78);
+  background: rgba(255, 230, 0, 0.18);
+  color: var(--gold);
+  box-shadow: 0 0 10px rgba(255, 230, 0, 0.28);
+}
+
+.victory-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
 @media (max-height: 520px) {
   .touch-mg-pad {
     height: 46vh;

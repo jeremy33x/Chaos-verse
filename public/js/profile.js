@@ -116,6 +116,7 @@ function defaultProfile() {
     level: 1,
     equippedAura: 'DEFAULT',
     arcadeBest: {},
+    favoriteGames: [],
     worldRecords: {},
     matchHistory: [],
     worldsPlayed: [],
@@ -188,6 +189,17 @@ export function setEquippedAura(auraId) {
     profile.equippedAura = auraId;
     saveProfile(profile);
   }
+  return profile;
+}
+
+export function toggleFavoriteGame(gameId) {
+  if (!gameId) return loadProfile();
+  const profile = loadProfile();
+  if (!Array.isArray(profile.favoriteGames)) profile.favoriteGames = [];
+  const idx = profile.favoriteGames.indexOf(gameId);
+  if (idx >= 0) profile.favoriteGames.splice(idx, 1);
+  else profile.favoriteGames.push(gameId);
+  saveProfile(profile);
   return profile;
 }
 

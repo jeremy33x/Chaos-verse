@@ -139,6 +139,7 @@
             </select>
             <select id="cup-theme-select" class="chassis-select" style="flex:1;" title="Cup Playlist Theme">
               <option value="ALL" selected>🌟 All-Star Cup</option>
+              <option value="FAVS">⭐ Favorites Cup</option>
               <option value="BOSS">👑 1v3 Boss Cup</option>
               <option value="COOP">🤝 2v2 Co-Op Cup</option>
               <option value="BATTLE">⚔️ Battle Cup</option>
@@ -158,6 +159,7 @@
           </div>
           <div id="arcade-filter-bar" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
             <button class="btn-secondary arcade-filter-btn active" data-cat="ALL" style="padding:4px 10px; font-size:11px; border-color:var(--cyan); color:var(--cyan);">All (75)</button>
+            <button class="btn-secondary arcade-filter-btn" data-cat="FAVS" id="btn-arcade-favs" style="padding:4px 10px; font-size:11px;">⭐ Favs (0)</button>
             <button class="btn-secondary arcade-filter-btn" data-cat="BOSS" style="padding:4px 10px; font-size:11px;">👑 1v3 Boss (6)</button>
             <button class="btn-secondary arcade-filter-btn" data-cat="COOP" style="padding:4px 10px; font-size:11px;">🤝 2v2 Co-Op (5)</button>
             <button class="btn-secondary arcade-filter-btn" data-cat="BATTLE" style="padding:4px 10px; font-size:11px;">⚔️ Battle</button>
@@ -247,6 +249,7 @@
                 </select>
                 <select id="online-cup-theme" class="chassis-select" style="flex:1;">
                   <option value="ALL" selected>🌟 All-Star Cup</option>
+                  <option value="FAVS">⭐ Favorites Cup</option>
                   <option value="BOSS">👑 1v3 Boss Cup</option>
                   <option value="COOP">🤝 2v2 Co-Op Cup</option>
                   <option value="BATTLE">⚔️ Battle Cup</option>
@@ -767,6 +770,7 @@
         <div class="bonus-awards-box hidden" id="victory-team-box" style="border-color: var(--emerald); background: rgba(0,255,157,0.1);"></div>
         <div class="bonus-awards-box" id="victory-bonus-box"></div>
         <div class="bonus-awards-box hidden" id="victory-superlatives-box" style="border-color: var(--cyan); background: rgba(0,229,255,0.08);"></div>
+        <div class="bonus-awards-box hidden" id="victory-chart-box" style="border-color: rgba(255,230,0,0.45); background: rgba(12,18,38,0.65);"></div>
         <div class="podium-list" id="victory-podium"></div>
 
         <div id="victory-online-wait" class="hidden" style="margin:8px 0 4px; padding:7px 12px; border-radius:10px; border:1px solid rgba(0,229,255,0.45); background:rgba(0,229,255,0.12); color:var(--cyan); font-size:12px; font-weight:800;">

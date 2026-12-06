@@ -13,7 +13,7 @@ import {
   shortestDistance
 } from './boardData.js';
 import { MINIGAME_ROSTER } from './minigames.js';
-import { recordMatchResult } from './profile.js';
+import { recordMatchResult, loadProfile } from './profile.js';
 import { sfx } from './audio.js';
 
 export const AUTOSAVE_KEY = 'chaos_verse_autosave_v9';
@@ -105,6 +105,7 @@ export class GameEngine {
     this.bankJackpot = this.mutators.jackpotRush ? 18 : 6;
     this.secondStarTileId = null;
     this.homestretchTwist = null;
+    this.roundTimeline = [];
     this.worldState = this._initWorldState();
 
     this._pendingBranchResolver = null;
@@ -377,6 +378,21 @@ export class GameEngine {
     }));
   }
 
+  _recordRoundSnapshot(label) {
+    if (!Array.isArray(this.roundTimeline)) this.roundTimeline = [];
+    if (!Array.isArray(this.players) || this.players.length === 0) return;
+    this.roundTimeline.push({
+      label,
+      scores: this.players.map((p) => ({
+        id: p.id,
+        name: p.name,
+        hex: p.hex,
+        stars: p.stars || 0,
+        flux: p.flux || 0
+      }))
+    });
+  }
+
   _getStarCost(player) {
     const base = this._getBaseStarCost();
     return player?.starDiscount ? Math.min(base, DISCOUNT_STAR_COST) : base;
@@ -483,6 +499,22 @@ export class GameEngine {
       const j = Math.floor(this.rand() * (i + 1));
       [this.minigameOrder[i], this.minigameOrder[j]] = [this.minigameOrder[j], this.minigameOrder[i]];
     }
+    // In local matches, gently float up to 50% of the player's starred favorite mini-games toward the front!
+    if (this.mode === 'local') {
+      const favSet = new Set(loadProfile()?.favoriteGames || []);
+      if (favSet.size > 0) {
+        const favs = this.minigameOrder.filter((g) => favSet.has(g.id));
+        const others = this.minigameOrder.filter((g) => !favSet.has(g.id));
+        const mixed = [];
+        let fi = 0;
+        let oi = 0;
+        while (fi < favs.length || oi < others.length) {
+          if (fi < favs.length) mixed.push(favs[fi++]);
+          if (oi < others.length) mixed.push(others[oi++]);
+        }
+        this.minigameOrder = mixed;
+      }
+    }
     this.currentBranchOptions = [];
     this.currentShopStock = [];
     this.tileMines = new Map();
@@ -492,6 +524,7 @@ export class GameEngine {
     this.bankJackpot = this.mutators.jackpotRush ? 18 : 6;
     this.secondStarTileId = null;
     this.homestretchTwist = null;
+    this.roundTimeline = [];
     this.worldState = this._initWorldState();
 
     this._pendingBranchResolver = null;
@@ -552,6 +585,8 @@ export class GameEngine {
 
     this.starTileId = this._pickNextStarTile(null);
     this.secondStarTileId = null;
+    this.roundTimeline = [];
+    this._recordRoundSnapshot('Start');
     this.scene.setSecondStarTile?.(null);
 
     this.scene.exitMinigameStage?.();
@@ -676,6 +711,7 @@ export class GameEngine {
       tileMines: Array.from(this.tileMines.entries()),
       fluxCaches: Array.from(this.fluxCaches.values()),
       usedHiddenTiles: Array.from(this.usedHiddenTiles || []),
+      roundTimeline: Array.isArray(this.roundTimeline) ? this.roundTimeline : [],
       players: this.players.map((p) => ({
         ...p,
         items: [...p.items],
@@ -753,6 +789,7 @@ export class GameEngine {
     this.starMarketCrashRounds = save.starMarketCrashRounds || 0;
     this.bankJackpot = Number.isFinite(save.bankJackpot) ? save.bankJackpot : 6;
     this.homestretchTwist = save.homestretchTwist || null;
+    this.roundTimeline = Array.isArray(save.roundTimeline) ? save.roundTimeline : [];
     this.worldState = { ...this._initWorldState(), ...(save.worldState || {}) };
     this.starTileId = save.starTileId ?? this._pickNextStarTile(null);
     this.secondStarTileId = save.secondStarTileId ?? null;
@@ -830,6 +867,7 @@ export class GameEngine {
     this.bankJackpot = this.mutators.jackpotRush ? 18 : 6;
     this.secondStarTileId = null;
     this.homestretchTwist = null;
+    this.roundTimeline = [];
     this.worldState = this._initWorldState();
     this._pendingBranchResolver = null;
     this._pendingStarResolver = null;
@@ -3165,6 +3203,8 @@ export class GameEngine {
       if (sid !== this.sessionId) return;
     }
 
+    this._recordRoundSnapshot(`R${completedRound}`);
+
     if (isFinalRound) {
       this._finishMatch();
       return;
@@ -3973,7 +4013,8 @@ export class GameEngine {
       'win',
       5000
     );
+    this._recordRoundSnapshot('★ Final');
     this.ui.renderState(this.getSnapshot());
-    this.ui.showVictoryModal(standings, bonusAwards, careerResult, superlatives, teamStandings);
+    this.ui.showVictoryModal(standings, bonusAwards, careerResult, superlatives, teamStandings, this.roundTimeline);
   }
 }
