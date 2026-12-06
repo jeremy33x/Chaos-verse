@@ -935,14 +935,13 @@ const uiCallbacks = {
     $('chaos-modal').classList.add('hidden');
   },
 
-  hostSpeak(line, mood = 'hype', durationMs = 4200) {
+  hostSpeak(line, mood = 'hype', durationMs = 4200, explicitClip = null) {
     const bar = $('host-broadcast-bar');
     const txt = $('host-speech-line');
     const kicker = $('host-speech-kicker');
     if (!bar || !txt) return;
     if (window._hostSpeakTimer) clearTimeout(window._hostSpeakTimer);
     if (window._hostTypeTimer) clearInterval(window._hostTypeTimer);
-    if (window._hostDuckTimer) clearTimeout(window._hostDuckTimer);
 
     const safeMood = mood === 'drama' || mood === 'win' ? mood : 'hype';
     bar.dataset.mood = safeMood;
@@ -965,34 +964,27 @@ const uiCallbacks = {
     void bar.offsetWidth;
     bar.style.animation = '';
 
-    // Gently duck music during vocal burst so Host PIP's formant voice cuts through cleanly
-    const inCutscene = document.body.classList.contains('cutscene-active');
-    if (!inCutscene) {
-      sfx.setDucking?.(true);
-      window._hostDuckTimer = setTimeout(() => {
-        if (!document.body.classList.contains('cutscene-active')) sfx.setDucking?.(false);
-      }, 1350);
-    }
-    sfx.hostChatter?.(safeMood, fullText);
+    // Real spoken studio voice announcer (automatically ducks music until clip finishes!)
+    sfx.hostChatter?.(safeMood, fullText, explicitClip);
 
     // Crisp word-synced typewriter reveal tied to PIP's animated EQ mouth
     const words = fullText.split(' ');
     let wi = 0;
-    const stepMs = Math.max(38, Math.min(72, Math.round(980 / Math.max(1, words.length))));
+    const stepMs = Math.max(42, Math.min(82, Math.round(1350 / Math.max(1, words.length))));
     window._hostTypeTimer = setInterval(() => {
       wi += 1;
       txt.textContent = words.slice(0, wi).join(' ');
       if (wi >= words.length) {
         clearInterval(window._hostTypeTimer);
         window._hostTypeTimer = null;
-        setTimeout(() => bar.classList.remove('is-speaking'), 260);
+        setTimeout(() => bar.classList.remove('is-speaking'), 420);
       }
     }, stepMs);
 
     window._hostSpeakTimer = setTimeout(() => {
       bar.classList.remove('is-speaking');
       bar.classList.add('hidden');
-    }, Math.max(durationMs, 3200));
+    }, Math.max(durationMs, 3400));
   },
 
   setCutsceneMode(active, title = '🎬 CHAOS VERSE LIVE', accent = '#ffe600') {
@@ -1842,6 +1834,7 @@ function returnToLobby({ keepOnlineRoom = false, roomSnapshot = null } = {}) {
   $('chance-time-modal')?.classList.add('hidden');
   $('settings-modal')?.classList.add('hidden');
   $('host-broadcast-bar')?.classList.add('hidden');
+  sfx.stopHostVoice?.();
   $('scene-wipe-overlay')?.classList.add('hidden');
   uiCallbacks.setCutsceneMode(false);
   scene.hideHostPip?.();

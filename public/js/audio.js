@@ -144,6 +144,11 @@ class SoundEngine {
     this._sfxBus = null;
     this._noiseBuffer = null;
     this._ambientNodes = null;
+    this._hostBuffers = new Map();
+    this._hostLoading = new Map();
+    this._activeHostSource = null;
+    this._hostPlaySeq = 0;
+    this._hostPreloaded = false;
   }
 
   toggleVoice() {
@@ -250,6 +255,7 @@ class SoundEngine {
 
   unlock() {
     this._ensureCtx();
+    this.preloadHostVoices();
   }
 
   toggleMute() {
@@ -672,105 +678,127 @@ class SoundEngine {
     osc.stop(now + duration + 0.02);
   }
 
-  // Expressive Nintendo / Banjo-Kazooie / LEGO-style Formant Vocalizer (zero robotic TTS!)
-  // Uses dual formant bandpass filters (F1/F2 vowel resonances) + mic-on broadcast chime.
-  hostChatter(mood = 'hype', text = '') {
-    const ctx = this._ensureCtx();
-    if (!ctx || (this.sfxVol ?? 1.0) <= 0.005 || this.hostVoiceMuted) return;
+  // ==================== REAL SPOKEN STUDIO ANNOUNCER ENGINE ====================
+  preloadHostVoices() {
+    if (this._hostPreloaded || typeof fetch !== 'function' || typeof window === 'undefined') return;
+    this._hostPreloaded = true;
+    const priority = [
+      'three', 'two', 'one', 'go', 'finish',
+      'showtime', 'showtime_3r', 'round_2', 'final_round',
+      'five_seconds', 'final_frenzy', 'mg_winner', 'photo_finish',
+      'series_champ', 'welcome', 'star_captured'
+    ];
+    priority.forEach((id) => {
+      this._loadHostBuffer(id).catch(() => {});
+    });
+  }
 
-    // Cancel any previous host voice nodes so rapid lines never overlap muddily
-    if (Array.isArray(this._hostVoiceNodes)) {
-      this._hostVoiceNodes.forEach((n) => {
-        try { n.stop(); } catch (_) {}
+  async _loadHostBuffer(clipId) {
+    if (!clipId || typeof fetch !== 'function') return null;
+    if (this._hostBuffers.has(clipId)) return this._hostBuffers.get(clipId);
+    if (this._hostLoading.has(clipId)) return this._hostLoading.get(clipId);
+
+    const ctx = this._ensureCtx();
+    if (!ctx) return null;
+
+    const promise = fetch(`/audio/host/${clipId}.mp3`)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.arrayBuffer();
+      })
+      .then((arr) => ctx.decodeAudioData(arr))
+      .then((buf) => {
+        this._hostBuffers.set(clipId, buf);
+        this._hostLoading.delete(clipId);
+        return buf;
+      })
+      .catch(() => {
+        this._hostLoading.delete(clipId);
+        return null;
+      });
+
+    this._hostLoading.set(clipId, promise);
+    return promise;
+  }
+
+  stopHostVoice() {
+    this._hostPlaySeq += 1;
+    if (this._activeHostSource) {
+      try { this._activeHostSource.stop(); } catch (_) {}
+      this._activeHostSource = null;
+    }
+    if (this._activeHostHtmlAudio) {
+      try {
+        this._activeHostHtmlAudio.pause();
+        this._activeHostHtmlAudio.currentTime = 0;
+      } catch (_) {}
+      this._activeHostHtmlAudio = null;
+    }
+  }
+
+  playHostClip(clipId, opts = {}) {
+    if (!clipId || this.muted || this.hostVoiceMuted || (this.sfxVol ?? 1.0) <= 0.005) return;
+    if (typeof window === 'undefined') return;
+
+    const safeId = HOST_VOICE_SET.has(clipId) ? clipId : 'react_hype';
+    const seq = ++this._hostPlaySeq;
+
+    // Stop any currently speaking clip cleanly so two announcer lines never talk over each other
+    if (this._activeHostSource) {
+      try { this._activeHostSource.stop(); } catch (_) {}
+      this._activeHostSource = null;
+    }
+
+    const ctx = this._ensureCtx();
+    if (!ctx) return;
+
+    const startBuffer = (buf) => {
+      if (!buf || seq !== this._hostPlaySeq || this.muted || this.hostVoiceMuted) return;
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+
+      // Broadcast studio voice presence boost (crisp vocal intelligibility over music!)
+      const gain = ctx.createGain();
+      const vol = opts.volume ?? 1.55;
+      gain.gain.setValueAtTime(vol, ctx.currentTime);
+
+      src.connect(gain);
+      gain.connect(this._getSfxDest());
+
+      const shouldDuck = opts.duck !== false;
+      const wasInCutscene = typeof document !== 'undefined' && document.body?.classList?.contains('cutscene-active');
+      if (shouldDuck && !wasInCutscene) {
+        this.setDucking(true);
+      }
+
+      this._activeHostSource = src;
+      src.onended = () => {
+        if (this._activeHostSource === src) this._activeHostSource = null;
+        if (shouldDuck && typeof document !== 'undefined' && !document.body?.classList?.contains('cutscene-active')) {
+          this.setDucking(false);
+        }
+      };
+      try {
+        src.start(0);
+      } catch (_) {
+        if (this._activeHostSource === src) this._activeHostSource = null;
+      }
+    };
+
+    const cached = this._hostBuffers.get(safeId);
+    if (cached) {
+      startBuffer(cached);
+    } else {
+      this._loadHostBuffer(safeId).then((buf) => {
+        if (buf) startBuffer(buf);
       });
     }
-    this._hostVoiceNodes = [];
+  }
 
-    const now = ctx.currentTime;
-    const dest = this._getSfxDest();
-
-    // Crisp TV Studio "ON-AIR" Broadcast Mic Cue!
-    const cueFreq = mood === 'drama' ? 740 : mood === 'win' ? 1046.5 : 880;
-    this._tone(cueFreq, 0.055, 'sine', 0.14, 0, cueFreq * 1.18);
-    this._tone(cueFreq * 1.33, 0.08, 'triangle', 0.12, 0.045, cueFreq * 1.5);
-
-    // Vowel formant table: [F1, F2] in Hz for charismatic cartoon/game-show timbre
-    const VOWELS = [
-      [700, 1220], // "ah"
-      [520, 1840], // "eh"
-      [340, 2280], // "ee"
-      [480, 960],  // "oh"
-      [360, 820]   // "oo"
-    ];
-
-    const cleanWords = String(text || '').trim().split(/\s+/).filter(Boolean);
-    const sylCount = Math.max(5, Math.min(11, cleanWords.length > 0 ? Math.ceil(cleanWords.length * 0.85) : 7));
-
-    // Pitch contour per mood (energetic game-show host register ~210–380 Hz fundamental)
-    const basePitch = mood === 'drama' ? 215 : mood === 'win' ? 275 : 245;
-    const melody =
-      mood === 'drama'
-        ? [1.18, 1.0, 0.92, 1.24, 0.86, 1.12, 0.82, 1.3, 1.08, 0.9, 1.26]
-        : mood === 'win'
-        ? [1.0, 1.12, 1.26, 1.34, 1.5, 1.26, 1.42, 1.58, 1.5, 1.68, 1.78]
-        : [1.0, 1.16, 1.06, 1.26, 1.18, 1.32, 1.12, 1.28, 1.38, 1.22, 1.45];
-
-    let cursor = 0.09;
-    for (let i = 0; i < sylCount; i++) {
-      const word = cleanWords[i % Math.max(1, cleanWords.length)] || '';
-      const charSeed = word.charCodeAt(0) || (65 + i * 7);
-      const isExclaim = word.endsWith('!') || i === sylCount - 1;
-      const sylDur = isExclaim ? 0.125 : 0.078 + (charSeed % 3) * 0.014;
-      const pitchStart = basePitch * (melody[i % melody.length] || 1.0) * (0.96 + (charSeed % 5) * 0.02);
-      const pitchEnd = isExclaim
-        ? pitchStart * (mood === 'drama' ? 0.84 : 1.22)
-        : pitchStart * (i % 2 === 0 ? 1.09 : 0.94);
-
-      const [f1, f2] = VOWELS[(charSeed + i) % VOWELS.length];
-      const t0 = now + cursor;
-
-      // Glottal buzz source (sawtooth + harmonic triangle)
-      const oscA = ctx.createOscillator();
-      const oscB = ctx.createOscillator();
-      oscA.type = 'sawtooth';
-      oscB.type = 'triangle';
-      oscA.frequency.setValueAtTime(pitchStart, t0);
-      oscA.frequency.exponentialRampToValueAtTime(Math.max(90, pitchEnd), t0 + sylDur);
-      oscB.frequency.setValueAtTime(pitchStart * 2.0, t0);
-      oscB.frequency.exponentialRampToValueAtTime(Math.max(180, pitchEnd * 2.0), t0 + sylDur);
-
-      // Dual parallel formant bandpass filters for unmistakable "spoken cartoon voice" color
-      const bp1 = ctx.createBiquadFilter();
-      bp1.type = 'bandpass';
-      bp1.frequency.setValueAtTime(f1, t0);
-      bp1.Q.value = 4.2;
-
-      const bp2 = ctx.createBiquadFilter();
-      bp2.type = 'bandpass';
-      bp2.frequency.setValueAtTime(f2, t0);
-      bp2.Q.value = 5.5;
-
-      const env = ctx.createGain();
-      const peak = isExclaim ? 0.34 : 0.25;
-      env.gain.setValueAtTime(0.0001, t0);
-      env.gain.linearRampToValueAtTime(peak, t0 + 0.014);
-      env.gain.exponentialRampToValueAtTime(0.0001, t0 + sylDur);
-
-      oscA.connect(bp1);
-      oscA.connect(bp2);
-      oscB.connect(bp2);
-      bp1.connect(env);
-      bp2.connect(env);
-      env.connect(dest);
-
-      oscA.start(t0);
-      oscB.start(t0);
-      oscA.stop(t0 + sylDur + 0.02);
-      oscB.stop(t0 + sylDur + 0.02);
-      this._hostVoiceNodes.push(oscA, oscB);
-
-      cursor += sylDur + (word.endsWith(',') || word.endsWith('—') ? 0.065 : 0.024);
-    }
+  // Real spoken studio human voice announcer (zero beeps, zero robotic browser TTS!)
+  hostChatter(mood = 'hype', text = '', explicitClip = null) {
+    const clipId = resolveHostClipId(text, mood, explicitClip);
+    this.playHostClip(clipId);
   }
 
   cutsceneWhoosh() {
@@ -1023,6 +1051,50 @@ class SoundEngine {
       this._tone(f, 0.5, 'triangle', 0.12, i * 0.08);
     });
   }
+}
+
+export const HOST_VOICE_CLIPS = [
+  'three', 'two', 'one', 'go', 'finish',
+  'showtime', 'showtime_3r', 'round_2', 'final_round',
+  'five_seconds', 'final_frenzy', 'photo_finish', 'mg_winner',
+  'series_champ', 'new_record', 'welcome', 'star_captured',
+  'phantom_heist', 'cyber_duel', 'vault_jackpot', 'overdrive',
+  'boss_alert', 'chance_time', 'world_event', 'minigame_time',
+  'party_cup', 'bonus_stars', 'champion', 'mic_check',
+  'react_hype', 'react_drama', 'react_win'
+];
+const HOST_VOICE_SET = new Set(HOST_VOICE_CLIPS);
+
+export function resolveHostClipId(text = '', mood = 'hype', explicitClip = null) {
+  if (explicitClip && HOST_VOICE_SET.has(explicitClip)) return explicitClip;
+  const t = String(text || '').toLowerCase();
+  if (/mic check/.test(t)) return 'mic_check';
+  if (/five seconds/.test(t)) return 'five_seconds';
+  if (/final frenzy/.test(t)) return 'final_frenzy';
+  if (/best of 3|escalating rounds/.test(t)) return 'showtime_3r';
+  if (/showtime! welcome/.test(t)) return 'showtime';
+  if (/final round/.test(t)) return 'final_round';
+  if (/round 2|round two|for round 2/.test(t)) return 'round_2';
+  if (/photo finish/.test(t)) return 'photo_finish';
+  if (/3-round|three-round/.test(t)) return 'series_champ';
+  if (/new best|new high score|new record/.test(t)) return 'new_record';
+  if (/finish!!|takes the crown/.test(t)) return 'mg_winner';
+  if (/phantom|spooky robbery|heist/.test(t)) return 'phantom_heist';
+  if (/chaos star|captured a chaos star|claimed a chaos star/.test(t)) return 'star_captured';
+  if (/duel/.test(t)) return 'cyber_duel';
+  if (/jackpot|vault bank|ka-ching/.test(t)) return 'vault_jackpot';
+  if (/overdrive/.test(t)) return 'overdrive';
+  if (/omnibyte|red alert/.test(t)) return 'boss_alert';
+  if (/chance time/.test(t)) return 'chance_time';
+  if (/world event/.test(t)) return 'world_event';
+  if (/party cup/.test(t)) return 'party_cup';
+  if (/bonus star/.test(t)) return 'bonus_stars';
+  if (/champion|wins the/.test(t)) return 'champion';
+  if (/spin|roulette|showdown/.test(t)) return 'minigame_time';
+  if (/welcome to chaos verse/.test(t)) return 'welcome';
+  if (mood === 'drama') return 'react_drama';
+  if (mood === 'win') return 'react_win';
+  return 'react_hype';
 }
 
 export const sfx = new SoundEngine();

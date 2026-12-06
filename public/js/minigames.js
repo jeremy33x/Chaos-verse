@@ -1919,8 +1919,14 @@ export class ArcadeMinigameController {
               sigCol
             );
           }
-          if (step === 0) sfx.quickDrawGo();
-          else sfx.diceTick();
+          if (step === 0) {
+            sfx.quickDrawGo();
+            sfx.playHostClip?.('go', { duck: false, volume: 1.6 });
+          } else {
+            sfx.diceTick();
+            const cdClip = step === 3 ? 'three' : step === 2 ? 'two' : 'one';
+            sfx.playHostClip?.(cdClip, { duck: false, volume: 1.5 });
+          }
         }
         if (cd <= 0) {
           if (targetCamPos && this.scene.minigameCamera) this.scene.minigameCamera.pos.copy(targetCamPos);
@@ -2090,6 +2096,7 @@ export class ArcadeMinigameController {
       if (this.dom.signalBanner && this.gameMeta?.id !== 'RED_LIGHT_DASH' && this.gameMeta?.id !== 'HEXAGON_HEAT' && this.gameMeta?.id !== 'PIZZA_DELIVERY') {
         this._flashSignalBanner('🔥 FINAL FRENZY — SPEED UP!', '#ffe600', '#ff2a54');
         sfx.bonus();
+        sfx.playHostClip?.('final_frenzy', { duck: false, volume: 1.55 });
         setTimeout(() => {
           if (this.active && this.dom.signalBanner?.textContent?.includes('FINAL FRENZY')) {
             this.dom.signalBanner.classList.add('hidden');
