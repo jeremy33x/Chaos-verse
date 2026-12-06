@@ -157,6 +157,7 @@ function serializeRoom(room) {
     mutators: { ...(room.mutators || {}) },
     started: room.started,
     couchMode: Boolean(room.couchMode),
+    isPublic: Boolean(room.isPublic),
     members: room.members.map((m) => ({
       socketId: m.socketId,
       name: m.name,
@@ -170,7 +171,39 @@ function serializeRoom(room) {
   };
 }
 
-function createRoomObject({ code, hostId, maxRounds, boardId, couchMode = false, firstMember = null }) {
+function serializePublicRooms() {
+  const list = [];
+  rooms.forEach((room) => {
+    if (!room.isPublic || room.couchMode || room.started) return;
+    if (room.members.length <= 0 || room.members.length >= 4) return;
+    const host = room.members.find((m) => m.socketId === room.hostId) || room.members[0];
+    list.push({
+      code: room.code,
+      hostName: host ? host.name : 'HOST',
+      hostHex: host ? SLOT_COLORS[host.slot].hex : '#00e5ff',
+      boardId: room.boardId,
+      boardSize: room.boardSize || 'standard',
+      maxRounds: room.maxRounds,
+      teamMode: Boolean(room.teamMode),
+      turnTimerSec: Number(room.turnTimerSec) || 0,
+      memberCount: room.members.length,
+      maxPlayers: 4,
+      createdAt: room.createdAt || 0
+    });
+  });
+  list.sort((a, b) => b.createdAt - a.createdAt);
+  return list.slice(0, 20);
+}
+
+function broadcastPublicRooms() {
+  io.emit('rooms:public_list', serializePublicRooms());
+}
+
+app.get('/api/public-rooms', (req, res) => {
+  res.json({ rooms: serializePublicRooms() });
+});
+
+function createRoomObject({ code, hostId, maxRounds, boardId, couchMode = false, isPublic = false, firstMember = null }) {
   return {
     code,
     hostId,
@@ -182,6 +215,8 @@ function createRoomObject({ code, hostId, maxRounds, boardId, couchMode = false,
     mutators: { highRoller: false, alwaysDual: false, cheapStars: false, chaosFrenzy: false, phantomFever: false, jackpotRush: false },
     started: false,
     couchMode,
+    isPublic: !couchMode && Boolean(isPublic),
+    createdAt: Date.now(),
     members: firstMember ? [firstMember] : [],
     disconnectedSeats: new Map(), // token -> { slot, name, auraId, hat, disconnectedAt }
     cleanupTimer: null,
@@ -650,7 +685,11 @@ io.on('connection', (socket) => {
     return true;
   };
 
-  socket.on('room:create', ({ name, maxRounds, boardId, auraId, hat, token }, cb) => {
+  socket.on('rooms:list_public', (cb) => {
+    if (cb) cb({ ok: true, rooms: serializePublicRooms() });
+  });
+
+  socket.on('room:create', ({ name, maxRounds, boardId, auraId, hat, token, isPublic = true }, cb) => {
     // Clean up any auto-created couch room first
     if (socket.data.roomCode && rooms.has(socket.data.roomCode)) {
       const prev = rooms.get(socket.data.roomCode);
@@ -668,6 +707,7 @@ io.on('connection', (socket) => {
       maxRounds,
       boardId,
       couchMode: false,
+      isPublic: isPublic !== false,
       firstMember: { socketId: socket.id, name: cleanName, slot: 0, auraId: auraId || 'DEFAULT', hat: cleanHat, token: cleanToken }
     });
     rooms.set(code, room);
@@ -675,6 +715,7 @@ io.on('connection', (socket) => {
     socket.data.roomCode = code;
     socket.data.role = 'host';
     socket.data.token = cleanToken;
+    if (room.isPublic) broadcastPublicRooms();
     if (cb) cb({ ok: true, room: serializeRoom(room) });
   });
 
@@ -717,6 +758,7 @@ io.on('connection', (socket) => {
       hex: '#00e5ff',
       text: `${cleanName} docked into the lobby.`
     });
+    if (room.isPublic) broadcastPublicRooms();
     if (cb) cb({ ok: true, room: snapshot });
   });
 
@@ -764,6 +806,15 @@ io.on('connection', (socket) => {
     io.to(code).emit('room:update', serializeRoom(room));
   });
 
+  socket.on('room:set_visibility', ({ isPublic }) => {
+    const code = socket.data.roomCode;
+    const room = rooms.get(code);
+    if (!room || room.hostId !== socket.id || room.started || room.couchMode) return;
+    room.isPublic = Boolean(isPublic);
+    io.to(code).emit('room:update', serializeRoom(room));
+    broadcastPublicRooms();
+  });
+
   socket.on('room:set_rounds', ({ maxRounds }) => {
     const code = socket.data.roomCode;
     const room = rooms.get(code);
@@ -771,6 +822,7 @@ io.on('connection', (socket) => {
     if ([5, 8, 10, 12, 15].includes(Number(maxRounds))) {
       room.maxRounds = Number(maxRounds);
       io.to(code).emit('room:update', serializeRoom(room));
+      if (room.isPublic) broadcastPublicRooms();
     }
   });
 
@@ -781,6 +833,7 @@ io.on('connection', (socket) => {
     if (VALID_BOARDS.includes(boardId)) {
       room.boardId = boardId;
       io.to(code).emit('room:update', serializeRoom(room));
+      if (room.isPublic) broadcastPublicRooms();
     }
   });
 
@@ -803,6 +856,7 @@ io.on('connection', (socket) => {
       };
     }
     io.to(code).emit('room:update', serializeRoom(room));
+    if (room.isPublic) broadcastPublicRooms();
   });
 
   socket.on('room:chat', ({ text }) => {
@@ -837,6 +891,7 @@ io.on('connection', (socket) => {
   const emitRoomGameStart = (room) => {
     room.started = true;
     room.activePoll = null;
+    if (room.isPublic) broadcastPublicRooms();
     const seed = Math.floor(Math.random() * 0x7fffffff) || 1337;
     io.to(room.code).emit('room:game_start', {
       code: room.code,
@@ -883,6 +938,7 @@ io.on('connection', (socket) => {
     room.activePoll = null;
     const snapshot = serializeRoom(room);
     io.to(code).emit('room:returned_lobby', snapshot);
+    if (room.isPublic) broadcastPublicRooms();
     io.to(code).emit('room:chat', {
       sender: 'SYSTEM',
       hex: '#00ff9d',
@@ -895,6 +951,7 @@ io.on('connection', (socket) => {
     if (!Array.isArray(gameIds) || gameIds.length === 0) return;
     room.started = true;
     room.activePoll = null;
+    if (room.isPublic) broadcastPublicRooms();
     io.to(room.code).emit('room:cup_start', {
       code: room.code,
       hostId: room.hostId,
@@ -999,6 +1056,7 @@ io.on('connection', (socket) => {
       }
       if (room.cleanupTimer) clearTimeout(room.cleanupTimer);
       rooms.delete(code);
+      if (room.isPublic) broadcastPublicRooms();
       return;
     }
 
@@ -1014,6 +1072,7 @@ io.on('connection', (socket) => {
       });
     } else {
       io.to(code).emit('room:update', serializeRoom(room));
+      if (room.isPublic) broadcastPublicRooms();
       if (leaving) {
         io.to(code).emit('room:chat', {
           sender: 'SYSTEM',

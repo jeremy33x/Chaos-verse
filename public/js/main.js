@@ -2083,6 +2083,7 @@ function switchLobbyTab(tabName) {
     $(`tab-${t}`).classList.toggle('active', t === tabName);
     $(`panel-${t}`).classList.toggle('hidden', t !== tabName);
   });
+  if (tabName === 'online') requestPublicRooms();
 }
 
 let titleWelcomeSpoken = false;
@@ -2888,6 +2889,14 @@ function renderOnlineRoom(room) {
   $('display-room-code').textContent = room.code;
 
   const isHost = socket && room.hostId === socket.id;
+  const visBtn = $('btn-room-visibility');
+  if (visBtn) {
+    const pub = Boolean(room.isPublic);
+    visBtn.textContent = pub ? '🌍 PUBLIC' : '🔒 PRIVATE';
+    visBtn.classList.toggle('is-private', !pub);
+    visBtn.disabled = !isHost;
+    visBtn.title = isHost ? 'Click to toggle Public Room Browser visibility' : pub ? 'Listed in Public Room Browser' : 'Private invite-only room';
+  }
   $('online-host-controls').classList.toggle('hidden', !isHost);
   $('online-guest-wait').classList.toggle('hidden', isHost);
   const bSize = room.boardSize || 'standard';
@@ -3024,6 +3033,94 @@ const clearActiveOnlineRoom = () => {
   try { sessionStorage.removeItem(ONLINE_ROOM_KEY); } catch { /* ignore */ }
 };
 
+let onlineCreateIsPublic = true;
+$('online-visibility-picker')?.querySelectorAll('.round-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    sfx.click();
+    onlineCreateIsPublic = btn.dataset.vis !== 'private';
+    $('online-visibility-picker').querySelectorAll('.round-btn').forEach((b) => {
+      b.classList.toggle('active', (b.dataset.vis !== 'private') === onlineCreateIsPublic);
+    });
+  });
+});
+
+$('btn-room-visibility')?.addEventListener('click', () => {
+  if (!socket || !currentRoom || currentRoom.hostId !== socket.id) return;
+  sfx.click();
+  socket.emit('room:set_visibility', { isPublic: !currentRoom.isPublic });
+});
+
+function joinOnlineRoomByCode(rawCode) {
+  if (!socket) return;
+  sfx.click();
+  $('online-error').textContent = '';
+  $('lobby-chat-messages').innerHTML = '';
+  const code = String(rawCode || '').trim().toUpperCase();
+  const name = $('online-name').value.trim() || 'PILOT';
+  if (code.length < 4) {
+    $('online-error').textContent = 'Enter a 4-character room code.';
+    return;
+  }
+  socket.emit('room:join', { code, name, auraId: profile.equippedAura, hat: localConfig[0]?.hat || 'CROWN', token: onlineClientToken }, (res) => {
+    if (res?.ok) {
+      saveActiveOnlineRoom(res.room.code, name);
+      if (res.rejoined && res.started) {
+        currentRoom = res.room;
+        uiCallbacks.showBanner('🔄 REJOINED LIVE MATCH — SYNCING...', '#00ff9d');
+      } else {
+        renderOnlineRoom(res.room);
+      }
+    } else {
+      $('online-error').textContent = res?.error || 'Unable to join room.';
+    }
+  });
+}
+
+function renderPublicRooms(list = []) {
+  const box = $('public-rooms-list');
+  const cnt = $('public-rooms-count');
+  if (!box) return;
+  const openRooms = Array.isArray(list) ? list : [];
+  if (cnt) cnt.textContent = `${openRooms.length} Open`;
+  if (openRooms.length === 0) {
+    box.innerHTML = '<div class="public-rooms-empty">No open public rooms right now — create a 🌍 Public Room above!</div>';
+    return;
+  }
+  box.innerHTML = openRooms
+    .map((r) => {
+      const b = getBoard(r.boardId, r.boardSize || 'standard');
+      const modeLbl = r.teamMode ? '🤝 2v2' : '⚔️ FFA';
+      const timerLbl = r.turnTimerSec > 0 ? ` · ⏱️${r.turnTimerSec}s` : '';
+      return `
+        <div class="public-room-card">
+          <div class="public-room-meta">
+            <div class="public-room-title">
+              <span style="color:${r.hostHex || '#00e5ff'}">${r.hostName}</span>'s Room · <span style="color:var(--gold)">${r.memberCount}/${r.maxPlayers}</span>
+            </div>
+            <div class="public-room-sub">${b.name} · ${r.maxRounds}R · ${modeLbl}${timerLbl}</div>
+          </div>
+          <button class="btn-secondary public-join-btn" data-join-code="${r.code}" style="padding:6px 12px; font-size:11px; border-color:var(--emerald); color:var(--emerald);">⚡ Join</button>
+        </div>`;
+    })
+    .join('');
+
+  box.querySelectorAll('.public-join-btn').forEach((btn) => {
+    btn.addEventListener('click', () => joinOnlineRoomByCode(btn.dataset.joinCode));
+  });
+}
+
+function requestPublicRooms() {
+  if (!socket) return;
+  socket.emit('rooms:list_public', (res) => {
+    if (res?.ok) renderPublicRooms(res.rooms);
+  });
+}
+
+$('btn-refresh-public-rooms')?.addEventListener('click', () => {
+  sfx.click();
+  requestPublicRooms();
+});
+
 $('btn-create-room').addEventListener('click', () => {
   if (!socket) return;
   sfx.click();
@@ -3032,7 +3129,15 @@ $('btn-create-room').addEventListener('click', () => {
   const name = $('online-name').value.trim() || 'NOVA';
   socket.emit(
     'room:create',
-    { name, maxRounds: 10, boardId: selectedBoardId, auraId: profile.equippedAura, hat: localConfig[0]?.hat || 'CROWN', token: onlineClientToken },
+    {
+      name,
+      maxRounds: 10,
+      boardId: selectedBoardId,
+      auraId: profile.equippedAura,
+      hat: localConfig[0]?.hat || 'CROWN',
+      token: onlineClientToken,
+      isPublic: onlineCreateIsPublic
+    },
     (res) => {
       if (res?.ok) {
         saveActiveOnlineRoom(res.room.code, name);
@@ -3044,31 +3149,7 @@ $('btn-create-room').addEventListener('click', () => {
   );
 });
 
-$('btn-join-room').addEventListener('click', () => {
-  if (!socket) return;
-  sfx.click();
-  $('online-error').textContent = '';
-  $('lobby-chat-messages').innerHTML = '';
-  const code = $('join-code-input').value.trim().toUpperCase();
-  const name = $('online-name').value.trim() || 'PILOT';
-  if (code.length < 4) {
-    $('online-error').textContent = 'Enter a 4-character room code.';
-    return;
-  }
-  socket.emit('room:join', { code, name, auraId: profile.equippedAura, hat: localConfig[0]?.hat || 'CROWN', token: onlineClientToken }, (res) => {
-    if (res?.ok) {
-      saveActiveOnlineRoom(res.room.code, name);
-      if (res.rejoined && res.started) {
-        currentRoom = res.room;
-        uiCallbacks.showBanner(`🔄 REJOINING LIVE MATCH ${res.room.code}...`, '#00ff9d');
-      } else {
-        renderOnlineRoom(res.room);
-      }
-    } else {
-      $('online-error').textContent = res?.error || 'Could not join room.';
-    }
-  });
-});
+$('btn-join-room').addEventListener('click', () => joinOnlineRoomByCode($('join-code-input').value));
 
 $('btn-copy-code').addEventListener('click', () => {
   if (!currentRoom) return;
@@ -4287,7 +4368,12 @@ fetch('/api/server-info')
   .catch(() => {});
 
 if (socket) {
+  socket.on('rooms:public_list', (list) => {
+    renderPublicRooms(list);
+  });
+
   socket.on('connect', () => {
+    requestPublicRooms();
     // Auto-rejoin an active Online Room after a mid-match Android Wi-Fi drop or page refresh!
     const savedOnline = loadActiveOnlineRoom();
     if (savedOnline && (!currentRoom || engine.phase === 'IDLE' || engine.mode === 'online')) {

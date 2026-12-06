@@ -216,22 +216,43 @@
         <div id="panel-online" class="hidden">
           <div id="online-entry">
             <div class="section-label">Your Pilot Callsign</div>
-            <input class="pilot-input" id="online-name" value="NOVA" maxlength="12" style="width: 100%; margin-bottom: 12px;" />
+            <input class="pilot-input" id="online-name" value="NOVA" maxlength="12" style="width: 100%; margin-bottom: 10px;" />
+
+            <div class="round-picker" id="online-visibility-picker" style="grid-template-columns: 1fr 1fr; margin-bottom: 10px;">
+              <button class="round-btn active" data-vis="public">🌍 Public Room<br /><small>Open Browser · 1-Tap Join</small></button>
+              <button class="round-btn" data-vis="private">🔒 Private Room<br /><small>Invite Code / Link Only</small></button>
+            </div>
 
             <button class="btn-primary" id="btn-create-room">Create Online Room</button>
 
-            <div class="section-label" style="margin-top: 16px;">Or Join via Room Code</div>
+            <div class="section-label" style="margin-top: 14px;">Or Join via Room Code</div>
             <div class="online-join-row">
               <input class="pilot-input" id="join-code-input" placeholder="CODE (e.g. K7MX)" maxlength="4" />
               <button class="btn-secondary" id="btn-join-room">Join</button>
             </div>
             <div class="status-error" id="online-error"></div>
+
+            <div class="public-rooms-box" id="public-rooms-box">
+              <div class="public-rooms-head">
+                <div style="display:flex; align-items:center; gap:6px;">
+                  <span class="section-label" style="margin:0;">🌍 Open Public Rooms</span>
+                  <span class="public-rooms-count" id="public-rooms-count">0 Open</span>
+                </div>
+                <button class="btn-secondary" id="btn-refresh-public-rooms" style="padding:4px 9px; font-size:10.5px;">🔄 Refresh</button>
+              </div>
+              <div class="public-rooms-list" id="public-rooms-list">
+                <div class="public-rooms-empty">No open public rooms right now — create a 🌍 Public Room above!</div>
+              </div>
+            </div>
           </div>
 
           <div id="online-waiting" class="hidden">
             <div class="room-code-box">
               <div>
-                <div style="font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px;">Room Code</div>
+                <div style="display:flex; align-items:center; gap:6px;">
+                  <span style="font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px;">Room Code</span>
+                  <button class="room-vis-pill" id="btn-room-visibility" title="Host: Toggle Public Room Browser visibility">🌍 PUBLIC</button>
+                </div>
                 <div class="room-code-value" id="display-room-code">----</div>
               </div>
               <div style="display:flex; gap:6px; align-items:center;">
