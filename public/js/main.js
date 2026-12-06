@@ -569,7 +569,7 @@ const uiCallbacks = {
           .join('');
         const ultPct = Math.min(100, p.ultCharge || 0);
         return `
-          <div class="pilot-card ${isActive ? 'active' : ''}" style="--pilot-color: ${p.hex}">
+          <div class="pilot-card ${isActive ? 'active' : ''}" data-scout-pid="${p.id}" title="Click to scout ${p.name} on the 3D board!" style="--pilot-color: ${p.hex}">
             <div class="pilot-card-head">
               <div class="pilot-card-name">
                 <span class="pilot-dot" style="background:${p.hex}; color:${p.hex}"></span>
@@ -871,7 +871,7 @@ const uiCallbacks = {
               : `<div style="margin-top:5px; font-size:11px; font-weight:900; color:#ff6b8a; background:rgba(255,42,84,0.16); border:1px solid #ff2a5466; border-radius:999px; padding:3px 8px;">🔒 NEED ${toll}⚡ TOLL</div>`)
           : '';
         return `
-          <button class="branch-card" style="border-color:${toll ? '#facc15' : opt.color}; ${canPick ? '' : 'opacity:0.48;'}" data-target-id="${opt.targetId}" ${canPick ? '' : 'disabled'}>
+          <button class="branch-card" style="border-color:${toll ? '#facc15' : opt.color}; ${canPick ? '' : 'opacity:0.48;'}" data-target-id="${opt.targetId}" data-preview-tile="${opt.preview?.tileId ?? opt.targetId}" data-preview-color="${opt.preview?.color || opt.color}" ${canPick ? '' : 'disabled'}>
             <span style="color:${opt.color}; font-size:11px; font-weight:800;">[KEY ${opt.key}]</span>
             <h3 style="color:${opt.color};">${opt.label}</h3>
             <small>${opt.desc}</small>
@@ -882,8 +882,21 @@ const uiCallbacks = {
       })
       .join('');
 
+    const branchTargetIds = options.map((o) => o.targetId);
     grid.querySelectorAll('.branch-card').forEach((btn) => {
-      btn.addEventListener('click', () => engine.requestBranchChoice(Number(btn.dataset.targetId)));
+      const previewHover = () => {
+        const pt = Number(btn.dataset.previewTile);
+        if (!Number.isNaN(pt)) {
+          scene.clearPreviewLanding3D?.(branchTargetIds);
+          scene.previewLandingTile3D?.(pt, btn.dataset.previewColor || '#00e5ff');
+        }
+      };
+      btn.addEventListener('mouseenter', previewHover);
+      btn.addEventListener('focus', previewHover);
+      btn.addEventListener('click', () => {
+        scene.clearPreviewLanding3D?.();
+        engine.requestBranchChoice(Number(btn.dataset.targetId));
+      });
     });
     $('branch-modal').classList.remove('hidden');
   },
@@ -2826,9 +2839,12 @@ function openPrecisionPicker(itemIdx) {
     const val = Number(btn.dataset.val);
     const pv = active ? engine.previewLanding?.(active.tileId, val, null, active.id) : null;
     if (pv) {
+      btn.dataset.previewTile = String(pv.tileId);
+      btn.dataset.previewColor = pv.color;
       btn.style.borderColor = pv.color;
       btn.innerHTML = `<div style="font-size:20px; font-weight:900; line-height:1;">${val}</div><div style="font-size:9.5px; font-weight:800; color:${pv.color}; margin-top:3px; line-height:1.1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${pv.shortBadge}</div>`;
     } else {
+      delete btn.dataset.previewTile;
       btn.textContent = String(val);
     }
   });
@@ -2839,8 +2855,18 @@ function openPrecisionPicker(itemIdx) {
 }
 
 $('precision-grid').querySelectorAll('.precision-num-btn').forEach((btn) => {
+  const previewBtn = () => {
+    const pt = Number(btn.dataset.previewTile);
+    if (!Number.isNaN(pt)) {
+      scene.clearPreviewLanding3D?.();
+      scene.previewLandingTile3D?.(pt, btn.dataset.previewColor || '#ffe600');
+    }
+  };
+  btn.addEventListener('mouseenter', previewBtn);
+  btn.addEventListener('focus', previewBtn);
   btn.addEventListener('click', () => {
     const val = Number(btn.dataset.val);
+    scene.clearPreviewLanding3D?.();
     $('precision-modal').classList.add('hidden');
     if (pendingPrecisionItemIdx != null) {
       const idx = pendingPrecisionItemIdx;
@@ -2852,6 +2878,7 @@ $('precision-grid').querySelectorAll('.precision-num-btn').forEach((btn) => {
 
 $('btn-precision-cancel').addEventListener('click', () => {
   sfx.click();
+  scene.clearPreviewLanding3D?.();
   pendingPrecisionItemIdx = null;
   $('precision-modal').classList.add('hidden');
 });
@@ -2941,6 +2968,58 @@ $('btn-cam-toggle').addEventListener('click', () => {
   $('btn-cam-toggle').textContent = cameraOverview ? '🌐 Overview' : '🎥 Follow';
   broadcastTvStateToPhones(engine.getSnapshot());
 });
+
+// 🔭 1-Tap Tactical Board Scouting (Star, Vault Bank, Pilot Cards & Camera Reset)
+let scoutSecondStarToggle = false;
+$('hud-star-loc')?.addEventListener('click', () => {
+  if (engine.phase === 'IDLE' || minigameUI.active) return;
+  sfx.click();
+  const hasSecond = engine.secondStarTileId != null;
+  const targetId = hasSecond && scoutSecondStarToggle ? engine.secondStarTileId : engine.starTileId;
+  if (hasSecond) scoutSecondStarToggle = !scoutSecondStarToggle;
+  scene.scoutTile3D?.(targetId, '#ffe600', 2500);
+  uiCallbacks.showBanner(
+    hasSecond && targetId === engine.secondStarTileId
+      ? `🔭 SCOUTING 2ND OVERDRIVE ★ STAR!`
+      : `🔭 SCOUTING ★ CHAOS STAR (${engine._getBaseStarCost?.() || 20}⚡)!`,
+    '#ffe600'
+  );
+});
+
+$('hud-bank-pot')?.addEventListener('click', () => {
+  if (engine.phase === 'IDLE' || minigameUI.active) return;
+  const bankTile = engine.board?.tiles?.find((t) => t.type === 'BANK');
+  if (!bankTile) return;
+  sfx.click();
+  scene.scoutTile3D?.(bankTile.id, '#facc15', 2500);
+  uiCallbacks.showBanner(`🔭 SCOUTING 🏦 VAULT BANK (${engine.bankJackpot || 6}⚡ JACKPOT)!`, '#facc15');
+});
+
+$('scoreboard')?.addEventListener('click', (e) => {
+  if (engine.phase === 'IDLE' || minigameUI.active) return;
+  const card = e.target.closest?.('.pilot-card[data-scout-pid]');
+  if (!card) return;
+  const pid = Number(card.dataset.scoutPid);
+  const pilot = engine.players?.[pid];
+  if (!pilot) return;
+  sfx.click();
+  const snap = engine.getSnapshot();
+  const dist = snap.starDistances?.[pid];
+  scene.scoutTile3D?.(pilot.tileId, pilot.hex || '#00e5ff', 2400);
+  const distTxt = typeof dist === 'number' && dist < 99 ? ` · ★ ${dist} step${dist === 1 ? '' : 's'} to Star` : '';
+  uiCallbacks.showBanner(`🔭 ${pilot.name} (★${pilot.stars} · ⚡${pilot.flux}${distTxt})`, pilot.hex || '#00e5ff');
+});
+
+const resetCameraNow = () => {
+  if (engine.phase === 'IDLE' || minigameUI.active) return;
+  sfx.click();
+  cameraOverview = false;
+  scene.resetBoardCamera?.();
+  $('btn-cam-toggle').textContent = '🎥 Follow';
+  uiCallbacks.showBanner('🎥 CAMERA RESET', '#00e5ff');
+  broadcastTvStateToPhones(engine.getSnapshot());
+};
+$('hud-board-title')?.addEventListener('click', resetCameraNow);
 
 let activeTvPollOpts = [];
 
@@ -3082,6 +3161,8 @@ window.addEventListener('keydown', (e) => {
     engine.requestHostFastForward(!engine.hostFastForward);
   } else if ((e.key === 'c' || e.key === 'C') && engine.phase !== 'IDLE') {
     $('btn-cam-toggle').click();
+  } else if ((e.key === 'r' || e.key === 'R') && engine.phase !== 'IDLE' && !minigameUI.active) {
+    resetCameraNow();
   } else if (e.key === 'm' || e.key === 'M') {
     $('btn-mute-toggle').click();
   }

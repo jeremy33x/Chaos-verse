@@ -2627,6 +2627,29 @@ body.cutscene-active .host-broadcast-bar {
   text-transform: uppercase;
 }
 
+/* Interactive Tactical Scouting Affordances */
+#hud-star-loc,
+#hud-bank-pot,
+#hud-board-title {
+  cursor: pointer;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+#hud-star-loc:hover,
+#hud-bank-pot:hover,
+#hud-board-title:hover {
+  transform: translateY(-1px) scale(1.03);
+  filter: brightness(1.18);
+}
+
+.pilot-card {
+  cursor: pointer;
+}
+
+.pilot-card:hover {
+  transform: translateY(-2px);
+}
+
 @media (max-height: 520px) {
   .touch-mg-pad {
     height: 46vh;

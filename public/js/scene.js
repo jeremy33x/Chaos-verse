@@ -5435,6 +5435,52 @@ export class ChaosScene {
     this.spawnShockwave(tileId, '#00ffea');
   }
 
+  scoutTile3D(tileId, hexColor = '#ffe600', durationMs = 2400) {
+    const tile = this.board?.tiles?.[tileId];
+    if (!tile) return;
+    this.cinematicFocus = {
+      pos: new THREE.Vector3(tile.x, tile.y + 1.65, tile.z),
+      startTime: performance.now(),
+      endTime: performance.now() + durationMs,
+      startYaw: this.userYaw
+    };
+    const colHex = new THREE.Color(hexColor).getHex();
+    this.spawnShockwave(tileId, hexColor);
+    this.spawnBurst(tileId, colHex, 20);
+  }
+
+  previewLandingTile3D(tileId, hexColor = '#00e5ff') {
+    const tile = this.board?.tiles?.[tileId];
+    if (!tile) return;
+    this.highlightedTileIds.add(tileId);
+    const tm = this.tileMeshes?.[tileId];
+    if (tm?.hlMat) {
+      tm.hlMat.color?.set(hexColor);
+      tm.hlMat.opacity = 0.72;
+    }
+    this.scoutTile3D(tileId, hexColor, 1400);
+  }
+
+  clearPreviewLanding3D(keepIds = []) {
+    const keep = new Set(keepIds);
+    this.highlightedTileIds.forEach((id) => {
+      if (!keep.has(id)) {
+        this.highlightedTileIds.delete(id);
+        const tm = this.tileMeshes?.[id];
+        if (tm?.hlMat) tm.hlMat.opacity = 0;
+        if (tm?.rimMat) tm.rimMat.emissiveIntensity = tm.baseIntensity;
+      }
+    });
+  }
+
+  resetBoardCamera() {
+    this.cameraMode = 'follow';
+    this.userYaw = 0;
+    this.userPitch = 0.52;
+    this.userZoom = 1;
+    this.cinematicFocus = null;
+  }
+
   focusChaosTile(tileId, durationMs = 2400) {
     const tile = this.board.tiles[tileId];
     if (!tile) return;
