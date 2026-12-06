@@ -1060,6 +1060,18 @@ function updateFromTvState(state) {
     ultBtn.classList.toggle('hidden', !canUlt);
     if (canUlt) ultBtn.textContent = `⚡ UNLEASH ${me.ultName || 'ULTIMATE'}!`;
 
+    // 2v2 Team Partner Flux Assist button
+    const assistBtn = $('btn-ctrl-assist');
+    if (assistBtn) {
+      const ta = state.teamAssist;
+      const canAssist = Boolean(isMyTurn && state.phase === 'WAIT_ROLL' && ta && !ta.used && (me.flux || 0) >= 5);
+      assistBtn.classList.toggle('hidden', !canAssist);
+      if (canAssist) {
+        const starHint = ta.distToStar <= 6 && ta.partnerFlux < ta.starCost ? ` · ★ ${ta.distToStar} away!` : '';
+        assistBtn.textContent = `🤝 GIFT 5⚡ → ${ta.partnerName}${starHint}`;
+      }
+    }
+
     // Utility Bar (Camera Toggle, Host FF Toggle, 3D Camera Orbit Touchpad)
     utilBox.classList.remove('hidden');
     const camBtn = $('btn-ctrl-cam');
@@ -1339,6 +1351,10 @@ $('btn-ctrl-roll').addEventListener('click', () => {
 $('btn-ctrl-ult').addEventListener('click', () => {
   buzz([30, 20, 60]);
   socket.emit('mobile:control', { action: 'ULTIMATE' });
+});
+$('btn-ctrl-assist')?.addEventListener('click', () => {
+  buzz([22, 25, 40]);
+  socket.emit('mobile:control', { action: 'TEAM_ASSIST' });
 });
 $('btn-ctrl-cam')?.addEventListener('click', () => {
   buzz(14);

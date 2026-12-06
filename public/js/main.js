@@ -598,6 +598,15 @@ const uiCallbacks = {
         active.ultCharge >= 100
           ? `<button class="ult-launch-btn" id="btn-unleash-ult" title="${active.ultDesc}">${active.ultIcon} ${active.ultName} [U]</button>`
           : '';
+      const assistBtnHtml =
+        state.teamMode && state.partnerInfo
+          ? (() => {
+              const pInfo = state.partnerInfo;
+              const disabled = state.usedTeamAssistThisTurn || active.flux < 5;
+              const nearTag = pInfo.distToStar <= 6 && pInfo.flux < pInfo.starCost ? ` · ★ ${pInfo.distToStar} away!` : '';
+              return `<button class="item-chip" id="btn-team-assist" style="--item-color:#00ff9d; border-color:#00ff9d; background:rgba(0,255,157,0.14);" title="Transfer 5⚡ Flux to teammate ${pInfo.name} (+5% Ult each!) [G / Xbox RB]" ${disabled ? 'disabled' : ''}><span>🤝</span><span>Gift 5⚡ → ${pInfo.name}${nearTag} [G]</span></button>`;
+            })()
+          : '';
       const chipsHtml = active.items
         .map((id, idx) => {
           const it = ITEMS[id];
@@ -611,10 +620,15 @@ const uiCallbacks = {
           `;
         })
         .join('');
-      itemBar.innerHTML = ultBtnHtml + chipsHtml;
+      itemBar.innerHTML = ultBtnHtml + assistBtnHtml + chipsHtml;
 
       const ultBtn = $('btn-unleash-ult');
       if (ultBtn) ultBtn.addEventListener('click', () => engine.requestUseUltimate());
+      const assistBtn = $('btn-team-assist');
+      if (assistBtn) assistBtn.addEventListener('click', () => {
+        vibrateTouch([20, 25, 35]);
+        engine.requestTeamAssist();
+      });
 
       const TARGETED_ITEMS = new Set(['FLUX_SIPHON', 'CRYO_SHACKLE', 'PLASMA_CANNON', 'WARP_SWAP', 'PHANTOM_CLAW']);
       itemBar.querySelectorAll('.item-chip').forEach((btn) => {
@@ -3062,6 +3076,8 @@ window.addEventListener('keydown', (e) => {
     engine.requestBranchByKey(e.key);
   } else if ((e.key === 'u' || e.key === 'U') && engine.phase === 'WAIT_ROLL' && engine.canLocalControl()) {
     engine.requestUseUltimate();
+  } else if ((e.key === 'g' || e.key === 'G') && engine.phase === 'WAIT_ROLL' && engine.canLocalControl()) {
+    engine.requestTeamAssist();
   } else if ((e.key === 'f' || e.key === 'F' || e.key === 't' || e.key === 'T') && engine.phase !== 'IDLE' && engine.isHost) {
     engine.requestHostFastForward(!engine.hostFastForward);
   } else if ((e.key === 'c' || e.key === 'C') && engine.phase !== 'IDLE') {
@@ -3258,7 +3274,11 @@ gamepad.onEvent((evt) => {
     } else if (evt.button === 'LB') {
       engine.requestEmote('🔥');
     } else if (evt.button === 'RB') {
-      engine.requestEmote('👑');
+      if (engine.teamMode && !engine.usedTeamAssistThisTurn && (engine.getActivePlayer()?.flux ?? 0) >= 5) {
+        engine.requestTeamAssist();
+      } else {
+        engine.requestEmote('👑');
+      }
     }
   } else if (engine.phase === 'WAIT_BRANCH') {
     const map = { LEFT: '1', X: '1', RIGHT: '2', B: '2', UP: '3', Y: '3', DOWN: '4', A: '4' };
@@ -3360,6 +3380,16 @@ function broadcastTvStateToPhones(state) {
         }
       : null,
     shopEconomy: engine.getShopEconomy?.()?.label || 'Rotating Stock',
+    teamAssist:
+      state.teamMode && state.partnerInfo
+        ? {
+            partnerName: state.partnerInfo.name,
+            partnerFlux: state.partnerInfo.flux,
+            distToStar: state.partnerInfo.distToStar,
+            starCost: state.partnerInfo.starCost,
+            used: Boolean(state.usedTeamAssistThisTurn)
+          }
+        : null,
     shrineInfo:
       effectivePhase === 'WAIT_SHRINE'
         ? {
@@ -3790,6 +3820,7 @@ if (socket) {
     if (engine.turnIndex !== cmd.slot) return;
     if (cmd.action === 'ROLL') engine.requestRoll();
     else if (cmd.action === 'ULTIMATE') engine.requestUseUltimate();
+    else if (cmd.action === 'TEAM_ASSIST') engine.requestTeamAssist();
     else if (cmd.action === 'USE_ITEM') engine.requestUseItem(cmd.itemIndex, cmd.precisionValue || 5, cmd.targetPlayerId ?? null);
     else if (cmd.action === 'BRANCH') engine.requestBranchChoice(cmd.targetTileId);
     else if (cmd.action === 'STAR') engine.requestStarDecision(Boolean(cmd.buy));

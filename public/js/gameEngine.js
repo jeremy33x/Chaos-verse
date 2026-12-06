@@ -76,6 +76,8 @@ export class GameEngine {
     this.overdriveActive = false;
     this.activeRollMod = null;
     this.usedItemThisTurn = false;
+    this.usedTeamAssistThisTurn = false;
+    this.usedPassHighFiveThisTurn = false;
     this.minigameCounter = 0;
     this.minigameOrder = [];
     this.showdownInterval = 2;
@@ -383,6 +385,11 @@ export class GameEngine {
     return a.teamId === b.teamId;
   }
 
+  getTeammate(player) {
+    if (!this.teamMode || !player) return null;
+    return this.players.find((p) => p.id !== player.id && p.teamId === player.teamId) || null;
+  }
+
   getTeamStandings() {
     if (!this.teamMode) return null;
     return TEAM_META.map((tm) => {
@@ -463,6 +470,8 @@ export class GameEngine {
     this.overdriveActive = false;
     this.activeRollMod = null;
     this.usedItemThisTurn = false;
+    this.usedTeamAssistThisTurn = false;
+    this.usedPassHighFiveThisTurn = false;
     this.minigameCounter = 0;
     this.showdownInterval = showdownInterval || (maxRounds <= 5 ? 1 : 2);
     this.minigameOrder = [...MINIGAME_ROSTER];
@@ -721,6 +730,8 @@ export class GameEngine {
     this.overdriveActive = Boolean(save.overdriveActive);
     this.activeRollMod = null;
     this.usedItemThisTurn = false;
+    this.usedTeamAssistThisTurn = false;
+    this.usedPassHighFiveThisTurn = false;
     this.minigameCounter = save.minigameCounter || 0;
     this.showdownInterval = save.showdownInterval || 2;
     this.minigameOrder = Array.isArray(save.minigameOrderIds)
@@ -910,6 +921,21 @@ export class GameEngine {
       lastDiceValue: this.lastDiceValue,
       activeRollMod: this.activeRollMod,
       usedItemThisTurn: this.usedItemThisTurn,
+      usedTeamAssistThisTurn: this.usedTeamAssistThisTurn,
+      partnerInfo: (() => {
+        const activeP = this.getActivePlayer();
+        const mate = this.getTeammate(activeP);
+        if (!mate) return null;
+        return {
+          id: mate.id,
+          name: mate.name,
+          hex: mate.hex,
+          flux: mate.flux,
+          stars: mate.stars,
+          distToStar: shortestDistance(this.board, mate.tileId, this.starTileId),
+          starCost: this._getStarCost(mate)
+        };
+      })(),
       activePlayer: this.getActivePlayer(),
       canAct: this.canLocalControl(this.getActivePlayer()),
       players: this.players
@@ -926,6 +952,8 @@ export class GameEngine {
       this._showEmote(action.playerId, action.emoji);
     } else if (action.type === 'ULTIMATE' && this.phase === 'WAIT_ROLL' && action.playerId === this.turnIndex) {
       this._executeUltimate(sid);
+    } else if (action.type === 'TEAM_ASSIST' && this.phase === 'WAIT_ROLL' && action.playerId === this.turnIndex) {
+      this._executeTeamAssist(sid);
     } else if (action.type === 'USE_ITEM' && this.phase === 'WAIT_ROLL' && action.playerId === this.turnIndex) {
       this._executeUseItem(action.itemIndex, action.precisionValue, sid, action.targetPlayerId ?? null);
     } else if (action.type === 'ROLL' && this.phase === 'WAIT_ROLL' && action.playerId === this.turnIndex) {
@@ -1050,6 +1078,19 @@ export class GameEngine {
       this.sendOnlineAction({ type: 'ULTIMATE', playerId: this.turnIndex });
     } else {
       this._executeUltimate(this.sessionId);
+    }
+  }
+
+  requestTeamAssist() {
+    if (!this.teamMode || this.phase !== 'WAIT_ROLL' || this.usedTeamAssistThisTurn || !this.canLocalControl()) return;
+    const player = this.getActivePlayer();
+    const partner = this.getTeammate(player);
+    if (!player || !partner || player.flux < 5) return;
+    sfx.click();
+    if (this.mode === 'online' && this.sendOnlineAction) {
+      this.sendOnlineAction({ type: 'TEAM_ASSIST', playerId: this.turnIndex });
+    } else {
+      this._executeTeamAssist(this.sessionId);
     }
   }
 
@@ -1346,6 +1387,8 @@ export class GameEngine {
     this.lastDiceValue = null;
     this.activeRollMod = null;
     this.usedItemThisTurn = false;
+    this.usedTeamAssistThisTurn = false;
+    this.usedPassHighFiveThisTurn = false;
 
     this.scene.setActivePlayer(this.turnIndex);
     this.scene.setStepBadge?.(null, 0);
@@ -1358,6 +1401,29 @@ export class GameEngine {
     this.ui.renderState(this.getSnapshot());
 
     if (player.isBot) this._scheduleBotTurn(sid);
+  }
+
+  async _executeTeamAssist(sid) {
+    if (!this.teamMode || this.phase !== 'WAIT_ROLL' || this.usedTeamAssistThisTurn) return;
+    const player = this.getActivePlayer();
+    const partner = this.getTeammate(player);
+    if (!player || !partner || player.flux < 5) return;
+
+    this.usedTeamAssistThisTurn = true;
+    const transfer = this._addFlux(player, -5, player.tileId);
+    if (transfer > 0) this._addFlux(partner, transfer, partner.tileId);
+    this._chargeUlt(player, 5);
+    this._chargeUlt(partner, 5);
+    sfx.bonus();
+    this.scene.spawnFloatingText(player.tileId, `🤝 -${transfer}⚡ ASSIST`, '#00ff9d', player.id);
+    this.scene.spawnFloatingText(partner.tileId, `🤝 +${transfer}⚡ FROM ${player.name}!`, '#00ff9d', partner.id);
+    this.ui.showBanner(`🤝 TEAM ASSIST! ${player.name} SENT ${transfer}⚡ TO ${partner.name}! (+5% ULT)`, '#00ff9d');
+    this.ui.log(`🤝 PARTNER ASSIST: ${player.name} transferred ${transfer}⚡ to ${partner.name} (+5% Ult each)!`, '#00ff9d');
+    this.ui.renderState(this.getSnapshot());
+    if (this.scene.playSiphonBeamCutscene) {
+      await this.scene.playSiphonBeamCutscene(player.id, partner.id, '#00ff9d', false, this.hostFastForward ? 3.2 : 1.0);
+      if (sid !== this.sessionId) return;
+    }
   }
 
   async _executeUltimate(sid) {
@@ -1451,6 +1517,23 @@ export class GameEngine {
     if (bot.ultCharge >= 100) {
       await this._executeUltimate(sid);
       if (sid !== this.sessionId || !(await this._sleep(880, sid, 'ai'))) return;
+    }
+
+    // Smart 2v2 Bot Team Assist: transfer 5⚡ to partner if they're near the Chaos Star and short on Flux!
+    if (this.teamMode && this.phase === 'WAIT_ROLL' && !this.usedTeamAssistThisTurn && bot.flux >= 5) {
+      const partner = this.getTeammate(bot);
+      if (partner) {
+        const myDist = shortestDistance(this.board, bot.tileId, this.starTileId);
+        const mateDist = shortestDistance(this.board, partner.tileId, this.starTileId);
+        const mateCost = this._getStarCost(partner);
+        const mateNeedsAssist = mateDist <= 6 && partner.flux < mateCost && partner.flux + 5 >= mateCost;
+        const canSpare = bot.flux >= 10 || myDist > mateDist + 2;
+        if (mateNeedsAssist && canSpare) {
+          await this._executeTeamAssist(sid);
+          if (sid !== this.sessionId || this.phase !== 'WAIT_ROLL') return;
+          if (!(await this._sleep(500, sid, 'ai'))) return;
+        }
+      }
     }
     if (bot.items.length > 0 && !this.usedItemThisTurn) {
       const distToStar = shortestDistance(this.board, bot.tileId, this.starTileId);
@@ -2257,6 +2340,24 @@ export class GameEngine {
 
       await this._checkTileMine(player, nextId, sid);
       if (sid !== this.sessionId) return;
+
+      // 2v2 Team Synergy: Passing right past your teammate triggers a Passing High-Five (+2⚡ & +10% Ult each)!
+      if (this.teamMode && this.remainingSteps > 0 && !this.usedPassHighFiveThisTurn && nextTile.type !== 'NEXUS') {
+        const mate = this.getTeammate(player);
+        if (mate && mate.tileId === nextId) {
+          this.usedPassHighFiveThisTurn = true;
+          this._addFlux(player, 2, nextId);
+          this._addFlux(mate, 2, nextId);
+          this._chargeUlt(player, 10);
+          this._chargeUlt(mate, 10);
+          sfx.coin();
+          this.scene.spawnShockwave(nextId, '#00ff9d');
+          this.scene.spawnBurst(nextId, 0x00ff9d, 18);
+          this.scene.spawnFloatingText(nextId, '🤝 PASSING HIGH-FIVE! +2⚡', '#00ff9d', player.id);
+          this.ui.log(`🤝 PASSING HIGH-FIVE! ${player.name} & ${mate.name} synced mid-stride (+2⚡ & +10% Ult each)!`, '#00ff9d');
+          this.ui.renderState(this.getSnapshot());
+        }
+      }
 
       // Collect Golden Flux Cache dropped by OMNIBYTE's Meteor Flux Rain!
       if (this.fluxCaches.has(nextId)) {
