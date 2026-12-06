@@ -5,7 +5,7 @@ import { ArcadeMinigameController, MINIGAME_ROSTER, MULTI_ROUND_GAMES } from './
 import { TacticalMinimap } from './minimap.js';
 import { drawQRToCanvas } from './qrcode.js';
 import { ACHIEVEMENTS, COSMETIC_AURAS, getMedalForScore, getRankTitle, loadProfile, recordPartyCupResult, setEquippedAura, toggleFavoriteGame } from './profile.js';
-import { sfx } from './audio.js';
+import { HOST_PERSONAS, sfx } from './audio.js';
 import { gamepad } from './gamepad.js';
 import { buildVictoryScorecardPayload, shareOrDownloadScorecard } from './scorecard.js';
 
@@ -935,7 +935,8 @@ const uiCallbacks = {
     $('chaos-modal').classList.add('hidden');
   },
 
-  hostSpeak(line, mood = 'hype', durationMs = 4200, explicitClip = null) {
+  hostSpeak(line, mood = 'hype', durationMs = 4600, explicitClip = null) {
+    if (appSettings.hostMode === 'off') return;
     const bar = $('host-broadcast-bar');
     const txt = $('host-speech-line');
     const kicker = $('host-speech-kicker');
@@ -944,18 +945,20 @@ const uiCallbacks = {
     if (window._hostTypeTimer) clearInterval(window._hostTypeTimer);
 
     const safeMood = mood === 'drama' || mood === 'win' ? mood : 'hype';
-    bar.dataset.mood = safeMood;
+    // Play exact MXC 3-Host voice clip & get exact spoken transcript + persona!
+    const quip = sfx.hostChatter?.(safeMood, line, explicitClip);
+    const hostId = quip?.host || 'vic';
+    const persona = HOST_PERSONAS[hostId] || HOST_PERSONAS.vic;
+
+    bar.dataset.mood = quip?.mood || safeMood;
+    bar.dataset.host = hostId;
     bar.classList.toggle('top-dock', Boolean(minigameUI?.active));
     if (kicker) {
-      kicker.textContent =
-        safeMood === 'drama'
-          ? '🚨 HOST PIP · BREAKING TWIST'
-          : safeMood === 'win'
-          ? '🏆 HOST PIP · SHOWTIME CALL'
-          : '🎙️ HOST PIP · LIVE STUDIO DESK';
+      kicker.textContent = `${persona.icon} ${persona.name} · ${persona.role}`;
     }
 
-    const fullText = String(line || '');
+    // Display the EXACT spoken roast so caption and audio flow 100% naturally!
+    const fullText = String(quip?.text || line || '');
     txt.textContent = '';
     bar.classList.remove('hidden');
     bar.classList.add('is-speaking');
@@ -964,27 +967,25 @@ const uiCallbacks = {
     void bar.offsetWidth;
     bar.style.animation = '';
 
-    // Real spoken studio voice announcer (automatically ducks music until clip finishes!)
-    sfx.hostChatter?.(safeMood, fullText, explicitClip);
-
-    // Crisp word-synced typewriter reveal tied to PIP's animated EQ mouth
+    // Natural word-paced typewriter reveal synced to spoken cadence
     const words = fullText.split(' ');
     let wi = 0;
-    const stepMs = Math.max(42, Math.min(82, Math.round(1350 / Math.max(1, words.length))));
+    const estSpeakMs = Math.max(1500, Math.min(4400, words.length * 225));
+    const stepMs = Math.max(55, Math.min(135, Math.round(estSpeakMs / Math.max(1, words.length))));
     window._hostTypeTimer = setInterval(() => {
       wi += 1;
       txt.textContent = words.slice(0, wi).join(' ');
       if (wi >= words.length) {
         clearInterval(window._hostTypeTimer);
         window._hostTypeTimer = null;
-        setTimeout(() => bar.classList.remove('is-speaking'), 420);
+        setTimeout(() => bar.classList.remove('is-speaking'), 380);
       }
     }, stepMs);
 
     window._hostSpeakTimer = setTimeout(() => {
       bar.classList.remove('is-speaking');
       bar.classList.add('hidden');
-    }, Math.max(durationMs, 3400));
+    }, Math.max(durationMs, estSpeakMs + 1650));
   },
 
   setCutsceneMode(active, title = '🎬 CHAOS VERSE LIVE', accent = '#ffe600') {
@@ -1947,7 +1948,10 @@ if (!document.fullscreenEnabled && !document.webkitFullscreenEnabled) {
 const applySettings = () => {
   sfx.setMusicVolume?.(appSettings.musicVol / 100);
   sfx.setSfxVolume?.(appSettings.sfxVol / 100);
-  sfx.hostVoiceMuted = appSettings.hostVoice === false;
+  const hMode = appSettings.hostMode || (appSettings.hostVoice === false ? 'off' : 'trio');
+  appSettings.hostMode = hMode;
+  sfx.hostMode = hMode;
+  sfx.hostVoiceMuted = hMode === 'off';
   minigameUI.skipBriefing = Boolean(appSettings.skipBriefing);
   minigameUI.multiRoundEnabled = appSettings.multiRound !== false;
   scene.setQualityMode?.(appSettings.gfx || 'ultra');
@@ -1956,7 +1960,17 @@ const applySettings = () => {
   if ($('set-sfx-vol')) $('set-sfx-vol').value = String(appSettings.sfxVol);
   if ($('set-sfx-val')) $('set-sfx-val').textContent = `${appSettings.sfxVol}%`;
   if ($('set-multi-round')) $('set-multi-round').checked = appSettings.multiRound !== false;
-  if ($('set-host-voice')) $('set-host-voice').checked = appSettings.hostVoice !== false;
+  const hostModeLabels = {
+    trio: 'All 3 (Vic, Kenny & Guy)',
+    vic: 'Vic Vandal Only',
+    kenny: 'Kenny Chaos Only',
+    guy: 'Guy LeDouche Only',
+    off: 'Muted / Off'
+  };
+  if ($('set-host-mode-val')) $('set-host-mode-val').textContent = hostModeLabels[hMode] || hostModeLabels.trio;
+  $('set-host-mode-picker')?.querySelectorAll('.round-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.hm === hMode);
+  });
   if ($('set-skip-briefing')) $('set-skip-briefing').checked = Boolean(appSettings.skipBriefing);
   if ($('set-haptics')) $('set-haptics').checked = appSettings.haptics !== false;
   const tpMode = appSettings.touchPad || 'auto';
@@ -2004,13 +2018,26 @@ $('set-multi-round')?.addEventListener('change', (e) => {
   applySettings();
   renderArcadeRoster();
 });
-$('set-host-voice')?.addEventListener('change', (e) => {
-  appSettings.hostVoice = Boolean(e.target.checked);
-  sfx.click();
-  applySettings();
-  if (appSettings.hostVoice) {
-    uiCallbacks.hostSpeak('MIC CHECK! Host PIP is LIVE on the air!', 'hype', 2600);
-  }
+$('set-host-mode-picker')?.querySelectorAll('.round-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const mode = btn.dataset.hm || 'trio';
+    appSettings.hostMode = mode;
+    appSettings.hostVoice = mode !== 'off';
+    sfx.click();
+    applySettings();
+    if (mode === 'off') {
+      sfx.stopHostVoice?.();
+      $('host-broadcast-bar')?.classList.add('hidden');
+    } else if (mode === 'vic') {
+      uiCallbacks.hostSpeak('', 'hype', 4200, 'welcome_vic');
+    } else if (mode === 'kenny') {
+      uiCallbacks.hostSpeak('', 'hype', 4200, 'mic_check_kenny');
+    } else if (mode === 'guy') {
+      uiCallbacks.hostSpeak('', 'hype', 4200, 'welcome_guy');
+    } else {
+      uiCallbacks.hostSpeak('', 'hype', 4200, 'welcome');
+    }
+  });
 });
 $('set-skip-briefing')?.addEventListener('change', (e) => {
   appSettings.skipBriefing = Boolean(e.target.checked);

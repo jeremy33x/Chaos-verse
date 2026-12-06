@@ -1,5 +1,5 @@
-// Chaos Verse AAA Audio Engine — 8 Per-Biome Soundscapes + Adaptive Sequencer + Master Limiter + Layered SFX
-// Zero external audio assets or CDNs — 100% Web Audio API procedural synthesis.
+// Chaos Verse AAA Audio Engine — 8 Per-Biome Soundscapes + Adaptive Sequencer + Master Limiter + MXC 3-Host Booth
+import { HOST_PERSONAS, HOST_QUIP_LIST, HOST_QUIPS_BY_ID } from './hostQuips.js';
 
 const BIOME_PROFILES = {
   tropical: {
@@ -149,6 +149,9 @@ class SoundEngine {
     this._activeHostSource = null;
     this._hostPlaySeq = 0;
     this._hostPreloaded = false;
+    this.hostMode = 'trio';
+    this._lastHostClipId = null;
+    this._lastHostId = null;
   }
 
   toggleVoice() {
@@ -678,15 +681,15 @@ class SoundEngine {
     osc.stop(now + duration + 0.02);
   }
 
-  // ==================== REAL SPOKEN STUDIO ANNOUNCER ENGINE ====================
+  // ==================== REAL SPOKEN MXC 3-HOST STUDIO ANNOUNCER ENGINE ====================
   preloadHostVoices() {
     if (this._hostPreloaded || typeof fetch !== 'function' || typeof window === 'undefined') return;
     this._hostPreloaded = true;
     const priority = [
-      'three', 'two', 'one', 'go', 'finish',
-      'showtime', 'showtime_3r', 'round_2', 'final_round',
-      'five_seconds', 'final_frenzy', 'mg_winner', 'photo_finish',
-      'series_champ', 'welcome', 'star_captured'
+      'three', 'two', 'one', 'go', 'finish', 'final_frenzy',
+      'welcome_vic', 'welcome_kenny', 'welcome_guy',
+      'showtime_kenny', 'showtime_3r_kenny', 'round_2_kenny',
+      'final_round_guy', 'five_seconds_kenny', 'mg_winner_kenny'
     ];
     priority.forEach((id) => {
       this._loadHostBuffer(id).catch(() => {});
@@ -737,10 +740,10 @@ class SoundEngine {
   }
 
   playHostClip(clipId, opts = {}) {
-    if (!clipId || this.muted || this.hostVoiceMuted || (this.sfxVol ?? 1.0) <= 0.005) return;
+    if (!clipId || this.muted || this.hostVoiceMuted || this.hostMode === 'off' || (this.sfxVol ?? 1.0) <= 0.005) return;
     if (typeof window === 'undefined') return;
 
-    const safeId = HOST_VOICE_SET.has(clipId) ? clipId : 'react_hype';
+    const safeId = HOST_VOICE_SET.has(clipId) ? clipId : 'react_hype_kenny';
     const seq = ++this._hostPlaySeq;
 
     // Stop any currently speaking clip cleanly so two announcer lines never talk over each other
@@ -753,13 +756,13 @@ class SoundEngine {
     if (!ctx) return;
 
     const startBuffer = (buf) => {
-      if (!buf || seq !== this._hostPlaySeq || this.muted || this.hostVoiceMuted) return;
+      if (!buf || seq !== this._hostPlaySeq || this.muted || this.hostVoiceMuted || this.hostMode === 'off') return;
       const src = ctx.createBufferSource();
       src.buffer = buf;
 
-      // Broadcast studio voice presence boost (crisp vocal intelligibility over music!)
+      // Clean broadcast studio presence boost (natural voice clarity over music!)
       const gain = ctx.createGain();
-      const vol = opts.volume ?? 1.55;
+      const vol = opts.volume ?? 1.65;
       gain.gain.setValueAtTime(vol, ctx.currentTime);
 
       src.connect(gain);
@@ -795,10 +798,51 @@ class SoundEngine {
     }
   }
 
-  // Real spoken studio human voice announcer (zero beeps, zero robotic browser TTS!)
+  // Real spoken MXC 3-Host studio booth banter — returns exact chosen quip so captions match audio!
   hostChatter(mood = 'hype', text = '', explicitClip = null) {
-    const clipId = resolveHostClipId(text, mood, explicitClip);
-    this.playHostClip(clipId);
+    const quip = this.pickHostQuip(text, mood, explicitClip);
+    if (!quip) return null;
+    this._lastHostClipId = quip.id;
+    this._lastHostId = quip.host;
+    if (this.hostMode !== 'off' && !this.hostVoiceMuted) {
+      this.playHostClip(quip.id);
+    }
+    return quip;
+  }
+
+  pickHostQuip(text = '', mood = 'hype', explicitClip = null) {
+    if (explicitClip && HOST_QUIPS_BY_ID[explicitClip]) {
+      return HOST_QUIPS_BY_ID[explicitClip];
+    }
+    const category = resolveHostCategory(text, mood, explicitClip);
+    let pool = HOST_QUIP_LIST.filter((q) => q.category === category);
+    if (pool.length === 0) {
+      const fbCat = mood === 'drama' ? 'react_drama' : mood === 'win' ? 'react_win' : 'react_hype';
+      pool = HOST_QUIP_LIST.filter((q) => q.category === fbCat);
+    }
+
+    // Respect single-host lock ('vic' | 'kenny' | 'guy') when chosen in Settings
+    if (this.hostMode === 'vic' || this.hostMode === 'kenny' || this.hostMode === 'guy') {
+      const hostSpecific = pool.filter((q) => q.host === this.hostMode);
+      if (hostSpecific.length > 0) {
+        pool = hostSpecific;
+      } else {
+        const moodFallback = HOST_QUIP_LIST.filter(
+          (q) => q.host === this.hostMode && (q.mood === mood || q.category.startsWith('react_'))
+        );
+        if (moodFallback.length > 0) pool = moodFallback;
+      }
+    } else if (pool.length > 1) {
+      // Trio mode: alternate hosts naturally like Vic -> Kenny -> Guy MXC banter!
+      const freshHost = pool.filter((q) => q.host !== this._lastHostId && q.id !== this._lastHostClipId);
+      if (freshHost.length > 0) pool = freshHost;
+      else {
+        const freshClip = pool.filter((q) => q.id !== this._lastHostClipId);
+        if (freshClip.length > 0) pool = freshClip;
+      }
+    }
+
+    return pool[Math.floor(Math.random() * pool.length)] || HOST_QUIP_LIST[0] || null;
   }
 
   cutsceneWhoosh() {
@@ -1162,20 +1206,14 @@ class SoundEngine {
   }
 }
 
-export const HOST_VOICE_CLIPS = [
-  'three', 'two', 'one', 'go', 'finish',
-  'showtime', 'showtime_3r', 'round_2', 'final_round',
-  'five_seconds', 'final_frenzy', 'photo_finish', 'mg_winner',
-  'series_champ', 'new_record', 'welcome', 'star_captured',
-  'phantom_heist', 'cyber_duel', 'vault_jackpot', 'overdrive',
-  'boss_alert', 'chance_time', 'world_event', 'minigame_time',
-  'party_cup', 'bonus_stars', 'champion', 'mic_check',
-  'react_hype', 'react_drama', 'react_win'
-];
+export const HOST_VOICE_CLIPS = HOST_QUIP_LIST.map((q) => q.id);
 const HOST_VOICE_SET = new Set(HOST_VOICE_CLIPS);
 
-export function resolveHostClipId(text = '', mood = 'hype', explicitClip = null) {
-  if (explicitClip && HOST_VOICE_SET.has(explicitClip)) return explicitClip;
+export function resolveHostCategory(text = '', mood = 'hype', explicitClip = null) {
+  if (explicitClip) {
+    if (HOST_QUIPS_BY_ID[explicitClip]) return HOST_QUIPS_BY_ID[explicitClip].category;
+    return explicitClip;
+  }
   const t = String(text || '').toLowerCase();
   if (/mic check/.test(t)) return 'mic_check';
   if (/five seconds/.test(t)) return 'five_seconds';
@@ -1206,5 +1244,10 @@ export function resolveHostClipId(text = '', mood = 'hype', explicitClip = null)
   return 'react_hype';
 }
 
+export function resolveHostClipId(text = '', mood = 'hype', explicitClip = null) {
+  const quip = sfx.pickHostQuip(text, mood, explicitClip);
+  return quip ? quip.id : 'react_hype_kenny';
+}
+
 export const sfx = new SoundEngine();
-export { BIOME_PROFILES };
+export { BIOME_PROFILES, HOST_PERSONAS };

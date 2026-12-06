@@ -2569,6 +2569,25 @@ body.cutscene-active .host-broadcast-bar {
 .host-broadcast-bar[data-mood='win'] .pip-eye {
   fill: #ffe600;
 }
+/* 3 Distinct MXC Booth Host Personas (Vic Vandal, Kenny Chaos & Guy LeDouche) */
+.host-prop-vic, .host-prop-kenny, .host-prop-guy { display: none; }
+.host-broadcast-bar[data-host='vic'] .host-prop-vic { display: inline; }
+.host-broadcast-bar[data-host='kenny'] .host-prop-kenny { display: inline; }
+.host-broadcast-bar[data-host='kenny'] .pip-eyes { display: none; }
+.host-broadcast-bar[data-host='kenny'] .host-dome { fill: url(#kennyHelmet); }
+.host-broadcast-bar[data-host='kenny'] {
+  border-color: #ff2a54;
+  box-shadow: 0 6px 0 rgba(136, 12, 42, 0.9), 0 20px 48px rgba(0, 0, 0, 0.8), 0 0 34px rgba(255, 42, 84, 0.38);
+}
+.host-broadcast-bar[data-host='kenny'] .host-speech-kicker { color: #ff6b8b; }
+.host-broadcast-bar[data-host='guy'] .host-prop-guy { display: inline; }
+.host-broadcast-bar[data-host='guy'] .host-dome { fill: url(#guyHelmet); }
+.host-broadcast-bar[data-host='guy'] {
+  border-color: #c084fc;
+  box-shadow: 0 6px 0 rgba(88, 28, 135, 0.92), 0 20px 48px rgba(0, 0, 0, 0.8), 0 0 34px rgba(192, 132, 252, 0.42);
+}
+.host-broadcast-bar[data-host='guy'] .host-speech-kicker { color: #e9d5ff; }
+.host-broadcast-bar[data-host='guy'] .pip-eye { fill: #f0abfc; }
 @keyframes hostSlideIn {
   from { opacity: 0; transform: translate(-50%, 24px) scale(0.92); }
   to { opacity: 1; transform: translate(-50%, 0) scale(1); }

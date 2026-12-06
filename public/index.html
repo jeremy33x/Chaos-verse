@@ -563,12 +563,15 @@
           </div>
           <input type="checkbox" id="set-multi-round" checked style="width:20px; height:20px; accent-color:var(--gold); cursor:pointer;" />
         </div>
-        <div class="settings-row toggle">
-          <div>
-            <div style="font-weight:800; font-size:13px; color:#fff;">🎙️ Host PIP Studio Voice</div>
-            <div style="font-size:11px; color:var(--muted);">Real spoken game-show announcer voice &amp; live studio commentary</div>
+        <div class="settings-row">
+          <div class="settings-lbl"><span>🎙️ MXC Host Booth</span><strong id="set-host-mode-val">All 3 (Vic, Kenny &amp; Guy)</strong></div>
+          <div class="round-picker" id="set-host-mode-picker" style="grid-template-columns:repeat(5, 1fr); margin-top:4px; gap:4px;">
+            <button class="round-btn active" data-hm="trio" style="padding:7px 2px; font-size:10.5px;">🎭 All 3</button>
+            <button class="round-btn" data-hm="vic" style="padding:7px 2px; font-size:10.5px;">🎙️ Vic</button>
+            <button class="round-btn" data-hm="kenny" style="padding:7px 2px; font-size:10.5px;">🕶️ Kenny</button>
+            <button class="round-btn" data-hm="guy" style="padding:7px 2px; font-size:10.5px;">💋 Guy</button>
+            <button class="round-btn" data-hm="off" style="padding:7px 2px; font-size:10.5px;">🔇 Off</button>
           </div>
-          <input type="checkbox" id="set-host-voice" checked style="width:20px; height:20px; accent-color:var(--emerald); cursor:pointer;" />
         </div>
         <div class="settings-row toggle">
           <div>
@@ -836,7 +839,7 @@
       <div class="cinema-bar bottom"></div>
     </div>
 
-    <div id="host-broadcast-bar" class="host-broadcast-bar hidden" data-mood="hype">
+    <div id="host-broadcast-bar" class="host-broadcast-bar hidden" data-mood="hype" data-host="vic">
       <div class="host-tv-monitor">
         <div class="host-live-tag"><span class="host-live-dot"></span>ON AIR</div>
         <div class="host-avatar-orb" id="host-avatar-orb">
@@ -845,6 +848,14 @@
               <linearGradient id="pipHelmet" x1="0" y1="0" x2="1" y2="1">
                 <stop offset="0%" stop-color="#ffe600" />
                 <stop offset="100%" stop-color="#ff8c00" />
+              </linearGradient>
+              <linearGradient id="kennyHelmet" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#ff2a54" />
+                <stop offset="100%" stop-color="#9f1239" />
+              </linearGradient>
+              <linearGradient id="guyHelmet" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#c084fc" />
+                <stop offset="100%" stop-color="#7e22ce" />
               </linearGradient>
               <linearGradient id="pipVisor" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stop-color="#0a122e" />
@@ -857,16 +868,37 @@
             <!-- Headset Ear Cups -->
             <rect x="7" y="31" width="9" height="20" rx="4.5" fill="#1e293b" stroke="#00e5ff" stroke-width="2" />
             <rect x="64" y="31" width="9" height="20" rx="4.5" fill="#1e293b" stroke="#00e5ff" stroke-width="2" />
-            <!-- Helmet Dome -->
-            <rect x="14" y="13" width="52" height="54" rx="22" fill="url(#pipHelmet)" stroke="#ffffff" stroke-width="2.5" />
+            <!-- Helmet Dome (tinted by data-host) -->
+            <rect class="host-dome" x="14" y="13" width="52" height="54" rx="22" fill="url(#pipHelmet)" stroke="#ffffff" stroke-width="2.5" />
+            <!-- Guy LeDouche Tilted Beret -->
+            <g class="host-prop-guy">
+              <ellipse cx="38" cy="14" rx="22" ry="7" fill="#581c87" stroke="#f0abfc" stroke-width="2" transform="rotate(-10 38 14)" />
+              <line x1="36" y1="8" x2="34" y2="3" stroke="#f0abfc" stroke-width="2.5" stroke-linecap="round" />
+            </g>
+            <!-- Vic Anchor Pompadour Crest -->
+            <g class="host-prop-vic">
+              <path d="M 22 17 Q 38 3 58 14 Q 44 14 22 17 Z" fill="#fef08a" stroke="#ffffff" stroke-width="1.5" />
+            </g>
             <!-- Visor Screen -->
             <rect x="19" y="23" width="42" height="34" rx="12" fill="url(#pipVisor)" stroke="#38bdf8" stroke-width="2" />
-            <!-- Expressive Eyes (styled per data-mood) -->
+            <!-- Expressive Eyes (Vic & Guy) -->
             <g class="pip-eyes">
               <ellipse cx="31" cy="35" rx="4.5" ry="5.5" class="pip-eye" fill="#00e5ff" />
               <ellipse cx="49" cy="35" rx="4.5" ry="5.5" class="pip-eye" fill="#00e5ff" />
               <circle cx="32.5" cy="33" r="1.6" fill="#ffffff" />
               <circle cx="50.5" cy="33" r="1.6" fill="#ffffff" />
+            </g>
+            <!-- Kenny Chaos Dark Aviator Shades -->
+            <g class="host-prop-kenny">
+              <rect x="22" y="29" width="16" height="10" rx="3" fill="#090d1e" stroke="#ff2a54" stroke-width="2" />
+              <rect x="42" y="29" width="16" height="10" rx="3" fill="#090d1e" stroke="#ff2a54" stroke-width="2" />
+              <line x1="38" y1="33" x2="42" y2="33" stroke="#ff2a54" stroke-width="2.5" />
+              <line x1="25" y1="32" x2="31" y2="32" stroke="rgba(255,255,255,0.6)" stroke-width="1.5" stroke-linecap="round" />
+              <line x1="45" y1="32" x2="51" y2="32" stroke="rgba(255,255,255,0.6)" stroke-width="1.5" stroke-linecap="round" />
+            </g>
+            <!-- Guy LeDouche Handlebar Mustache -->
+            <g class="host-prop-guy">
+              <path d="M 27 42 Q 34 39 40 42 Q 46 39 53 42" fill="none" stroke="#f0abfc" stroke-width="2.6" stroke-linecap="round" />
             </g>
             <!-- Animated Speaking Equalizer Mouth -->
             <g class="pip-eq-mouth">
@@ -883,7 +915,7 @@
         </div>
       </div>
       <div class="host-speech-body">
-        <div class="host-speech-kicker" id="host-speech-kicker">🎙️ HOST PIP · LIVE STUDIO DESK</div>
+        <div class="host-speech-kicker" id="host-speech-kicker">🎙️ VIC VANDAL · BOOTH ANCHOR</div>
         <div class="host-speech-line" id="host-speech-line">Welcome to Chaos Verse!</div>
       </div>
     </div>
