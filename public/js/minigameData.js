@@ -829,6 +829,61 @@ export const MINIGAME_ROSTER = [
     color: '#ffe600',
     controlMode: 'STICK',
     actionLabel: '💨 DASH'
+  },
+  {
+    id: 'VOLLEY_SMASH',
+    title: 'NEON BEACH VOLLEY',
+    shortName: 'Beach Volley',
+    icon: '🏐',
+    subtitle: 'Jump & spike the glowing 3D beach ball across the net — bounce it on the rival court for +20!',
+    badge: '3D · SPORTS',
+    color: '#fde047',
+    controlMode: 'STICK',
+    actionLabel: '💥 SPIKE'
+  },
+  {
+    id: 'MUSICAL_ORBIT',
+    title: 'MUSICAL PODS',
+    shortName: 'Musical Pods',
+    icon: '🎵',
+    subtitle: 'Orbit the disco floor while music plays — when the beat drops, dash into an open glowing pod!',
+    badge: '3D · SURVIVAL',
+    color: '#bd00ff',
+    controlMode: 'STICK',
+    actionLabel: '💨 DASH'
+  },
+  {
+    id: 'NEON_SKEEBALL',
+    title: 'ARCADE NEON SKEEBALL',
+    shortName: 'Neon Skeeball',
+    icon: '🎳',
+    subtitle: 'Aim & launch skeeballs up the 3D neon ramp into +10/+25/+50 rings or +100 Jackpot corner pockets!',
+    badge: '3D · SPORTS',
+    color: '#00e5ff',
+    controlMode: 'STICK',
+    actionLabel: '🎯 ROLL'
+  },
+  {
+    id: 'LASER_TAG_ARENA',
+    title: 'NEON LASER TAG',
+    shortName: 'Laser Tag',
+    icon: '🔫',
+    subtitle: 'Bank ricocheting 3D laser bolts off arena walls & weave around cover blocks to tag rivals (+15)!',
+    badge: '3D · BATTLE',
+    color: '#ff2a54',
+    controlMode: 'STICK',
+    actionLabel: '⚡ ZAP!'
+  },
+  {
+    id: 'MINECART_EXPRESS',
+    title: 'CRYSTAL MINECART COASTER',
+    shortName: 'Minecart Coaster',
+    icon: '⛏️',
+    subtitle: 'Switch across 3 glowing crystal rails, hop low barrier beams & scoop +12 Gold Gems at turbo speed!',
+    badge: '3D · RACE',
+    color: '#f59e0b',
+    controlMode: 'STICK',
+    actionLabel: '🦘 HOP'
   }
 ];
 
