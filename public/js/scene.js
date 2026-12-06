@@ -6814,11 +6814,21 @@ export class ChaosScene {
       pv.wingGroup.rotation.y = Math.sin(elapsed * 2.2 + idx) * 0.14;
       pv.chassis.position.y = 0.88 + Math.sin(elapsed * 3.2 + idx * 1.3) * 0.09;
 
-      // Expressive Periodic Eye Blink!
+      // Expressive Mood-Reactive Blinking Eyes (Idle Blink, Sprint Focus, Hit Shock, Victory Joy!)
       if (pv.eyeGroup) {
-        const blinkCycle = (elapsed + idx * 1.15) % 3.6;
-        const blinking = blinkCycle > 3.46;
-        pv.eyeGroup.scale.y = blinking ? 0.12 : 1.0;
+        const spdNow = pv.runSpeed || 0;
+        if (pv.poseMode === 'hit') {
+          pv.eyeGroup.scale.set(1.22, 1.32, 1.0);
+        } else if (pv.poseMode === 'celebrate') {
+          const happySquint = 0.64 + Math.abs(Math.sin(elapsed * 9 + idx)) * 0.24;
+          pv.eyeGroup.scale.set(1.14, happySquint, 1.0);
+        } else if (spdNow > 8.5) {
+          pv.eyeGroup.scale.set(1.12, 0.72, 1.0);
+        } else {
+          const blinkCycle = (elapsed + idx * 1.15) % 3.6;
+          const blinking = blinkCycle > 3.46;
+          pv.eyeGroup.scale.set(1.0, blinking ? 0.12 : 1.0, 1.0);
+        }
       }
 
       // Animated Jetpack Flame Flicker!

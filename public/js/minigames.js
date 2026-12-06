@@ -127,6 +127,7 @@ export class ArcadeMinigameController {
     this._roundWins = new Map();
     this._roundBreakTimer = null;
     this._hurryHostCalled = false;
+    this._liveJumbo = null;
     this.onHostSpeak = null;
 
     this._bindInputs();
@@ -878,46 +879,98 @@ export class ArcadeMinigameController {
     });
   }
 
-  _makeJumbotronTexture(title, accentHex) {
+  _disposeLiveJumbotron() {
+    if (this._liveJumbo?.tex) {
+      try { this._liveJumbo.tex.dispose(); } catch (_) {}
+    }
+    this._liveJumbo = null;
+  }
+
+  _createLiveJumbotron(title, accentHex) {
     if (typeof document === 'undefined') return null;
-    const key = `jumbo:${title}:${accentHex}`;
-    if (this._texCache.has(key)) return this._texCache.get(key);
+    this._disposeLiveJumbotron();
     const c = document.createElement('canvas');
     c.width = 768;
-    c.height = 160;
+    c.height = 176;
     const ctx = c.getContext('2d');
-    const grad = ctx.createLinearGradient(0, 0, 768, 160);
-    grad.addColorStop(0, '#070b1a');
-    grad.addColorStop(0.5, '#131d3b');
-    grad.addColorStop(1, '#070b1a');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 768, 160);
-    // Subtle LED scanlines
-    ctx.fillStyle = 'rgba(255,255,255,0.035)';
-    for (let y = 0; y < 160; y += 6) ctx.fillRect(0, y, 768, 2);
-    // Neon outer bezel
-    ctx.strokeStyle = accentHex;
-    ctx.lineWidth = 8;
-    ctx.strokeRect(6, 6, 756, 148);
-    // Side neon equalizer accents
-    ctx.fillStyle = accentHex;
-    for (let b = 0; b < 5; b++) {
-      const h = 24 + ((b * 19) % 52);
-      ctx.fillRect(26 + b * 14, 128 - h, 8, h);
-      ctx.fillRect(734 - b * 14, 128 - h, 8, h);
-    }
-    ctx.font = '900 44px system-ui, -apple-system, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(title, 384, 68);
-    ctx.font = '800 20px system-ui, -apple-system, sans-serif';
-    ctx.fillStyle = accentHex;
-    ctx.fillText('★ CHAOS VERSE CHAMPIONSHIP STADIUM ★', 384, 120);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    this._texCache.set(key, tex);
+    this._liveJumbo = {
+      canvas: c,
+      ctx,
+      tex,
+      title: String(title || 'CHAOS VERSE'),
+      accentHex: accentHex || '#00e5ff',
+      frame: 0
+    };
+    this._redrawLiveJumbotron(null, null, false);
     return tex;
+  }
+
+  _redrawLiveJumbotron(timeLeft = null, leader = null, isUrgent = false) {
+    const j = this._liveJumbo;
+    if (!j || !j.ctx) return;
+    j.frame = (j.frame + 1) % 60;
+    const { ctx, title, accentHex } = j;
+    const W = 768;
+    const H = 176;
+
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, isUrgent ? '#220612' : '#070c20');
+    grad.addColorStop(0.5, isUrgent ? '#3b0b1e' : '#131f42');
+    grad.addColorStop(1, isUrgent ? '#220612' : '#070c20');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Crisp LED dot/scanline matrix
+    ctx.fillStyle = 'rgba(255,255,255,0.04)';
+    for (let y = 0; y < H; y += 6) ctx.fillRect(0, y, W, 2);
+
+    // Bezel frame
+    const bezelCol = isUrgent ? '#ff2a54' : accentHex;
+    ctx.strokeStyle = bezelCol;
+    ctx.lineWidth = 8;
+    ctx.strokeRect(6, 6, W - 12, H - 12);
+
+    // Animated side equalizer bars
+    ctx.fillStyle = bezelCol;
+    for (let b = 0; b < 5; b++) {
+      const h = 22 + Math.abs(Math.sin(j.frame * 0.45 + b * 1.15)) * 74;
+      ctx.fillRect(24 + b * 14, H - 24 - h, 8, h);
+      ctx.fillRect(W - 32 - b * 14, H - 24 - h, 8, h);
+    }
+
+    // Top row: Game Title + Round Pill
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 38px system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = '#ffffff';
+    const roundBadge =
+      this.totalRounds > 1
+        ? this.currentRound >= this.totalRounds
+          ? `  ·  FINAL ROUND (1.5×)`
+          : `  ·  R${this.currentRound}/${this.totalRounds}`
+        : '';
+    ctx.fillText(`${title}${roundBadge}`.slice(0, 34), W / 2, 56);
+
+    // Bottom Broadcast Ticker: Live Leader + Live Countdown Clock
+    if (leader || typeof timeLeft === 'number') {
+      ctx.font = '900 26px system-ui, -apple-system, sans-serif';
+      const leadText = leader ? `👑 ${String(leader.name || '').toUpperCase()} (${leader.val})` : '★ LIVE CHAMPIONSHIP ★';
+      const clockText = typeof timeLeft === 'number' ? `  ·  ⏱ ${Math.max(0, timeLeft).toFixed(1)}s` : '';
+      ctx.fillStyle = isUrgent ? '#ff6b8b' : (leader?.hex || '#ffe600');
+      ctx.fillText(`${leadText}${clockText}`, W / 2, 124);
+    } else {
+      ctx.font = '800 22px system-ui, -apple-system, sans-serif';
+      ctx.fillStyle = accentHex;
+      ctx.fillText('★ CHAOS VERSE LIVE CHAMPIONSHIP STADIUM ★', W / 2, 124);
+    }
+
+    j.tex.needsUpdate = true;
+  }
+
+  _makeJumbotronTexture(title, accentHex) {
+    return this._createLiveJumbotron(title, accentHex);
   }
 
   _buildStadiumBackdrop(radius, pal) {
@@ -1023,11 +1076,32 @@ export class ArcadeMinigameController {
       const jumboTex = this._makeJumbotronTexture(jumboTitle, this.gameMeta?.color || '#00e5ff');
       if (jumboTex) {
         const ledScreen = new THREE.Mesh(
-          new THREE.PlaneGeometry(archSpan * 0.88, 1.82),
+          new THREE.PlaneGeometry(archSpan * 0.88, 1.92),
           new THREE.MeshBasicMaterial({ map: jumboTex })
         );
         ledScreen.position.set(0, 9.1, archZ + 0.48);
         group.add(ledScreen);
+      }
+    } else {
+      // Sleek Floating Sky-Broadcast Jumbotron strictly behind outdoor arenas (zero camera occlusion!)
+      const archSpan = Math.min(18, radius * 1.05);
+      const archZ = -radius * 0.98;
+      const jumboTitle = this.gameMeta ? `${this.gameMeta.icon} ${this.gameMeta.shortName.toUpperCase()}` : 'CHAOS VERSE';
+      const jumboTex = this._makeJumbotronTexture(jumboTitle, this.gameMeta?.color || '#00e5ff');
+      if (jumboTex) {
+        const frame = new THREE.Mesh(
+          new THREE.BoxGeometry(archSpan * 0.92, 2.2, 0.48),
+          new THREE.MeshPhysicalMaterial({ color: 0x0f172a, roughness: 0.28, metalness: 0.65, clearcoat: 0.6 })
+        );
+        frame.position.set(0, 9.6, archZ);
+        const trim = new THREE.Mesh(new THREE.BoxGeometry(archSpan * 0.94, 0.22, 0.56), standTrimMat);
+        trim.position.set(0, 8.45, archZ);
+        const ledScreen = new THREE.Mesh(
+          new THREE.PlaneGeometry(archSpan * 0.86, 1.88),
+          new THREE.MeshBasicMaterial({ map: jumboTex })
+        );
+        ledScreen.position.set(0, 9.6, archZ + 0.27);
+        group.add(frame, trim, ledScreen);
       }
     }
 
@@ -1423,6 +1497,7 @@ export class ArcadeMinigameController {
   }
 
   _initRoundRunner() {
+    this._disposeLiveJumbotron();
     this.keys.clear();
     this.pointerWorld = null;
     this.pointerDown = false;
@@ -1829,9 +1904,7 @@ export class ArcadeMinigameController {
         if (step !== lastShown) {
           lastShown = step;
           if (this.dom.signalBanner) {
-            this.dom.signalBanner.classList.remove('hidden');
-            this.dom.signalBanner.style.color = step === 0 ? '#00ff9d' : isFollowupRound && this.currentRound === this.totalRounds ? '#ff2a54' : '#ffe600';
-            this.dom.signalBanner.style.borderColor = step === 0 ? '#00ff9d' : isFollowupRound && this.currentRound === this.totalRounds ? '#ff2a54' : '#ffe600';
+            const sigCol = step === 0 ? '#00ff9d' : isFollowupRound && this.currentRound === this.totalRounds ? '#ff2a54' : '#ffe600';
             const roundTag =
               this.totalRounds > 1
                 ? this.currentRound === this.totalRounds
@@ -1840,7 +1913,11 @@ export class ArcadeMinigameController {
                   ? `⚡ ROUND ${this.currentRound}/${this.totalRounds} (FASTER!) · `
                   : `ROUND 1/${this.totalRounds} · `
                 : '';
-            this.dom.signalBanner.textContent = step === 0 ? `${roundTag}⚡ GO!` : `${roundTag}⏱️ ${step}  ·  ${ctrlHint}`;
+            this._flashSignalBanner(
+              step === 0 ? `${roundTag}⚡ GO!` : `${roundTag}⏱️ ${step}  ·  ${ctrlHint}`,
+              sigCol,
+              sigCol
+            );
           }
           if (step === 0) sfx.quickDrawGo();
           else sfx.diceTick();
@@ -1905,21 +1982,32 @@ export class ArcadeMinigameController {
       pv.group.scale.lerp(new THREE.Vector3(BASE_S, BASE_S, BASE_S), Math.min(1, dt * 14));
     }
 
-    // Color-coded Mario Party / LEGO Party 3D Player Ground Ring under every pilot's feet!
+    // Color-coded Mario Party / LEGO Party 3D Player Ground Ring + Directional Aim Chevron!
     if (this.scene?.minigameGroup) {
       let ring = this._playerRings.get(r.pilot.id);
       if (!ring) {
-        ring = new THREE.Mesh(
+        ring = new THREE.Group();
+        const torus = new THREE.Mesh(
           new THREE.TorusGeometry(0.92, 0.08, 8, 24),
-          new THREE.MeshBasicMaterial({ color: r.pilot.color, transparent: true, opacity: 0.82 })
+          new THREE.MeshBasicMaterial({ color: r.pilot.color, transparent: true, opacity: 0.86 })
         );
-        ring.rotation.x = Math.PI / 2;
+        torus.rotation.x = Math.PI / 2;
+        ring.add(torus);
+        // Forward-pointing crisp neon heading chevron so facing/aim is instant in 4-player chaos!
+        const arrow = new THREE.Mesh(
+          new THREE.ConeGeometry(0.24, 0.52, 4),
+          new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92 })
+        );
+        arrow.rotation.x = Math.PI / 2;
+        arrow.position.set(0, 0.02, 1.24);
+        ring.add(arrow);
         this.scene.minigameGroup.add(ring);
         this._playerRings.set(r.pilot.id, ring);
       }
       ring.visible = pv.group.visible && (r.alive !== false);
       const ringY = r.airborne ? Math.max(0.07, (r.groundY ?? 0.2) - 0.13) : Math.max(0.07, yBase - 0.13);
       ring.position.set(r.x, ringY, r.z);
+      ring.rotation.y = pv.group.rotation.y;
       const spdNow = Math.hypot(r.vx || 0, r.vz || 0);
       const ringScale = spdNow > 12 ? 1.14 : 1.0;
       ring.scale.setScalar(ringScale);
@@ -1982,15 +2070,25 @@ export class ArcadeMinigameController {
     }
   }
 
+  _flashSignalBanner(text, color = '#ffe600', borderColor = null) {
+    const el = this.dom.signalBanner;
+    if (!el) return;
+    el.classList.remove('hidden');
+    el.style.color = color;
+    el.style.borderColor = borderColor || color;
+    el.textContent = text;
+    // Re-trigger kinetic console slam animation cleanly on every beat (3, 2, 1, GO!, FINISH!)
+    el.style.animation = 'none';
+    if (typeof el.offsetWidth === 'number') void el.offsetWidth;
+    el.style.animation = '';
+  }
+
   _updateLiveHUD(timeLeft, entries) {
     // Mid-Match Nintendo/LEGO "🔥 FEVER TIME!" Escalation Flash at final 8 seconds!
     if (!this._feverShown && timeLeft > 5.5 && timeLeft <= 8.2) {
       this._feverShown = true;
       if (this.dom.signalBanner && this.gameMeta?.id !== 'RED_LIGHT_DASH' && this.gameMeta?.id !== 'HEXAGON_HEAT' && this.gameMeta?.id !== 'PIZZA_DELIVERY') {
-        this.dom.signalBanner.classList.remove('hidden');
-        this.dom.signalBanner.style.color = '#ffe600';
-        this.dom.signalBanner.style.borderColor = '#ff2a54';
-        this.dom.signalBanner.textContent = '🔥 FINAL FRENZY — SPEED UP!';
+        this._flashSignalBanner('🔥 FINAL FRENZY — SPEED UP!', '#ffe600', '#ff2a54');
         sfx.bonus();
         setTimeout(() => {
           if (this.active && this.dom.signalBanner?.textContent?.includes('FINAL FRENZY')) {
@@ -2037,6 +2135,10 @@ export class ArcadeMinigameController {
       });
       const maxNum = Math.max(...nums);
       const hasLeader = Number.isFinite(maxNum) && maxNum > 0 && nums.filter((v) => v === maxNum).length < entries.length;
+      const leaderIdx = hasLeader ? nums.indexOf(maxNum) : -1;
+      if (this._hudTick % 12 === 0 || timeLeft <= 0) {
+        this._redrawLiveJumbotron(timeLeft, leaderIdx >= 0 ? entries[leaderIdx] : null, isUrgent);
+      }
 
       const teamBar = this.teamMode && entries.length >= 4
         ? (() => {
@@ -2105,12 +2207,13 @@ export class ArcadeMinigameController {
         }
 
         if (this.dom.signalBanner) {
-          this.dom.signalBanner.classList.remove('hidden');
-          this.dom.signalBanner.style.color = isFinalNext ? '#ff2a54' : '#ffe600';
-          this.dom.signalBanner.style.borderColor = isFinalNext ? '#ff2a54' : '#ffe600';
-          this.dom.signalBanner.textContent = isFinalNext
-            ? `🏆 R${finishedRound}: ${roundWinner?.name || 'WINNER'}!  ·  🔥 FINAL ROUND NEXT (1.5× PTS!)`
-            : `🏆 R${finishedRound}: ${roundWinner?.name || 'WINNER'}!  ·  ⚡ ROUND ${nextRound}/${this.totalRounds} FASTER!`;
+          this._flashSignalBanner(
+            isFinalNext
+              ? `🏆 R${finishedRound}: ${roundWinner?.name || 'WINNER'}!  ·  🔥 FINAL ROUND NEXT (1.5× PTS!)`
+              : `🏆 R${finishedRound}: ${roundWinner?.name || 'WINNER'}!  ·  ⚡ ROUND ${nextRound}/${this.totalRounds} FASTER!`,
+            isFinalNext ? '#ff2a54' : '#ffe600',
+            isFinalNext ? '#ff2a54' : '#ffe600'
+          );
         }
 
         const seriesSorted = [...this.allPilots].sort(
@@ -2160,10 +2263,7 @@ export class ArcadeMinigameController {
     }
 
     if (this.dom.signalBanner) {
-      this.dom.signalBanner.classList.remove('hidden');
-      this.dom.signalBanner.style.color = '#ffe600';
-      this.dom.signalBanner.style.borderColor = '#ffe600';
-      this.dom.signalBanner.textContent = '🏁 FINISH!';
+      this._flashSignalBanner('🏁 FINISH!', '#ffe600', '#ffe600');
     }
     sfx.bonus();
 
@@ -2309,6 +2409,7 @@ export class ArcadeMinigameController {
       clearTimeout(this._roundBreakTimer);
       this._roundBreakTimer = null;
     }
+    this._disposeLiveJumbotron();
     this.active = false;
     this.practiceMode = false;
     this.totalRounds = 1;
