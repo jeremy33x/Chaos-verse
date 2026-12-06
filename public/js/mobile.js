@@ -1098,7 +1098,7 @@ function updateFromTvState(state) {
             `<button class="btn btn-ghost" style="padding:10px 6px; font-size:12px;" data-use-idx="${idx}" data-use-id="${it.id}">${it.icon} ${it.name}</button>`
         )
         .join('');
-      const TARGETED = new Set(['FLUX_SIPHON', 'CRYO_SHACKLE', 'PLASMA_CANNON', 'WARP_SWAP', 'PHANTOM_CLAW']);
+      const TARGETED = new Set(['FLUX_SIPHON', 'PLUNDER_GLOVE', 'CRYO_SHACKLE', 'PLASMA_CANNON', 'WARP_SWAP', 'PHANTOM_CLAW']);
       itemsBox.querySelectorAll('button').forEach((b) => {
         b.addEventListener('click', () => {
           buzz(18);

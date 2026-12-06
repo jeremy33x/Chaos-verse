@@ -226,8 +226,10 @@ export const ITEMS = {
   NEON_SHIELD: { id: 'NEON_SHIELD', name: 'Aegis Shield', icon: '🛡️', cost: 7, tier: 'common', tierLabel: 'DEFENSE', color: '#38bdf8', desc: 'Activate a Shield blocking the next Trap, Mine, Weapon, or Star Heist!' },
   EMP_MINE: { id: 'EMP_MINE', name: 'EMP Mine', icon: '💣', cost: 7, tier: 'common', tierLabel: 'TRAP', color: '#ff2a54', desc: 'Plant a 3D landmine on your tile (-6⚡ to rivals who pass)!' },
   PRECISION_DIE: { id: 'PRECISION_DIE', name: 'Precision Rig', icon: '🎯', cost: 9, tier: 'tactical', tierLabel: 'TACTICAL', color: '#ffe600', desc: 'Hack the die to roll an exact 1–6!' },
+  STAR_WHISTLE: { id: 'STAR_WHISTLE', name: 'Star Whistle', icon: '📯', cost: 10, tier: 'tactical', tierLabel: 'TACTICAL', color: '#ff9f1c', desc: 'Relocate the Chaos Star to a brand-new tile — ruin a rival\'s Star run!' },
   VAULT_MAGNET: { id: 'VAULT_MAGNET', name: 'Vault Magnet', icon: '💰', cost: 8, tier: 'tactical', tierLabel: 'TACTICAL', color: '#facc15', desc: 'Drain +3⚡ Flux from EVERY rival straight to your bank!' },
   FLUX_SIPHON: { id: 'FLUX_SIPHON', name: 'Flux Siphon', icon: '⚡', cost: 9, tier: 'weapon', tierLabel: 'WEAPON', color: '#00ff9d', desc: 'Pick a rival to zap & steal up to 6⚡ Flux!' },
+  PLUNDER_GLOVE: { id: 'PLUNDER_GLOVE', name: 'Plunder Glove', icon: '🧤', cost: 10, tier: 'weapon', tierLabel: 'WEAPON', color: '#ec4899', desc: 'Pick a rival to snatch their best tactical item (or +6⚡ if bag is empty)!' },
   CRYO_SHACKLE: { id: 'CRYO_SHACKLE', name: 'Cryo Shackle', icon: '❄️', cost: 9, tier: 'weapon', tierLabel: 'WEAPON', color: '#7dd3fc', desc: 'Pick a rival to freeze in ice — halves their next roll (max 3)!' },
   PLASMA_CANNON: { id: 'PLASMA_CANNON', name: 'Plasma Cannon', icon: '🔫', cost: 11, tier: 'weapon', tierLabel: 'WEAPON', color: '#ff5e00', desc: 'Pick a rival to blast with a 3D missile (-8⚡ Flux & -2 spaces)!' },
   WARP_SWAP: { id: 'WARP_SWAP', name: 'Warp Swap', icon: '🌀', cost: 11, tier: 'tactical', tierLabel: 'TACTICAL', color: '#bd00ff', desc: 'Pick any rival to swap board positions with!' },
@@ -254,7 +256,9 @@ export const RULE_MUTATORS = [
   { id: 'highRoller', icon: '💰', name: 'High Roller', desc: 'Start with 35⚡ Flux & 2 tactical items!' },
   { id: 'alwaysDual', icon: '🎲', name: '2× Dice Always', desc: 'Every normal roll throws Dual 3D Dice (2–12)!' },
   { id: 'cheapStars', icon: '⭐', name: '10⚡ Stars', desc: 'Chaos Stars cost only 10⚡ all match long!' },
-  { id: 'chaosFrenzy', icon: '🌀', name: 'Chaos Frenzy', desc: '2× Ultimate Charge speed & Traps also trigger Chaos Cards!' }
+  { id: 'chaosFrenzy', icon: '🌀', name: 'Chaos Frenzy', desc: '2× Ultimate Charge speed & Traps also trigger Chaos Cards!' },
+  { id: 'phantomFever', icon: '👻', name: 'Phantom Fever', desc: 'Phantom Shrine Star Heists unlock Round 1 for only 20⚡!' },
+  { id: 'jackpotRush', icon: '🏦', name: 'Jackpot Rush', desc: 'Vault Bank starts at 18⚡ & grows +6⚡ per pass!' }
 ];
 
 export const TEAM_META = [

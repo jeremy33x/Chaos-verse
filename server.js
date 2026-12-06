@@ -176,7 +176,7 @@ function createRoomObject({ code, hostId, maxRounds, boardId, couchMode = false,
     boardId: VALID_BOARDS.includes(boardId) ? boardId : 'TROPICAL_LAGOON',
     boardSize: 'standard',
     teamMode: false,
-    mutators: { highRoller: false, alwaysDual: false, cheapStars: false, chaosFrenzy: false },
+    mutators: { highRoller: false, alwaysDual: false, cheapStars: false, chaosFrenzy: false, phantomFever: false, jackpotRush: false },
     started: false,
     couchMode,
     members: firstMember ? [firstMember] : [],
@@ -696,7 +696,9 @@ io.on('connection', (socket) => {
         highRoller: Boolean(mutators.highRoller),
         alwaysDual: Boolean(mutators.alwaysDual),
         cheapStars: Boolean(mutators.cheapStars),
-        chaosFrenzy: Boolean(mutators.chaosFrenzy)
+        chaosFrenzy: Boolean(mutators.chaosFrenzy),
+        phantomFever: Boolean(mutators.phantomFever),
+        jackpotRush: Boolean(mutators.jackpotRush)
       };
     }
     io.to(code).emit('room:update', serializeRoom(room));

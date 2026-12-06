@@ -91,7 +91,9 @@ export class GameEngine {
       highRoller: false,
       alwaysDual: false,
       cheapStars: false,
-      chaosFrenzy: false
+      chaosFrenzy: false,
+      phantomFever: false,
+      jackpotRush: false
     };
     this.currentBranchOptions = [];
     this.currentShopStock = [];
@@ -100,7 +102,7 @@ export class GameEngine {
     this.fluxCaches = new Set();
     this.usedHiddenTiles = new Set();
     this.starMarketCrashRounds = 0;
-    this.bankJackpot = 6;
+    this.bankJackpot = this.mutators.jackpotRush ? 18 : 6;
     this.secondStarTileId = null;
     this.homestretchTwist = null;
     this.worldState = this._initWorldState();
@@ -453,7 +455,9 @@ export class GameEngine {
       highRoller: Boolean(mutators?.highRoller),
       alwaysDual: Boolean(mutators?.alwaysDual),
       cheapStars: Boolean(mutators?.cheapStars),
-      chaosFrenzy: Boolean(mutators?.chaosFrenzy)
+      chaosFrenzy: Boolean(mutators?.chaosFrenzy),
+      phantomFever: Boolean(mutators?.phantomFever),
+      jackpotRush: Boolean(mutators?.jackpotRush)
     };
     this.mySocketId = mySocketId;
     this.sendOnlineAction = sendOnlineAction;
@@ -485,7 +489,7 @@ export class GameEngine {
     this.fluxCaches = new Set();
     this.usedHiddenTiles = new Set();
     this.starMarketCrashRounds = 0;
-    this.bankJackpot = 6;
+    this.bankJackpot = this.mutators.jackpotRush ? 18 : 6;
     this.secondStarTileId = null;
     this.homestretchTwist = null;
     this.worldState = this._initWorldState();
@@ -708,7 +712,9 @@ export class GameEngine {
       highRoller: Boolean(save.mutators?.highRoller),
       alwaysDual: Boolean(save.mutators?.alwaysDual),
       cheapStars: Boolean(save.mutators?.cheapStars),
-      chaosFrenzy: Boolean(save.mutators?.chaosFrenzy)
+      chaosFrenzy: Boolean(save.mutators?.chaosFrenzy),
+      phantomFever: Boolean(save.mutators?.phantomFever),
+      jackpotRush: Boolean(save.mutators?.jackpotRush)
     };
     this.mySocketId = null;
     this.sendOnlineAction = null;
@@ -821,7 +827,7 @@ export class GameEngine {
     this.tileMines.clear();
     this.fluxCaches.clear();
     this.starMarketCrashRounds = 0;
-    this.bankJackpot = 6;
+    this.bankJackpot = this.mutators.jackpotRush ? 18 : 6;
     this.secondStarTileId = null;
     this.homestretchTwist = null;
     this.worldState = this._initWorldState();
@@ -1247,6 +1253,7 @@ export class GameEngine {
   }
 
   getShrineStarCost() {
+    if (this.mutators?.phantomFever) return 20;
     const econ = this.getShopEconomy();
     return Math.max(26, Math.round(35 * (econ.mult || 1)));
   }
@@ -1266,7 +1273,7 @@ export class GameEngine {
     if (rivals.length === 0) return;
 
     const starCost = this.getShrineStarCost();
-    const starUnlocked = this.round >= 3 || this.maxRounds <= 5;
+    const starUnlocked = this.round >= 3 || this.maxRounds <= 5 || Boolean(this.mutators?.phantomFever);
     const starTargets = rivals.filter((r) => r.stars > 0);
     const canStealStar = starUnlocked && player.flux >= starCost && starTargets.length > 0;
 
@@ -1549,16 +1556,26 @@ export class GameEngine {
       const cryoIdx = bot.items.indexOf('CRYO_SHACKLE');
       const cannonIdx = bot.items.indexOf('PLASMA_CANNON');
       const starWarpIdx = bot.items.indexOf('STAR_WARP');
+      const whistleIdx = bot.items.indexOf('STAR_WHISTLE');
+      const plunderIdx = bot.items.indexOf('PLUNDER_GLOVE');
       const swapIdx = bot.items.indexOf('WARP_SWAP');
       const clawIdx = bot.items.indexOf('PHANTOM_CLAW');
       const rivalHasStar = this.players.some((p) => p.id !== bot.id && !this._areTeammates(bot, p) && p.stars > 0);
+      const rivalAboutToBuyStar = this.players.some(
+        (p) => p.id !== bot.id && !this._areTeammates(bot, p) && shortestDistance(this.board, p.tileId, this.starTileId) <= 4 && p.flux >= this._getStarCost(p)
+      );
+      const rivalHasItem = this.players.some((p) => p.id !== bot.id && !this._areTeammates(bot, p) && p.items.length > 0);
 
       if (clawIdx !== -1 && rivalHasStar) {
         await this._executeUseItem(clawIdx, null, sid);
+      } else if (whistleIdx !== -1 && rivalAboutToBuyStar && distToStar > 4) {
+        await this._executeUseItem(whistleIdx, null, sid);
       } else if (starWarpIdx !== -1 && distToStar > 6 && bot.flux >= starCost - 3) {
         await this._executeUseItem(starWarpIdx, null, sid);
       } else if (precIdx !== -1 && distToStar >= 1 && distToStar <= 6 && bot.flux >= starCost) {
         await this._executeUseItem(precIdx, distToStar, sid);
+      } else if (plunderIdx !== -1 && rivalHasItem && bot.items.length <= MAX_ITEMS) {
+        await this._executeUseItem(plunderIdx, null, sid);
       } else if (cannonIdx !== -1 && this.rand() < 0.78) {
         await this._executeUseItem(cannonIdx, null, sid);
       } else if (cryoIdx !== -1 && this.rand() < 0.72) {
@@ -1764,6 +1781,77 @@ export class GameEngine {
           }
           if (sid !== this.sessionId) return;
           this.scene.syncAllPositions(this.players);
+        }
+        break;
+      }
+
+      case 'STAR_WHISTLE': {
+        const oldStar = this.starTileId;
+        const newStar = this._pickNextStarTile(oldStar);
+        this.starTileId = newStar;
+        sfx.portal();
+        sfx.star();
+        this.scene.spawnShockwave(oldStar, '#ff9f1c');
+        this.scene.spawnBurst(oldStar, 0xff9f1c, 28);
+        this.scene.setStarTile(this.starTileId);
+        this.scene.scoutTile3D?.(this.starTileId, '#ff9f1c', 2300);
+        const newZone = this.board.zones[this.board.tiles[this.starTileId]?.zone]?.name || 'a new zone';
+        this.ui.showBanner(`📯 STAR WHISTLE! CHAOS STAR WARPED TO ${newZone.toUpperCase()}!`, '#ff9f1c');
+        this.ui.hostSpeak?.(
+          `SAVAGE PLAY!! ${player.name} blew the Star Whistle and relocated the Chaos Star across the map to ${newZone}!`,
+          'drama',
+          3600
+        );
+        this.ui.log(`📯 STAR WHISTLE: ${player.name} relocated the Chaos Star to ${newZone}!`, '#ff9f1c');
+        this.ui.renderState(this.getSnapshot());
+        if (!(await this._sleep(950, sid))) return;
+        break;
+      }
+
+      case 'PLUNDER_GLOVE': {
+        const rivals = this.players
+          .filter((p) => p.id !== player.id && !this._areTeammates(player, p))
+          .sort((a, b) => {
+            const bestA = Math.max(0, ...a.items.map((id) => ITEMS[id]?.cost || 0));
+            const bestB = Math.max(0, ...b.items.map((id) => ITEMS[id]?.cost || 0));
+            return bestB - bestA || b.items.length - a.items.length || b.flux - a.flux;
+          });
+        const target = pickTarget(rivals);
+        if (!target) break;
+        if (target.hasShield) {
+          target.hasShield = false;
+          this.scene.updateShields(this.players);
+          sfx.shieldBlock();
+          this.scene.spawnBurst(target.tileId, 0x00e5ff, 26);
+          this.scene.spawnFloatingText(target.tileId, '🛡️ PLUNDER BLOCKED!', '#00e5ff', target.id);
+          this.ui.showBanner(`🛡️ ${target.name}'S SHIELD BLOCKED PLUNDER GLOVE!`, '#00e5ff');
+          this.ui.log(`🛡️ ${target.name}'s Shield blocked ${player.name}'s Plunder Glove!`, '#00e5ff');
+        } else if (target.items.length > 0) {
+          // Steal the target's highest-value tactical item!
+          let bestIdx = 0;
+          let bestCost = -1;
+          target.items.forEach((id, idx) => {
+            const c = ITEMS[id]?.cost || 0;
+            if (c > bestCost) { bestCost = c; bestIdx = idx; }
+          });
+          const [stolenId] = target.items.splice(bestIdx, 1);
+          const stolenMeta = ITEMS[stolenId];
+          if (player.items.length < MAX_ITEMS) player.items.push(stolenId);
+          sfx.bonus();
+          this.scene.spawnFloatingText(target.tileId, `🧤 LOST ${stolenMeta?.icon || '📦'}!`, '#ec4899', target.id);
+          this.scene.spawnFloatingText(player.tileId, `🧤 STOLE ${stolenMeta?.icon || '📦'}!`, '#ec4899', player.id);
+          this.ui.showBanner(`🧤 PLUNDER! ${player.name} STOLE ${target.name}'S ${stolenMeta?.name?.toUpperCase() || 'ITEM'}!`, '#ec4899');
+          this.ui.log(`🧤 PLUNDER GLOVE: ${player.name} snatched ${stolenMeta?.icon || ''} ${stolenMeta?.name || stolenId} from ${target.name}!`, '#ec4899');
+          await this.scene.playSiphonBeamCutscene?.(target.id, player.id, '#ec4899', false, this.hostFastForward ? 3.2 : 1.0);
+          if (sid !== this.sessionId) return;
+        } else {
+          const stolen = this._addFlux(target, -6, target.tileId);
+          if (stolen > 0) this._addFlux(player, stolen, player.tileId);
+          sfx.coin();
+          this.ui.showBanner(`🧤 ${target.name} HAD NO ITEMS — SIPHONED ${stolen}⚡!`, '#ec4899');
+          this.ui.log(`🧤 PLUNDER GLOVE: ${target.name}'s bag was empty, so ${player.name} siphoned ${stolen}⚡ instead!`, '#ec4899');
+          await this.scene.playSiphonBeamCutscene?.(target.id, player.id, '#ec4899', false, this.hostFastForward ? 3.2 : 1.0);
+          if (sid !== this.sessionId) return;
         }
         break;
       }
@@ -2176,6 +2264,8 @@ export class GameEngine {
       if (bagFull && (it.cost ?? it.price) < cheapestHeldCost + 5) return;
       let score = 10 + this.rand() * 6;
       if (it.id === 'PHANTOM_CLAW' && rivalHasStar) score += 45;
+      if (it.id === 'STAR_WHISTLE' && rivalNearStar && distToStar > 5) score += 28;
+      if (it.id === 'PLUNDER_GLOVE' && this.players.some((p) => p.id !== bot.id && !this._areTeammates(bot, p) && p.items.length > 0)) score += 20;
       if (it.id === 'STAR_WARP' && distToStar > 7) score += 30;
       if (it.id === 'TRIPLE_TURBO' && distToStar > 8) score += 24;
       if ((it.id === 'CRYO_SHACKLE' || it.id === 'PLASMA_CANNON') && rivalNearStar) score += 22;
@@ -2412,9 +2502,10 @@ export class GameEngine {
         }
       }
 
-      // Passing the 3D Vault Bank automatically deposits 3⚡ into the growing Jackpot!
+      // Passing the 3D Vault Bank automatically deposits 3⚡ (or 6⚡ in Jackpot Rush!) into the growing Jackpot!
       if (nextTile.type === 'BANK' && this.remainingSteps > 0) {
-        const deposit = Math.min(3, player.flux);
+        const depositCap = this.mutators?.jackpotRush ? 6 : 3;
+        const deposit = Math.min(depositCap, player.flux);
         if (deposit > 0) {
           player.flux -= deposit;
           this.bankJackpot = (this.bankJackpot || 0) + deposit;
@@ -2591,7 +2682,7 @@ export class GameEngine {
 
       case 'BANK': {
         const payout = Math.max(6, this.bankJackpot || 6);
-        this.bankJackpot = 3;
+        this.bankJackpot = this.mutators?.jackpotRush ? 12 : 3;
         this._addFlux(player, payout, tile.id);
         this._chargeUlt(player, 20);
         player.stats.vaultsCracked = (player.stats.vaultsCracked || 0) + 1;

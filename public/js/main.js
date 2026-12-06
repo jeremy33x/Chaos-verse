@@ -75,7 +75,9 @@ let localMutators = {
   highRoller: false,
   alwaysDual: false,
   cheapStars: false,
-  chaosFrenzy: false
+  chaosFrenzy: false,
+  phantomFever: false,
+  jackpotRush: false
 };
 let selectedBoardId = 'TROPICAL_LAGOON';
 let selectedBoardSize = 'standard';
@@ -630,7 +632,7 @@ const uiCallbacks = {
         engine.requestTeamAssist();
       });
 
-      const TARGETED_ITEMS = new Set(['FLUX_SIPHON', 'CRYO_SHACKLE', 'PLASMA_CANNON', 'WARP_SWAP', 'PHANTOM_CLAW']);
+      const TARGETED_ITEMS = new Set(['FLUX_SIPHON', 'PLUNDER_GLOVE', 'CRYO_SHACKLE', 'PLASMA_CANNON', 'WARP_SWAP', 'PHANTOM_CLAW']);
       itemBar.querySelectorAll('.item-chip').forEach((btn) => {
         btn.addEventListener('click', () => {
           const idx = Number(btn.dataset.itemIdx);
@@ -2383,10 +2385,10 @@ $('btn-reroll-map')?.addEventListener('click', () => {
 });
 
 const PARTY_PRESETS = {
-  CLASSIC: { label: '🏆 CLASSIC PARTY', size: 'standard', rounds: 10, every: 2, team: false, muts: { highRoller: false, alwaysDual: false, cheapStars: false, chaosFrenzy: false } },
-  BLITZ: { label: '⚡ 5-MIN BLITZ', size: 'compact', rounds: 5, every: 1, team: false, muts: { highRoller: false, alwaysDual: true, cheapStars: true, chaosFrenzy: false } },
-  HIGH_ROLLER: { label: '💰 HIGH-ROLLER CHAOS', size: 'standard', rounds: 10, every: 2, team: false, muts: { highRoller: true, alwaysDual: false, cheapStars: false, chaosFrenzy: true } },
-  TEAM_PRO: { label: '🤝 2v2 PRO CLASH', size: 'standard', rounds: 10, every: 2, team: true, muts: { highRoller: false, alwaysDual: false, cheapStars: false, chaosFrenzy: false } }
+  CLASSIC: { label: '🏆 CLASSIC PARTY', size: 'standard', rounds: 10, every: 2, team: false, muts: { highRoller: false, alwaysDual: false, cheapStars: false, chaosFrenzy: false, phantomFever: false, jackpotRush: false } },
+  BLITZ: { label: '⚡ 5-MIN BLITZ', size: 'compact', rounds: 5, every: 1, team: false, muts: { highRoller: false, alwaysDual: true, cheapStars: true, chaosFrenzy: false, phantomFever: false, jackpotRush: false } },
+  HIGH_ROLLER: { label: '💰 HIGH-ROLLER CHAOS', size: 'standard', rounds: 10, every: 2, team: false, muts: { highRoller: true, alwaysDual: false, cheapStars: false, chaosFrenzy: true, phantomFever: false, jackpotRush: true } },
+  TEAM_PRO: { label: '🤝 2v2 PRO CLASH', size: 'standard', rounds: 10, every: 2, team: true, muts: { highRoller: false, alwaysDual: false, cheapStars: false, chaosFrenzy: false, phantomFever: false, jackpotRush: false } }
 };
 
 $('local-preset-picker')?.querySelectorAll('.round-btn').forEach((btn) => {
@@ -3342,7 +3344,7 @@ gamepad.onEvent((evt) => {
       if (active?.items.length > 0 && !engine.usedItemThisTurn) {
         const idx = ((gpItemIdx % active.items.length) + active.items.length) % active.items.length;
         const id = active.items[idx];
-        const TARGETED = new Set(['FLUX_SIPHON', 'CRYO_SHACKLE', 'PLASMA_CANNON', 'WARP_SWAP', 'PHANTOM_CLAW']);
+        const TARGETED = new Set(['FLUX_SIPHON', 'PLUNDER_GLOVE', 'CRYO_SHACKLE', 'PLASMA_CANNON', 'WARP_SWAP', 'PHANTOM_CLAW']);
         if (id === 'PRECISION_DIE') {
           openPrecisionPicker(idx);
         } else if (TARGETED.has(id)) {
@@ -3475,7 +3477,7 @@ function broadcastTvStateToPhones(state) {
       effectivePhase === 'WAIT_SHRINE'
         ? {
             starCost: engine.getShrineStarCost?.() || 35,
-            starUnlocked: engine.round >= 3 || engine.maxRounds <= 5
+            starUnlocked: engine.round >= 3 || engine.maxRounds <= 5 || Boolean(engine.mutators?.phantomFever)
           }
         : null,
     shopItems: (engine.currentShopStock?.length ? engine.currentShopStock : []).map((it) => ({
