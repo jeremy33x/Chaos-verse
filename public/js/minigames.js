@@ -22,6 +22,47 @@ import { GAMES_GROUP_K } from './minigameGamesK.js';
 
 export { MINIGAME_ROSTER };
 
+// Fast-burst Knockout, Survival, Race, Reflex & Sports Mini-Games that play as Best-of-3 Escalating Rounds!
+export const MULTI_ROUND_GAMES = new Set([
+  'BUMPER_BRAWL',
+  'HEX_COLLAPSE',
+  'HAZARD_GAUNTLET',
+  'HEXAGON_HEAT',
+  'RED_LIGHT_DASH',
+  'BOMB_TAG',
+  'LASER_ROPE',
+  'HOVER_RACE',
+  'QUICK_DRAW',
+  'SNOWBALL_SUMMIT',
+  'SAFE_ZONE_SHUFFLE',
+  'TANK_ARENA',
+  'LIGHTNING_SNAKE',
+  'BOULDER_RUN',
+  'SHY_FLAG_COPY',
+  'LAVA_CLIMB',
+  'CYBER_HOCKEY',
+  'TUG_MASH',
+  'HAMMER_SWING',
+  'ICE_CURLING',
+  'DODGEBALL_BLITZ',
+  'BALLOON_BURST',
+  'BRIDGE_BALANCE',
+  'MEGA_BOWLING',
+  'BOXING_RING',
+  'MINI_GOLF',
+  'VOLCANO_JUMP',
+  'SUMO_BLADE',
+  'DISCO_FREEZE',
+  'MINESWEEPER_DASH',
+  'FERRIS_JUMP',
+  'COOP_TANDEM_ROW',
+  'COOP_BRIDGE_BUILD',
+  'VOLLEY_SMASH',
+  'MUSICAL_ORBIT',
+  'NEON_SKEEBALL',
+  'LASER_TAG_ARENA'
+]);
+
 const ALL_GAMES = {
   ...GAMES_GROUP_A,
   ...GAMES_GROUP_B,
@@ -79,6 +120,14 @@ export class ArcadeMinigameController {
     this._feverShown = false;
     this._lastUrgentSec = 99;
     this._hitStopTimer = 0;
+    this.multiRoundEnabled = false;
+    this.totalRounds = 1;
+    this.currentRound = 1;
+    this._roundScoreTotals = new Map();
+    this._roundWins = new Map();
+    this._roundBreakTimer = null;
+    this._hurryHostCalled = false;
+    this.onHostSpeak = null;
 
     this._bindInputs();
   }
@@ -1322,6 +1371,10 @@ export class ArcadeMinigameController {
   }
 
   _launch3DShowdown(gameId, allPlayers, localHumans, onSubmit) {
+    if (this._roundBreakTimer) {
+      clearTimeout(this._roundBreakTimer);
+      this._roundBreakTimer = null;
+    }
     this.active = true;
     this.practiceEnded = false;
     this.gameMeta = MINIGAME_ROSTER.find((g) => g.id === gameId) || MINIGAME_ROSTER[0];
@@ -1330,6 +1383,46 @@ export class ArcadeMinigameController {
     this.currentPilot = this.localHumans[0] || this.allPilots[0] || null;
     this.onSubmit = onSubmit;
 
+    // Best-of-3 Multi-Round Escalating Heats for fast-burst knockout/race/sports games!
+    this.totalRounds = this.multiRoundEnabled && MULTI_ROUND_GAMES.has(this.gameMeta.id) ? 3 : 1;
+    this.currentRound = 1;
+    this._roundScoreTotals = new Map(this.allPilots.map((p) => [p.id, 0]));
+    this._roundWins = new Map(this.allPilots.map((p) => [p.id, 0]));
+    this._hurryHostCalled = false;
+
+    this.dom.modal.classList.remove('hidden');
+    this.dom.resultsArea.classList.add('hidden');
+    this.dom.playArea.classList.remove('hidden');
+    this.dom.title.textContent = `${this.gameMeta.icon} ${this.gameMeta.title}`;
+    this.dom.title.style.color = this.gameMeta.color;
+    this.dom.subtitle.textContent = this.gameMeta.subtitle;
+    this.dom.feedback.textContent = '';
+    this.dom.practiceControls?.classList.toggle('hidden', !this.practiceMode);
+
+    if (this.localHumans.length === 0) {
+      this.dom.activePilot.textContent = 'Live 4-Bot 3D Arena Battle!';
+    } else if (this.localHumans.length === 1) {
+      this.dom.activePilot.textContent = `${this.localHumans[0].name}: Xbox Stick / Phone Controller / WASD · ${this.gameMeta.actionLabel}`;
+    } else {
+      const hints = ['Xbox #1 / Phone #1 / WASD', 'Xbox #2 / Phone #2', 'Xbox #3 / Phone #3', 'Xbox #4 / Phone #4'];
+      this.dom.activePilot.textContent = this.localHumans.map((p, i) => `${p.name} (${hints[i] || 'Pad'})`).join('  ·  ');
+    }
+
+    this._initRoundRunner();
+
+    // Host PIP Live Broadcast Intro (now speaks in Arcade Quick-Play, Party Cups, AND Board Showdowns!)
+    if (this.onHostSpeak) {
+      const roundIntro = this.totalRounds > 1 ? ` Best of ${this.totalRounds} escalating rounds!` : '';
+      const shortSub = String(this.gameMeta.subtitle || '').split('—')[0].trim();
+      this.onHostSpeak(
+        `SHOWTIME! Welcome to ${this.gameMeta.title}! ${shortSub}.${roundIntro}`,
+        'hype',
+        3800
+      );
+    }
+  }
+
+  _initRoundRunner() {
     this.keys.clear();
     this.pointerWorld = null;
     this.pointerDown = false;
@@ -1351,21 +1444,20 @@ export class ArcadeMinigameController {
       r.dx = 0; r.dy = 0; r.actionHeld = false; r.dashPressed = false;
     });
 
-    this.dom.modal.classList.remove('hidden');
-    this.dom.resultsArea.classList.add('hidden');
-    this.dom.playArea.classList.remove('hidden');
     this.dom.triviaDeck?.classList.add('hidden');
     this.dom.triviaDeck?.classList.remove('rhythm-bar');
     this.dom.signalBanner?.classList.add('hidden');
+    this.dom.timer?.classList?.remove('urgent');
 
-    this.dom.badge.textContent = this.practiceMode
-      ? `3D QUICK-PLAY · ${this.gameMeta.badge}`
-      : `LIVE 3D SHOWDOWN · ${this.gameMeta.badge}`;
-    this.dom.title.textContent = `${this.gameMeta.icon} ${this.gameMeta.title}`;
-    this.dom.title.style.color = this.gameMeta.color;
-    this.dom.subtitle.textContent = this.gameMeta.subtitle;
-    this.dom.feedback.textContent = '';
-    this.dom.practiceControls?.classList.toggle('hidden', !this.practiceMode);
+    const roundPrefix =
+      this.totalRounds > 1
+        ? this.currentRound === this.totalRounds
+          ? `🔥 FINAL ROUND ${this.currentRound}/${this.totalRounds} (1.5×) · `
+          : `🔁 ROUND ${this.currentRound}/${this.totalRounds} · `
+        : '';
+    this.dom.badge.textContent = `${roundPrefix}${
+      this.practiceMode ? `3D QUICK-PLAY · ${this.gameMeta.badge}` : `LIVE 3D SHOWDOWN · ${this.gameMeta.badge}`
+    }`;
 
     this.phoneMeta = {
       id: this.gameMeta.id,
@@ -1378,26 +1470,21 @@ export class ArcadeMinigameController {
       practiceMode: this.practiceMode,
       practiceEnded: false,
       practiceSummary: '',
+      round: this.currentRound,
+      totalRounds: this.totalRounds,
       trivia: null,
       signal: null,
       signalLabel: null
     };
     this.onPhoneMetaChange?.(this.phoneMeta);
 
-    if (this.localHumans.length === 0) {
-      this.dom.activePilot.textContent = 'Live 4-Bot 3D Arena Battle!';
-    } else if (this.localHumans.length === 1) {
-      this.dom.activePilot.textContent = `${this.localHumans[0].name}: Xbox Stick / Phone Controller / WASD · ${this.gameMeta.actionLabel}`;
-    } else {
-      const hints = ['Xbox #1 / Phone #1 / WASD', 'Xbox #2 / Phone #2', 'Xbox #3 / Phone #3', 'Xbox #4 / Phone #4'];
-      this.dom.activePilot.textContent = this.localHumans.map((p, i) => `${p.name} (${hints[i] || 'Pad'})`).join('  ·  ');
-    }
-
     const runner = ALL_GAMES[this.gameMeta.id] || ALL_GAMES.BUMPER_BRAWL;
     runner(this);
     // Apply authentic Mario Party / LEGO Party 3D Sky + Animated Shader Environment tailored to THIS mini-game!
     this.scene.setMinigameEnvironment?.(this._getEnvPreset(this.gameMeta.id));
-    this.dom.title?.closest?.('.mg-3d-title-card')?.classList?.remove('compact');
+    if (this.currentRound === 1) {
+      this.dom.title?.closest?.('.mg-3d-title-card')?.classList?.remove('compact');
+    }
     // Auto-equip signature 3D held gear, boards & vehicles across all themed mini-games!
     const gid = this.gameMeta.id;
     const GEAR_BY_GAME = {
@@ -1551,7 +1638,8 @@ export class ArcadeMinigameController {
   }
 
   _startWith3DCountdown(tickFn, syncStartFn = null) {
-    let cd = 2.4;
+    const isFollowupRound = this.totalRounds > 1 && this.currentRound > 1;
+    let cd = isFollowupRound ? 1.65 : 2.4;
     let lastShown = 4;
     if (syncStartFn) syncStartFn();
     // Pull distant top-down Flash cameras 20% closer & lower for bold, intimate Mario/LEGO Party framing!
@@ -1596,8 +1684,10 @@ export class ArcadeMinigameController {
         ? `🤠 WAIT FOR DRAW — THEN TAP [A]!`
         : `🕹️ MOVE + [A] ${actLbl}`;
 
-    // Nintendo-Style Pre-Minigame Briefing & Ready-Up Phase (skipped automatically in headless tests or Fast-Start mode!)
-    let briefingActive = Boolean(this.dom.briefingCard && this.localHumans.length > 0 && !this.skipBriefing);
+    // Nintendo-Style Pre-Minigame Briefing & Ready-Up Phase (Round 1 only; skipped automatically in headless tests or Fast-Start mode!)
+    let briefingActive = Boolean(
+      this.currentRound === 1 && this.dom.briefingCard && this.localHumans.length > 0 && !this.skipBriefing
+    );
     let briefingTimer = 6.5;
     let briefingClock = 0;
     const readySet = new Set();
@@ -1732,14 +1822,25 @@ export class ArcadeMinigameController {
             targetCamPos.z + frac * 4.5
           );
         }
-        const step = cd > 1.6 ? 3 : cd > 0.85 ? 2 : cd > 0.15 ? 1 : 0;
+        const cdSpan = isFollowupRound ? 1.65 : 2.4;
+        const step = isFollowupRound
+          ? (cd > 1.1 ? 3 : cd > 0.58 ? 2 : cd > 0.14 ? 1 : 0)
+          : (cd > 1.6 ? 3 : cd > 0.85 ? 2 : cd > 0.15 ? 1 : 0);
         if (step !== lastShown) {
           lastShown = step;
           if (this.dom.signalBanner) {
             this.dom.signalBanner.classList.remove('hidden');
-            this.dom.signalBanner.style.color = step === 0 ? '#00ff9d' : '#ffe600';
-            this.dom.signalBanner.style.borderColor = step === 0 ? '#00ff9d' : '#ffe600';
-            this.dom.signalBanner.textContent = step === 0 ? '⚡ GO!' : `⏱️ ${step}  ·  ${ctrlHint}`;
+            this.dom.signalBanner.style.color = step === 0 ? '#00ff9d' : isFollowupRound && this.currentRound === this.totalRounds ? '#ff2a54' : '#ffe600';
+            this.dom.signalBanner.style.borderColor = step === 0 ? '#00ff9d' : isFollowupRound && this.currentRound === this.totalRounds ? '#ff2a54' : '#ffe600';
+            const roundTag =
+              this.totalRounds > 1
+                ? this.currentRound === this.totalRounds
+                  ? `🔥 FINAL ROUND (1.5×) · `
+                  : this.currentRound > 1
+                  ? `⚡ ROUND ${this.currentRound}/${this.totalRounds} (FASTER!) · `
+                  : `ROUND 1/${this.totalRounds} · `
+                : '';
+            this.dom.signalBanner.textContent = step === 0 ? `${roundTag}⚡ GO!` : `${roundTag}⏱️ ${step}  ·  ${ctrlHint}`;
           }
           if (step === 0) sfx.quickDrawGo();
           else sfx.diceTick();
@@ -1753,7 +1854,9 @@ export class ArcadeMinigameController {
         }
         return;
       }
-      tickFn(dt, elapsed);
+      const roundSpeedMult = this.totalRounds > 1 ? (this.currentRound >= 3 ? 1.22 : this.currentRound === 2 ? 1.12 : 1.0) : 1.0;
+      const simDt = Math.min(0.05, dt * roundSpeedMult);
+      tickFn(simDt, elapsed);
 
       // Subtle Dynamic Mario Party Action Camera (gentle centroid tracking on non-scrolling arenas!)
       const isChaseCam = ['HOVER_RACE', 'BOULDER_RUN', 'BRIDGE_BALANCE', 'LAVA_CLIMB', 'BRICK_TOWER'].includes(this.gameMeta?.id);
@@ -1902,6 +2005,16 @@ export class ArcadeMinigameController {
     this._urgentMode = isUrgent;
     sfx.setUrgent?.(isUrgent);
     if (isUrgent) {
+      if (!this._hurryHostCalled && this.currentRound === this.totalRounds) {
+        this._hurryHostCalled = true;
+        this.onHostSpeak?.(
+          this.totalRounds > 1
+            ? 'FIVE SECONDS LEFT IN THE FINAL ROUND! GIVE IT EVERYTHING!'
+            : 'FIVE SECONDS ON THE CLOCK! SPRINT TO THE FINISH!',
+          'drama',
+          2600
+        );
+      }
       const sec = Math.ceil(timeLeft);
       if (sec < this._lastUrgentSec && sec >= 1 && sec <= 5) {
         this._lastUrgentSec = sec;
@@ -1939,9 +2052,12 @@ export class ArcadeMinigameController {
           .map((e, idx) => {
             const isLeader = hasLeader && nums[idx] === maxNum;
             const tTag = this.teamMode ? (idx < 2 ? '🔵' : '🔴') : '';
+            const pilotObj = this.allPilots[idx];
+            const rw = this.totalRounds > 1 && pilotObj ? (this._roundWins.get(pilotObj.id) || 0) : 0;
+            const rwBadge = rw > 0 ? ` <span style="color:#ffe600;">${'🏆'.repeat(rw)}</span>` : '';
             return `
           <div class="mg-score-chip ${e.out ? 'out' : ''} ${isLeader ? 'leading' : ''}" style="--chip-col:${e.hex}">
-            <span class="mg-chip-name" style="color:${e.hex}">${tTag}${isLeader ? '👑 ' : ''}${e.name}</span>
+            <span class="mg-chip-name" style="color:${e.hex}">${tTag}${isLeader ? '👑 ' : ''}${e.name}${rwBadge}</span>
             <span class="mg-chip-val">${e.val}</span>
           </div>`;
           })
@@ -1956,7 +2072,93 @@ export class ArcadeMinigameController {
     sfx.setUrgent?.(false);
     this.dom.briefingCard?.classList.add('hidden');
     this.dom.triviaDeck?.classList.add('hidden');
+    this.dom.triviaDeck?.classList.remove('rhythm-bar');
     this.dom.timer?.classList?.remove('urgent');
+
+    // Multi-Round Best-of-3 Accumulation & Escalating Round Transitions!
+    if (this.totalRounds > 1) {
+      const roundWeight = this.currentRound >= this.totalRounds ? 1.5 : 1.0;
+      const roundSorted = [...this.allPilots].sort((a, b) => (scoreMap.get(b.id) ?? 0) - (scoreMap.get(a.id) ?? 0));
+      const roundWinner = roundSorted[0];
+      if (roundWinner) {
+        this._roundWins.set(roundWinner.id, (this._roundWins.get(roundWinner.id) || 0) + 1);
+      }
+      this.allPilots.forEach((p) => {
+        const prev = this._roundScoreTotals.get(p.id) || 0;
+        const pts = Math.max(0, Math.min(100, Number(scoreMap.get(p.id) ?? 0)));
+        this._roundScoreTotals.set(p.id, prev + pts * roundWeight);
+      });
+
+      if (this.currentRound < this.totalRounds) {
+        const finishedRound = this.currentRound;
+        const nextRound = finishedRound + 1;
+        const isFinalNext = nextRound === this.totalRounds;
+        sfx.bonus();
+
+        const winPv = roundWinner ? this.scene?.playerVisuals?.[roundWinner.id] : null;
+        if (roundWinner && winPv) {
+          const wp = winPv.group.position;
+          winPv.poseMode = 'celebrate';
+          this.scene.spawn3DBurst({ x: wp.x, y: Math.max(1.2, wp.y + 1.4), z: wp.z }, 0xffe600, 32);
+          this.scene.spawn3DShockwave({ x: wp.x, y: Math.max(0.2, wp.y), z: wp.z }, roundWinner.hex);
+          this._spawnPopup(wp.x, Math.max(2.6, wp.y + 2.6), wp.z, `🏆 R${finishedRound}: ${roundWinner.name}!`, '#ffe600');
+        }
+
+        if (this.dom.signalBanner) {
+          this.dom.signalBanner.classList.remove('hidden');
+          this.dom.signalBanner.style.color = isFinalNext ? '#ff2a54' : '#ffe600';
+          this.dom.signalBanner.style.borderColor = isFinalNext ? '#ff2a54' : '#ffe600';
+          this.dom.signalBanner.textContent = isFinalNext
+            ? `🏆 R${finishedRound}: ${roundWinner?.name || 'WINNER'}!  ·  🔥 FINAL ROUND NEXT (1.5× PTS!)`
+            : `🏆 R${finishedRound}: ${roundWinner?.name || 'WINNER'}!  ·  ⚡ ROUND ${nextRound}/${this.totalRounds} FASTER!`;
+        }
+
+        const seriesSorted = [...this.allPilots].sort(
+          (a, b) => (this._roundScoreTotals.get(b.id) ?? 0) - (this._roundScoreTotals.get(a.id) ?? 0)
+        );
+        const seriesLeader = seriesSorted[0];
+        this.dom.feedback.textContent = `Series Score: ${seriesSorted
+          .map((p) => `${p.name} ${Math.round(this._roundScoreTotals.get(p.id) || 0)}`)
+          .join(' · ')}`;
+        this.dom.feedback.style.color = '#00e5ff';
+
+        this.onHostSpeak?.(
+          isFinalNext
+            ? `ROUND ${finishedRound} GOES TO ${roundWinner?.name || 'THE LEADER'}! FINAL ROUND UP NEXT — 1.5× POINTS ON THE LINE, ANYBODY CAN STILL STEAL IT!`
+            : `ROUND ${finishedRound} GOES TO ${roundWinner?.name || 'THE LEADER'}! ${seriesLeader?.name || ''} leads the series — speeding up for Round ${nextRound}!`,
+          isFinalNext ? 'drama' : 'hype',
+          3200
+        );
+
+        this.scene.onMinigameTick = (dt, elapsed) => {
+          this._tickJuice(Math.min(0.05, dt), elapsed);
+        };
+
+        this._roundBreakTimer = setTimeout(() => {
+          this._roundBreakTimer = null;
+          if (!this.active) return;
+          this.currentRound = nextRound;
+          this.dom.feedback.textContent = '';
+          this._initRoundRunner();
+        }, this.skipBriefing ? 40 : 2150);
+        return;
+      }
+
+      // Final round finished — normalize cumulative weighted scores (1 + 1 + 1.5 = 3.5) back to 0..100!
+      const totalWeight = 3.5;
+      const normalizedMap = new Map();
+      this.allPilots.forEach((p) => {
+        const norm = Math.max(5, Math.min(100, Math.round((this._roundScoreTotals.get(p.id) || 0) / totalWeight)));
+        normalizedMap.set(p.id, norm);
+      });
+      scoreMap = normalizedMap;
+      const seriesChamp = [...this.allPilots].sort((a, b) => (scoreMap.get(b.id) ?? 0) - (scoreMap.get(a.id) ?? 0))[0];
+      if (seriesChamp) {
+        const wins = this._roundWins.get(seriesChamp.id) || 0;
+        headline = `🏆 3-ROUND CHAMP: ${seriesChamp.name}${wins >= 2 ? ` (${wins}/3 Wins)` : ''}!`;
+      }
+    }
+
     if (this.dom.signalBanner) {
       this.dom.signalBanner.classList.remove('hidden');
       this.dom.signalBanner.style.color = '#ffe600';
@@ -1968,6 +2170,17 @@ export class ArcadeMinigameController {
     // 3D Victory Celebration Spotlight, Spinning Golden Crown, Cheering Pose & Live Confetti above the #1 Winner!
     const sortedPilots = [...this.allPilots].sort((a, b) => (scoreMap.get(b.id) ?? 0) - (scoreMap.get(a.id) ?? 0));
     const topWinner = sortedPilots[0];
+    const runnerUp = sortedPilots[1];
+    if (topWinner && this.onHostSpeak) {
+      const gap = (scoreMap.get(topWinner.id) ?? 0) - (scoreMap.get(runnerUp?.id) ?? 0);
+      const callout =
+        gap <= 6 && runnerUp
+          ? `PHOTO FINISH!! ${topWinner.name} barely edges out ${runnerUp.name} to win ${this.gameMeta.title}!`
+          : this.totalRounds > 1
+          ? `CHAMPION CROWNED!! ${topWinner.name} takes the 3-round series in ${this.gameMeta.title}!`
+          : `FINISH!! ${topWinner.name} takes the crown in ${this.gameMeta.title}!`;
+      this.onHostSpeak(callout, 'win', 4000);
+    }
     const winnerPv = topWinner ? this.scene?.playerVisuals?.[topWinner.id] : null;
     if (topWinner && winnerPv) {
       const wp = winnerPv.group.position;
@@ -2092,8 +2305,14 @@ export class ArcadeMinigameController {
   }
 
   hide(restorePlayers = null) {
+    if (this._roundBreakTimer) {
+      clearTimeout(this._roundBreakTimer);
+      this._roundBreakTimer = null;
+    }
     this.active = false;
     this.practiceMode = false;
+    this.totalRounds = 1;
+    this.currentRound = 1;
     this.currentPilot = null;
     this.padAnswerHandler = null;
     this.phoneMeta = null;

@@ -1,7 +1,7 @@
 import { BOARD_LIST, BOARD_SIZES, CHASSIS_OPTIONS, HAT_OPTIONS, getBoard, ITEMS, ITEM_LIST, PLAYER_PRESETS, RULE_MUTATORS, TEAM_META, TILE_TYPES } from './boardData.js';
 import { ChaosScene } from './scene.js';
 import { clearSavedMatch, GameEngine, loadSavedMatch } from './gameEngine.js';
-import { ArcadeMinigameController, MINIGAME_ROSTER } from './minigames.js';
+import { ArcadeMinigameController, MINIGAME_ROSTER, MULTI_ROUND_GAMES } from './minigames.js';
 import { TacticalMinimap } from './minimap.js';
 import { drawQRToCanvas } from './qrcode.js';
 import { ACHIEVEMENTS, COSMETIC_AURAS, getMedalForScore, getRankTitle, loadProfile, recordPartyCupResult, setEquippedAura, toggleFavoriteGame } from './profile.js';
@@ -935,32 +935,64 @@ const uiCallbacks = {
     $('chaos-modal').classList.add('hidden');
   },
 
-  hostSpeak(line, mood = 'hype', durationMs = 3800) {
+  hostSpeak(line, mood = 'hype', durationMs = 4200) {
     const bar = $('host-broadcast-bar');
     const txt = $('host-speech-line');
-    const orb = $('host-avatar-orb');
     const kicker = $('host-speech-kicker');
     if (!bar || !txt) return;
     if (window._hostSpeakTimer) clearTimeout(window._hostSpeakTimer);
-    if (orb) orb.textContent = mood === 'drama' ? '😱' : mood === 'win' ? '🏆' : '🎙️';
+    if (window._hostTypeTimer) clearInterval(window._hostTypeTimer);
+    if (window._hostDuckTimer) clearTimeout(window._hostDuckTimer);
+
+    const safeMood = mood === 'drama' || mood === 'win' ? mood : 'hype';
+    bar.dataset.mood = safeMood;
+    bar.classList.toggle('top-dock', Boolean(minigameUI?.active));
     if (kicker) {
       kicker.textContent =
-        mood === 'drama'
+        safeMood === 'drama'
           ? '🚨 HOST PIP · BREAKING TWIST'
-          : mood === 'win'
+          : safeMood === 'win'
           ? '🏆 HOST PIP · SHOWTIME CALL'
-          : '🎙️ HOST PIP · LIVE DESK';
+          : '🎙️ HOST PIP · LIVE STUDIO DESK';
     }
-    txt.textContent = line;
+
+    const fullText = String(line || '');
+    txt.textContent = '';
     bar.classList.remove('hidden');
+    bar.classList.add('is-speaking');
     // Restart slide-in animation cleanly
     bar.style.animation = 'none';
     void bar.offsetWidth;
     bar.style.animation = '';
-    sfx.hostChatter?.(mood);
+
+    // Gently duck music during vocal burst so Host PIP's formant voice cuts through cleanly
+    const inCutscene = document.body.classList.contains('cutscene-active');
+    if (!inCutscene) {
+      sfx.setDucking?.(true);
+      window._hostDuckTimer = setTimeout(() => {
+        if (!document.body.classList.contains('cutscene-active')) sfx.setDucking?.(false);
+      }, 1350);
+    }
+    sfx.hostChatter?.(safeMood, fullText);
+
+    // Crisp word-synced typewriter reveal tied to PIP's animated EQ mouth
+    const words = fullText.split(' ');
+    let wi = 0;
+    const stepMs = Math.max(38, Math.min(72, Math.round(980 / Math.max(1, words.length))));
+    window._hostTypeTimer = setInterval(() => {
+      wi += 1;
+      txt.textContent = words.slice(0, wi).join(' ');
+      if (wi >= words.length) {
+        clearInterval(window._hostTypeTimer);
+        window._hostTypeTimer = null;
+        setTimeout(() => bar.classList.remove('is-speaking'), 260);
+      }
+    }, stepMs);
+
     window._hostSpeakTimer = setTimeout(() => {
+      bar.classList.remove('is-speaking');
       bar.classList.add('hidden');
-    }, durationMs);
+    }, Math.max(durationMs, 3200));
   },
 
   setCutsceneMode(active, title = '🎬 CHAOS VERSE LIVE', accent = '#ffe600') {
@@ -1497,6 +1529,7 @@ const uiCallbacks = {
 };
 
 const engine = new GameEngine(scene, uiCallbacks);
+minigameUI.onHostSpeak = (line, mood, dur) => uiCallbacks.hostSpeak(line, mood, dur);
 
 // 3D Raycast Tactical Tile Inspector HUD
 scene.onTileInspect = (tileId) => {
@@ -1920,12 +1953,16 @@ if (!document.fullscreenEnabled && !document.webkitFullscreenEnabled) {
 const applySettings = () => {
   sfx.setMusicVolume?.(appSettings.musicVol / 100);
   sfx.setSfxVolume?.(appSettings.sfxVol / 100);
+  sfx.hostVoiceMuted = appSettings.hostVoice === false;
   minigameUI.skipBriefing = Boolean(appSettings.skipBriefing);
+  minigameUI.multiRoundEnabled = appSettings.multiRound !== false;
   scene.setQualityMode?.(appSettings.gfx || 'ultra');
   if ($('set-music-vol')) $('set-music-vol').value = String(appSettings.musicVol);
   if ($('set-music-val')) $('set-music-val').textContent = `${appSettings.musicVol}%`;
   if ($('set-sfx-vol')) $('set-sfx-vol').value = String(appSettings.sfxVol);
   if ($('set-sfx-val')) $('set-sfx-val').textContent = `${appSettings.sfxVol}%`;
+  if ($('set-multi-round')) $('set-multi-round').checked = appSettings.multiRound !== false;
+  if ($('set-host-voice')) $('set-host-voice').checked = appSettings.hostVoice !== false;
   if ($('set-skip-briefing')) $('set-skip-briefing').checked = Boolean(appSettings.skipBriefing);
   if ($('set-haptics')) $('set-haptics').checked = appSettings.haptics !== false;
   const tpMode = appSettings.touchPad || 'auto';
@@ -1966,6 +2003,20 @@ $('set-music-vol')?.addEventListener('input', (e) => {
 $('set-sfx-vol')?.addEventListener('input', (e) => {
   appSettings.sfxVol = Number(e.target.value);
   applySettings();
+});
+$('set-multi-round')?.addEventListener('change', (e) => {
+  appSettings.multiRound = Boolean(e.target.checked);
+  sfx.click();
+  applySettings();
+  renderArcadeRoster();
+});
+$('set-host-voice')?.addEventListener('change', (e) => {
+  appSettings.hostVoice = Boolean(e.target.checked);
+  sfx.click();
+  applySettings();
+  if (appSettings.hostVoice) {
+    uiCallbacks.hostSpeak('MIC CHECK! Host PIP is LIVE on the air!', 'hype', 2600);
+  }
 });
 $('set-skip-briefing')?.addEventListener('change', (e) => {
   appSettings.skipBriefing = Boolean(e.target.checked);
@@ -2089,11 +2140,13 @@ function renderArcadeRoster() {
     const medal = getMedalForScore(best);
     const bestLabel = best > 0 ? `${medal ? medal.icon : ''} BEST ${best}` : g.badge;
     const isFav = favSet.has(g.id);
+    const is3R = appSettings.multiRound !== false && MULTI_ROUND_GAMES.has(g.id);
     return `
     <button class="arcade-card" style="--game-color:${g.color}" data-game-id="${g.id}">
       <div class="arcade-card-top">
         <span style="color:${g.color}">${g.icon} ${g.shortName}</span>
         <span style="display:flex; align-items:center; gap:5px;">
+          ${is3R ? '<span class="arcade-card-badge" style="color:var(--gold); border:1px solid rgba(255,230,0,0.45); background:rgba(255,230,0,0.12);" title="Best-of-3 Escalating Rounds">🔁 3R</span>' : ''}
           <span class="arcade-card-badge" style="${medal ? `color:${medal.color}; border:1px solid ${medal.color}55;` : ''}">${bestLabel}</span>
           <span class="arcade-fav-btn ${isFav ? 'fav' : ''}" role="button" tabindex="0" data-fav-id="${g.id}" title="${isFav ? 'Remove from Favorites' : 'Add to Favorites Cup Playlist'}">${isFav ? '★' : '☆'}</span>
         </span>

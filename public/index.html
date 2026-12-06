@@ -518,6 +518,20 @@
         </div>
         <div class="settings-row toggle">
           <div>
+            <div style="font-weight:800; font-size:13px; color:#fff;">🔁 Best-of-3 Multi-Round Mini-Games</div>
+            <div style="font-size:11px; color:var(--muted);">Play 3 escalating rounds (1.5× Final Round) in knockout, race &amp; sports games</div>
+          </div>
+          <input type="checkbox" id="set-multi-round" checked style="width:20px; height:20px; accent-color:var(--gold); cursor:pointer;" />
+        </div>
+        <div class="settings-row toggle">
+          <div>
+            <div style="font-weight:800; font-size:13px; color:#fff;">🎙️ Host PIP Studio Voice</div>
+            <div style="font-size:11px; color:var(--muted);">Expressive Nintendo-style broadcast vocalizer &amp; live studio commentary</div>
+          </div>
+          <input type="checkbox" id="set-host-voice" checked style="width:20px; height:20px; accent-color:var(--emerald); cursor:pointer;" />
+        </div>
+        <div class="settings-row toggle">
+          <div>
             <div style="font-weight:800; font-size:13px; color:#fff;">⚡ Fast-Start Mini-Games</div>
             <div style="font-size:11px; color:var(--muted);">Skip the Pre-Minigame Ready-Up rules card</div>
           </div>
@@ -782,10 +796,54 @@
       <div class="cinema-bar bottom"></div>
     </div>
 
-    <div id="host-broadcast-bar" class="host-broadcast-bar hidden">
-      <div class="host-avatar-orb" id="host-avatar-orb">🎙️</div>
+    <div id="host-broadcast-bar" class="host-broadcast-bar hidden" data-mood="hype">
+      <div class="host-tv-monitor">
+        <div class="host-live-tag"><span class="host-live-dot"></span>ON AIR</div>
+        <div class="host-avatar-orb" id="host-avatar-orb">
+          <svg viewBox="0 0 80 80" class="host-pip-svg" aria-hidden="true">
+            <defs>
+              <linearGradient id="pipHelmet" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#ffe600" />
+                <stop offset="100%" stop-color="#ff8c00" />
+              </linearGradient>
+              <linearGradient id="pipVisor" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#0a122e" />
+                <stop offset="100%" stop-color="#172554" />
+              </linearGradient>
+            </defs>
+            <!-- Broadcast Antenna -->
+            <line x1="40" y1="14" x2="40" y2="4" stroke="#fff" stroke-width="3" stroke-linecap="round" />
+            <circle cx="40" cy="4" r="3.5" class="pip-antenna-bulb" fill="#00e5ff" />
+            <!-- Headset Ear Cups -->
+            <rect x="7" y="31" width="9" height="20" rx="4.5" fill="#1e293b" stroke="#00e5ff" stroke-width="2" />
+            <rect x="64" y="31" width="9" height="20" rx="4.5" fill="#1e293b" stroke="#00e5ff" stroke-width="2" />
+            <!-- Helmet Dome -->
+            <rect x="14" y="13" width="52" height="54" rx="22" fill="url(#pipHelmet)" stroke="#ffffff" stroke-width="2.5" />
+            <!-- Visor Screen -->
+            <rect x="19" y="23" width="42" height="34" rx="12" fill="url(#pipVisor)" stroke="#38bdf8" stroke-width="2" />
+            <!-- Expressive Eyes (styled per data-mood) -->
+            <g class="pip-eyes">
+              <ellipse cx="31" cy="35" rx="4.5" ry="5.5" class="pip-eye" fill="#00e5ff" />
+              <ellipse cx="49" cy="35" rx="4.5" ry="5.5" class="pip-eye" fill="#00e5ff" />
+              <circle cx="32.5" cy="33" r="1.6" fill="#ffffff" />
+              <circle cx="50.5" cy="33" r="1.6" fill="#ffffff" />
+            </g>
+            <!-- Animated Speaking Equalizer Mouth -->
+            <g class="pip-eq-mouth">
+              <rect class="eq-bar eq-1" x="27" y="45" width="3.5" height="7" rx="1.7" fill="#ffe600" />
+              <rect class="eq-bar eq-2" x="32.5" y="43" width="3.5" height="10" rx="1.7" fill="#00ff9d" />
+              <rect class="eq-bar eq-3" x="38" y="42" width="4" height="11" rx="2" fill="#00e5ff" />
+              <rect class="eq-bar eq-4" x="44" y="43" width="3.5" height="10" rx="1.7" fill="#00ff9d" />
+              <rect class="eq-bar eq-5" x="49.5" y="45" width="3.5" height="7" rx="1.7" fill="#ffe600" />
+            </g>
+            <!-- Boom Mic -->
+            <path d="M 67 47 Q 62 61 48 60" fill="none" stroke="#e2e8f0" stroke-width="2.5" stroke-linecap="round" />
+            <circle cx="46" cy="60" r="3" fill="#ff2a54" stroke="#fff" stroke-width="1" />
+          </svg>
+        </div>
+      </div>
       <div class="host-speech-body">
-        <div class="host-speech-kicker" id="host-speech-kicker">🎙️ HOST PIP · LIVE BROADCAST</div>
+        <div class="host-speech-kicker" id="host-speech-kicker">🎙️ HOST PIP · LIVE STUDIO DESK</div>
         <div class="host-speech-line" id="host-speech-line">Welcome to Chaos Verse!</div>
       </div>
     </div>
