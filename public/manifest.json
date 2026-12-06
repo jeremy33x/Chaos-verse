@@ -1,12 +1,16 @@
 {
+  "id": "/",
   "name": "Chaos Verse — Multiverse Party Game",
   "short_name": "Chaos Verse",
-  "description": "3D Cyber-Neon Multiverse Party Game with 6 Arenas, 12 Arcade Showdowns, Pilot Ultimates, and Xbox/Android Support.",
+  "description": "3D Multiverse Party Board Game with 8 Worlds, 75 3D Mini-Games, Online Rooms, QR Phone Controllers, Xbox & Touch Support.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "display_override": ["fullscreen", "standalone"],
   "background_color": "#060814",
   "theme_color": "#060814",
   "orientation": "any",
+  "categories": ["games", "entertainment"],
   "icons": [
     {
       "src": "/icon.svg",

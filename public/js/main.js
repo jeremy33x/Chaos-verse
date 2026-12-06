@@ -2765,7 +2765,36 @@ $('btn-copy-code').addEventListener('click', () => {
   sfx.click();
   navigator.clipboard?.writeText(currentRoom.code).catch(() => {});
   $('btn-copy-code').textContent = 'Copied!';
-  setTimeout(() => ($('btn-copy-code').textContent = 'Copy'), 1300);
+  setTimeout(() => ($('btn-copy-code').textContent = 'Copy Code'), 1300);
+});
+
+$('btn-copy-invite')?.addEventListener('click', async () => {
+  if (!currentRoom) return;
+  sfx.click();
+  vibrateTouch(16);
+  const base = (serverLanBaseUrl || window.location.origin).replace(/\/$/, '');
+  const inviteUrl = `${base}/?join=${encodeURIComponent(currentRoom.code)}`;
+  const btn = $('btn-copy-invite');
+  if (navigator.share && isTouchDevice) {
+    try {
+      await navigator.share({
+        title: 'Join my Chaos Verse Party Room!',
+        text: `Jump into Chaos Verse Room ${currentRoom.code}!`,
+        url: inviteUrl
+      });
+      if (btn) {
+        btn.textContent = '✅ Shared!';
+        setTimeout(() => (btn.textContent = '🔗 Invite Link'), 1600);
+      }
+      return;
+    } catch { /* fall through to clipboard if cancelled */ }
+  }
+  navigator.clipboard?.writeText(inviteUrl).catch(() => {});
+  if (btn) {
+    btn.textContent = '✅ Link Copied!';
+    setTimeout(() => (btn.textContent = '🔗 Invite Link'), 1600);
+  }
+  uiCallbacks.showBanner(`🔗 INVITE LINK COPIED FOR ROOM ${currentRoom.code}!`, '#00e5ff');
 });
 
 $('online-preset-picker')?.querySelectorAll('.round-btn').forEach((btn) => {
@@ -4031,6 +4060,34 @@ if (socket) {
   });
 }
 
+// ==================== PWA SERVICE WORKER, INSTALL BUTTON & ?join=XXXX INVITE LINK ====================
+let deferredPwaPrompt = null;
+if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPwaPrompt = e;
+  $('btn-install-pwa')?.classList.remove('hidden');
+});
+window.addEventListener('appinstalled', () => {
+  deferredPwaPrompt = null;
+  $('btn-install-pwa')?.classList.add('hidden');
+  sfx.bonus();
+  uiCallbacks.showBanner('📲 CHAOS VERSE INSTALLED TO HOME SCREEN!', '#00ff9d');
+});
+$('btn-install-pwa')?.addEventListener('click', async () => {
+  if (!deferredPwaPrompt) return;
+  sfx.click();
+  vibrateTouch(18);
+  deferredPwaPrompt.prompt();
+  try {
+    const choice = await deferredPwaPrompt.userChoice;
+    if (choice?.outcome === 'accepted') $('btn-install-pwa')?.classList.add('hidden');
+  } catch { /* ignore */ }
+  deferredPwaPrompt = null;
+});
+
 // ==================== INITIALIZE APP ====================
 renderCareerUI();
 renderResumeBanner();
@@ -4040,3 +4097,18 @@ renderArcadeRoster();
 renderLocalSetup();
 renderLegend();
 refreshLobbyPreview(selectedBoardId);
+
+// Auto-open Online Room tab & pre-fill code when arriving via ?join=XXXX invite link!
+(() => {
+  const joinParam = new URLSearchParams(window.location.search).get('join');
+  const cleanJoin = String(joinParam || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+  if (cleanJoin.length === 4) {
+    switchLobbyTab('online');
+    if ($('join-code-input')) $('join-code-input').value = cleanJoin;
+    uiCallbacks.showBanner(`🌐 ROOM INVITE ${cleanJoin} READY — TAP JOIN!`, '#00e5ff');
+    try {
+      const cleanUrl = `${window.location.pathname}${window.location.hash || ''}`;
+      window.history.replaceState({}, '', cleanUrl);
+    } catch { /* ignore */ }
+  }
+})();

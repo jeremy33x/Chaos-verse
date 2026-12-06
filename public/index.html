@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#060814" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   <title>Chaos Verse — Multiverse Party Game</title>
@@ -29,6 +30,7 @@
         <div class="lobby-header-row">
           <div class="brand-pill" id="gamepad-lobby-pill" style="margin-bottom: 0;">8 Worlds · 75 Party Mini-Games</div>
           <div style="display:flex; gap:6px;">
+            <button class="career-pill hidden" id="btn-install-pwa" title="Install Chaos Verse App to Home Screen" style="border-color:rgba(0,255,157,0.55); color:var(--emerald); background:rgba(0,255,157,0.14);">📲 Install</button>
             <button class="career-pill" id="btn-open-qr" style="border-color:rgba(0,229,255,0.45); color:var(--cyan); background:rgba(0,229,255,0.1);">📱 QR</button>
             <button class="career-pill" id="btn-open-career">🏆 LVL 1</button>
             <button class="career-pill" id="btn-open-fullscreen" title="Toggle Fullscreen (Edge-to-Edge on Android &amp; Desktop)" style="border-color:rgba(255,255,255,0.22); color:#fff; background:rgba(255,255,255,0.08);">⛶</button>
@@ -192,7 +194,10 @@
                 <div style="font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px;">Room Code</div>
                 <div class="room-code-value" id="display-room-code">----</div>
               </div>
-              <button class="btn-secondary" id="btn-copy-code">Copy</button>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <button class="btn-secondary" id="btn-copy-code">Copy Code</button>
+                <button class="btn-secondary" id="btn-copy-invite" style="border-color:rgba(0,229,255,0.5); color:var(--cyan);" title="Copy or Share direct join link (?join=CODE)">🔗 Invite Link</button>
+              </div>
             </div>
 
             <div class="section-label">Connected Pilots (Empty slots fill with AI)</div>
