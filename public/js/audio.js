@@ -744,9 +744,50 @@ class SoundEngine {
     this._tone(720, 0.055, 'triangle', 0.09, 0, 980);
   }
 
-  emote() {
-    this._tone(580, 0.08, 'sine', 0.09, 0, 920);
-    this._tone(920, 0.1, 'triangle', 0.08, 0.05, 1180);
+  emote(emoji = '') {
+    const clean = String(emoji || '').trim();
+    if (clean === '😂') {
+      // Bouncy Mario Party staccato laugh trill!
+      [660, 784, 660, 880].forEach((f, i) => {
+        this._tone(f, 0.065, 'triangle', 0.095, i * 0.055, f * 1.12);
+      });
+    } else if (clean === '😱') {
+      // Dramatic shocked gasp slide!
+      this._tone(980, 0.14, 'sawtooth', 0.075, 0, 520);
+      this._tone(520, 0.16, 'triangle', 0.085, 0.08, 280);
+    } else if (clean === '💀') {
+      // Comedic mini sad-trombone "oof!"
+      this._tone(392, 0.12, 'sawtooth', 0.075, 0, 370);
+      this._tone(349.2, 0.12, 'sawtooth', 0.075, 0.12, 330);
+      this._tone(311.1, 0.22, 'triangle', 0.09, 0.24, 245);
+    } else if (clean === '👏') {
+      // Crisp double-clap pop!
+      this._tone(1320, 0.045, 'square', 0.06, 0, 420);
+      this._tone(1480, 0.05, 'square', 0.065, 0.09, 460);
+      this._tone(784, 0.1, 'sine', 0.08, 0.09, 1046);
+    } else if (clean === '👑' || clean === '🎉') {
+      // Bright victory mini-fanfare chime!
+      [587.3, 739.9, 880, 1174.7].forEach((f, i) => {
+        this._tone(f, 0.11, 'triangle', 0.095, i * 0.045);
+      });
+    } else if (clean === '😈') {
+      // Mischievous minor snicker!
+      this._tone(440, 0.08, 'sawtooth', 0.07, 0, 415);
+      this._tone(415, 0.08, 'sawtooth', 0.07, 0.075, 370);
+      this._tone(523, 0.11, 'triangle', 0.075, 0.15, 493);
+    } else if (clean === '🤝') {
+      // Warm friendly major-fifth chime!
+      this._tone(523.25, 0.12, 'sine', 0.095, 0);
+      this._tone(783.99, 0.18, 'triangle', 0.095, 0.065);
+    } else if (clean === '🔥') {
+      // Fiery hype burst!
+      this._tone(340, 0.075, 'sawtooth', 0.07, 0, 680);
+      this._tone(523.25, 0.095, 'sawtooth', 0.075, 0.03, 784);
+      this._tone(784, 0.14, 'triangle', 0.095, 0.07, 1046.5);
+    } else {
+      this._tone(580, 0.08, 'sine', 0.09, 0, 920);
+      this._tone(920, 0.1, 'triangle', 0.08, 0.05, 1180);
+    }
   }
 
   diceTick() {

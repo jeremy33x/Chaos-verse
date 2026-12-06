@@ -1706,6 +1706,7 @@ function renderLegend() {
           ['1 – 4', 'Crossroads Branch / Trivia A–D'],
           ['U / G', 'Unleash Ultimate / 2v2 Gift 5⚡'],
           ['C / R', 'Follow↔Overview / Reset Camera'],
+          ['E (1–8)', '🎭 3D Emote Sticker Popover'],
           ['F / M', 'Host Fast-Forward / Mute Audio'],
           ['Click HUD', 'Tap ★ Star, 🏦 Vault, or Pilot to Scout']
         ]
@@ -3317,8 +3318,39 @@ $('btn-target-cancel')?.addEventListener('click', () => {
   $('target-modal')?.classList.add('hidden');
 });
 
+const EMOTE_HOTKEYS = ['🔥', '😂', '😱', '👑', '💀', '👏', '😈', '🤝'];
+
+function fireUiEmote(emoji) {
+  if (!emoji) return;
+  vibrateTouch(16);
+  if (engine.phase !== 'IDLE') {
+    engine.requestEmote(emoji);
+  } else if (lastVictoryWasCup && !$('victory-modal')?.classList.contains('hidden')) {
+    // Party Cup Victory Podium celebratory sticker!
+    const podiumTarget = lastVictoryScorecard?.standings?.[0];
+    const pid = podiumTarget?.id ?? 0;
+    sfx.emote(emoji);
+    scene.spawnHeroEmoteBubble?.(pid, emoji, podiumTarget?.hex || '#ffe600');
+  }
+  $('emote-popover')?.classList.add('hidden');
+}
+
 document.querySelectorAll('.emote-btn').forEach((btn) => {
-  btn.addEventListener('click', () => engine.requestEmote(btn.dataset.emote));
+  btn.addEventListener('click', () => fireUiEmote(btn.dataset.emote));
+});
+
+$('btn-emote-toggle')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  sfx.click();
+  $('emote-popover')?.classList.toggle('hidden');
+});
+
+document.addEventListener('click', (e) => {
+  const pop = $('emote-popover');
+  if (!pop || pop.classList.contains('hidden')) return;
+  if (!pop.contains(e.target) && e.target !== $('btn-emote-toggle')) {
+    pop.classList.add('hidden');
+  }
 });
 
 $('btn-duel-strike').addEventListener('pointerdown', (e) => {
@@ -3547,6 +3579,21 @@ $('btn-play-again').addEventListener('click', () => {
 window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') return;
 
+  const emotePop = $('emote-popover');
+  const emotePopOpen = emotePop && !emotePop.classList.contains('hidden');
+  if (emotePopOpen) {
+    if (e.key === 'Escape') {
+      emotePop.classList.add('hidden');
+      return;
+    }
+    const idx = Number(e.key) - 1;
+    if (idx >= 0 && idx < EMOTE_HOTKEYS.length && e.key >= '1' && e.key <= '8') {
+      e.preventDefault();
+      fireUiEmote(EMOTE_HOTKEYS[idx]);
+      return;
+    }
+  }
+
   if (e.code === 'Space') {
     if (duelUI.active) {
       e.preventDefault();
@@ -3557,6 +3604,9 @@ window.addEventListener('keydown', (e) => {
     }
   } else if (['1', '2', '3', '4'].includes(e.key) && engine.phase === 'WAIT_BRANCH' && engine.canLocalControl()) {
     engine.requestBranchByKey(e.key);
+  } else if ((e.key === 'e' || e.key === 'E') && engine.phase !== 'IDLE' && !minigameUI.active) {
+    sfx.click();
+    emotePop?.classList.toggle('hidden');
   } else if ((e.key === 'u' || e.key === 'U') && engine.phase === 'WAIT_ROLL' && engine.canLocalControl()) {
     engine.requestUseUltimate();
   } else if ((e.key === 'g' || e.key === 'G') && engine.phase === 'WAIT_ROLL' && engine.canLocalControl()) {
@@ -4186,7 +4236,7 @@ if (socket) {
         engine._showEmote(cmd.slot, cmd.emoji);
       } else {
         const p = localConfig[cmd.slot];
-        sfx.emote();
+        sfx.emote(cmd.emoji || '🔥');
         scene.spawnHeroEmoteBubble?.(cmd.slot, cmd.emoji || '🔥', p?.hex || '#00e5ff');
       }
       return;

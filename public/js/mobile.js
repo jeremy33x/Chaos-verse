@@ -1368,12 +1368,6 @@ $('btn-ctrl-mute')?.addEventListener('click', () => {
   buzz(14);
   socket.emit('mobile:control', { action: 'HOST_MUTE_TOGGLE' });
 });
-document.querySelectorAll('.emote-pad-btn[data-emote]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    buzz(14);
-    socket.emit('mobile:control', { action: 'EMOTE', emoji: btn.dataset.emote });
-  });
-});
 
 // Touch-Drag 3D Camera Orbit Pad (Full Parity with Xbox Right Stick!)
 (() => {

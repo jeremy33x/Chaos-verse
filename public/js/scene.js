@@ -5121,6 +5121,10 @@ export class ChaosScene {
   spawnHeroEmoteBubble(playerIdx, emoji = '🔥', hexColor = '#00e5ff') {
     const pv = this.playerVisuals[playerIdx];
     if (!pv || typeof document === 'undefined') return;
+    // Cancel any in-flight emote on this hero so rapid tapping never stacks sprites or drifts Y mid-jump!
+    if (typeof pv._activeEmoteCleanup === 'function') {
+      pv._activeEmoteCleanup();
+    }
     const clean = String(emoji || '🔥').slice(0, 4);
     const STICKER_CAPTIONS = {
       '🔥': "LET'S GO!",
@@ -5128,6 +5132,7 @@ export class ChaosScene {
       '😱': 'NO WAY!',
       '💀': 'R.I.P.!',
       '😂': 'HAHAHA!',
+      '👏': 'NICE!',
       '🤝': 'GG!',
       '⚡': 'ZOOM!',
       '🎯': 'SNIPED!',
@@ -5215,19 +5220,41 @@ export class ChaosScene {
         ? 'shock'
         : ['😂', '😈'].includes(clean)
         ? 'laugh'
+        : ['👏', '🤝'].includes(clean)
+        ? 'clap'
         : 'hop';
 
     if (!this.minigameActive) {
       pv.poseMode = emoteAnim === 'shock' ? 'hit' : 'celebrate';
-      if (emoteAnim === 'backflip' || emoteAnim === 'spin') {
+      if (emoteAnim === 'backflip' || emoteAnim === 'spin' || emoteAnim === 'clap') {
         this._spawnBurstAt(basePos.clone().add(new THREE.Vector3(0, 1.0, 0)), new THREE.Color(hexColor).getHex(), 18);
       }
     }
 
-    this.activeAnimations.push({
+    let cleanedUp = false;
+    const cleanup = () => {
+      if (cleanedUp) return;
+      cleanedUp = true;
+      if (pv._activeEmoteCleanup === cleanup) pv._activeEmoteCleanup = null;
+      this.scene.remove(sprite);
+      tex.dispose();
+      mat.dispose();
+      if (!this.minigameActive) {
+        pv.group.position.y = startY;
+        pv.group.rotation.y = startRotY;
+        pv.group.rotation.z = 0;
+        pv.group.scale.setScalar(1);
+        if (pv.chassis) pv.chassis.rotation.x = 0;
+        pv.poseMode = prevPose === 'hit' ? 'idle' : prevPose || 'idle';
+      }
+    };
+    pv._activeEmoteCleanup = cleanup;
+
+    const animEntry = {
       startTime: performance.now(),
       duration: 2200,
       update: (t) => {
+        if (cleanedUp) return;
         const curP = pv.group.position;
         const pop = t < 0.14 ? (t / 0.14) * 1.22 : t < 0.24 ? 1.22 - ((t - 0.14) / 0.1) * 0.22 : 1.0;
         sprite.scale.set(2.85 * pop, 1.62 * pop, 1);
@@ -5249,6 +5276,9 @@ export class ChaosScene {
             pv.group.position.y = startY + Math.abs(Math.sin(p * Math.PI * 3)) * 0.55;
             pv.group.rotation.z = Math.sin(p * Math.PI * 4) * 0.18;
             pv.group.scale.set(1 + Math.sin(p * Math.PI * 6) * 0.08, 1 - Math.sin(p * Math.PI * 6) * 0.08, 1 + Math.sin(p * Math.PI * 6) * 0.08);
+          } else if (emoteAnim === 'clap') {
+            pv.group.position.y = startY + Math.abs(Math.sin(p * Math.PI * 2)) * 0.72;
+            pv.group.scale.set(1 + Math.sin(p * Math.PI * 4) * 0.06, 1 - Math.sin(p * Math.PI * 4) * 0.05, 1 + Math.sin(p * Math.PI * 4) * 0.06);
           } else {
             pv.group.position.y = startY + Math.sin(p * Math.PI) * 0.65;
           }
@@ -5259,20 +5289,9 @@ export class ChaosScene {
           if (pv.chassis) pv.chassis.rotation.x = 0;
         }
       },
-      done: () => {
-        this.scene.remove(sprite);
-        tex.dispose();
-        mat.dispose();
-        if (!this.minigameActive) {
-          pv.group.position.y = startY;
-          pv.group.rotation.y = startRotY;
-          pv.group.rotation.z = 0;
-          pv.group.scale.setScalar(1);
-          if (pv.chassis) pv.chassis.rotation.x = 0;
-          pv.poseMode = prevPose === 'hit' ? 'idle' : prevPose || 'idle';
-        }
-      }
-    });
+      done: () => cleanup()
+    };
+    this.activeAnimations.push(animEntry);
   }
 
   playHiddenBlockCutscene(playerIdx, tileId, rewardText = '+10⚡', pace = 1.0) {

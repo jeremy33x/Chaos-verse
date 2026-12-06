@@ -1033,12 +1033,15 @@ export class GameEngine {
 
   // ==================== NETWORK ACTION ROUTER ====================
   handleOnlineAction(action) {
-    if (this.phase === 'IDLE' || this.phase === 'GAME_OVER') return;
+    if (this.phase === 'IDLE') return;
+    if (action.type === 'EMOTE') {
+      this._showEmote(action.playerId, action.emoji);
+      return;
+    }
+    if (this.phase === 'GAME_OVER') return;
     const sid = this.sessionId;
     if (action.type === 'HOST_FF') {
       this.setHostFastForward(Boolean(action.enabled));
-    } else if (action.type === 'EMOTE') {
-      this._showEmote(action.playerId, action.emoji);
     } else if (action.type === 'ULTIMATE' && this.phase === 'WAIT_ROLL' && action.playerId === this.turnIndex) {
       this._executeUltimate(sid);
     } else if (action.type === 'TEAM_ASSIST' && this.phase === 'WAIT_ROLL' && action.playerId === this.turnIndex) {
@@ -1062,10 +1065,22 @@ export class GameEngine {
     }
   }
 
-  requestEmote(emoji) {
+  requestEmote(emoji, explicitPlayerId = null) {
     if (this.phase === 'IDLE') return;
-    const target = this.players.find((p) => this.canLocalControl(p)) || this.getActivePlayer();
+    let target = null;
+    if (explicitPlayerId !== null && this.players[explicitPlayerId]) {
+      target = this.players[explicitPlayerId];
+    } else {
+      const active = this.getActivePlayer();
+      target = active && this.canLocalControl(active)
+        ? active
+        : this.players.find((p) => this.canLocalControl(p)) || active;
+    }
     if (!target) return;
+    const now = Date.now();
+    this._emoteSendCooldowns = this._emoteSendCooldowns || {};
+    if (now - (this._emoteSendCooldowns[target.id] || 0) < 420) return;
+    this._emoteSendCooldowns[target.id] = now;
     if (this.mode === 'online' && this.sendOnlineAction) {
       this.sendOnlineAction({ type: 'EMOTE', playerId: target.id, emoji });
     } else {
@@ -1076,12 +1091,23 @@ export class GameEngine {
   _showEmote(playerId, emoji) {
     const p = this.players[playerId];
     if (!p) return;
-    sfx.emote();
+    const now = Date.now();
+    this._emoteDisplayCooldowns = this._emoteDisplayCooldowns || {};
+    if (now - (this._emoteDisplayCooldowns[playerId] || 0) < 320) return;
+    this._emoteDisplayCooldowns[playerId] = now;
+    sfx.emote(emoji);
     if (this.scene.spawnHeroEmoteBubble) {
       this.scene.spawnHeroEmoteBubble(playerId, emoji, p.hex);
     } else {
       this.scene.spawnFloatingText(p.tileId, emoji, p.hex, playerId);
     }
+  }
+
+  // Expressive non-PRNG visual reactions from AI Bots at peak Mario Party moments!
+  _maybeBotEmote(player, emoji, chance = 0.72) {
+    if (!player || !player.isBot || this.phase === 'IDLE') return;
+    if (Math.random() > chance) return;
+    this._showEmote(player.id, emoji);
   }
 
   // ==================== CROWD CHAOS SPECTATOR INTERVENTION ====================
@@ -1423,6 +1449,8 @@ export class GameEngine {
         this.ui.log(`👻 PHANTOM SHRINE: ${player.name} paid ${starCost}⚡ and stole 1 ★ Star from ${target.name}!`, '#a855f7');
         await this.scene.playPhantomHeistCutscene?.(player.tileId, target.id, player.id, true, false, this.hostFastForward ? 3.2 : 1.0);
         if (sid !== this.sessionId) return;
+        this._maybeBotEmote(target, '😱', 0.85);
+        this._maybeBotEmote(player, '😈', 0.75);
       }
       this.ui.renderState(this.getSnapshot());
     } else if (decision.mode === 'FLUX') {
@@ -2387,6 +2415,7 @@ export class GameEngine {
       this.scene.updateLeaderCrown?.(this.players);
       this.ui.showBanner(`★ ${player.name} CAPTURED A CHAOS STAR! ★`, '#ffe600');
       this.ui.log(`${player.name} claimed a Chaos Star for ${cost}⚡! (Total: ${player.stars} ★)`, '#ffe600');
+      this._maybeBotEmote(player, '🎉', 0.72);
 
       const nextStar = this._pickNextStarTile(oldStarTileId);
       if (isSecondStar) {
@@ -2571,6 +2600,7 @@ export class GameEngine {
       player.stats.trapsHit += 1;
       const armorTag = player.shape === 'titan' ? ' (🛡️ Fortified Hull)' : '';
       this.ui.showBanner(`💥 EMP MINE DETONATED! -${loss}⚡${armorTag}`, '#ff2a54');
+      this._maybeBotEmote(player, '💀', 0.8);
       this.ui.log(`${player.name} triggered ${owner?.name || 'an'} EMP Mine (-${loss}⚡${armorTag})!`, '#ff2a54');
       await this.scene.playHazardHitCutscene?.(player.id, this.hostFastForward ? 3.2 : 1.0);
     }
@@ -2639,6 +2669,7 @@ export class GameEngine {
           this.scene.spawnBurst(nextId, 0x00ff9d, 18);
           this.scene.spawnFloatingText(nextId, '🤝 PASSING HIGH-FIVE! +2⚡', '#00ff9d', player.id);
           this.ui.log(`🤝 PASSING HIGH-FIVE! ${player.name} & ${mate.name} synced mid-stride (+2⚡ & +10% Ult each)!`, '#00ff9d');
+          this._maybeBotEmote(mate, '🤝', 0.8);
           this.ui.renderState(this.getSnapshot());
         }
       }
@@ -2857,6 +2888,8 @@ export class GameEngine {
       this.scene.clearDuelStage3D?.();
       await this._sleep(550, sid);
     }
+    this._maybeBotEmote(winner, '👑', 0.72);
+    this._maybeBotEmote(loser, '💀', 0.78);
   }
 
   async _resolveTileEffect(player, sid, chainDepth) {
@@ -2889,6 +2922,7 @@ export class GameEngine {
           3600
         );
         this.ui.log(`🏦 VAULT JACKPOT! ${player.name} emptied the Vault Bank for +${payout}⚡ Flux!`, '#f59e0b');
+        this._maybeBotEmote(player, '🔥', 0.8);
         if (this.scene.playVaultJackpotCutscene) {
           this.ui.setCutsceneMode?.(true, `🏦 VAULT JACKPOT: +${payout}⚡!`, '#facc15');
           await this.scene.playVaultJackpotCutscene(player.id, tile.id, payout, this.hostFastForward ? 3.0 : 1.0);

@@ -337,6 +337,7 @@
 
           <div class="hud-tools interactive">
             <button class="icon-btn" id="btn-hud-qr" title="Phone Controller &amp; Crowd Spectator QR Code">📱 QR / 👁️0</button>
+            <button class="icon-btn" id="btn-emote-toggle" title="3D Emote Stickers (E)">🎭</button>
             <button class="icon-btn" id="btn-speed-toggle" title="Host Only: Fast-Forward Transitions &amp; AI Turns (Press or Hold F)">⏩ FF [F]</button>
             <button class="icon-btn" id="btn-cam-toggle" title="Toggle Camera (C)">🎥 Follow</button>
             <button class="icon-btn" id="btn-music-toggle" title="Toggle Music">🎵</button>
@@ -350,6 +351,22 @@
 
         <div class="team-hud-banner interactive hidden" id="hud-team-banner"></div>
         <div class="scoreboard interactive" id="scoreboard"></div>
+        <div id="emote-popover" class="emote-popover interactive hidden">
+          <div class="emote-popover-head">
+            <span>🎭 3D EMOTE STICKERS</span>
+            <span style="color:var(--muted); font-size:10px;">KEYS 1–8 · [E]</span>
+          </div>
+          <div class="emote-popover-grid">
+            <button class="emote-btn" data-emote="🔥" title="LET'S GO! [1]">🔥<span>1</span></button>
+            <button class="emote-btn" data-emote="😂" title="HAHAHA! [2]">😂<span>2</span></button>
+            <button class="emote-btn" data-emote="😱" title="NO WAY! [3]">😱<span>3</span></button>
+            <button class="emote-btn" data-emote="👑" title="TOO EASY! [4]">👑<span>4</span></button>
+            <button class="emote-btn" data-emote="💀" title="R.I.P.! [5]">💀<span>5</span></button>
+            <button class="emote-btn" data-emote="👏" title="NICE! [6]">👏<span>6</span></button>
+            <button class="emote-btn" data-emote="😈" title="UH OH! [7]">😈<span>7</span></button>
+            <button class="emote-btn" data-emote="🤝" title="GG! [8]">🤝<span>8</span></button>
+          </div>
+        </div>
       </div>
 
       <div class="hud-bottom">
@@ -358,10 +375,14 @@
             <canvas id="minimap-canvas" width="152" height="114"></canvas>
           </div>
           <div class="emote-row">
-            <button class="emote-btn" data-emote="🔥">🔥</button>
-            <button class="emote-btn" data-emote="😈">😈</button>
-            <button class="emote-btn" data-emote="⚡">⚡</button>
-            <button class="emote-btn" data-emote="👑">👑</button>
+            <button class="emote-btn" data-emote="🔥" title="LET'S GO!">🔥</button>
+            <button class="emote-btn" data-emote="😂" title="HAHAHA!">😂</button>
+            <button class="emote-btn" data-emote="😱" title="NO WAY!">😱</button>
+            <button class="emote-btn" data-emote="👑" title="TOO EASY!">👑</button>
+            <button class="emote-btn" data-emote="💀" title="R.I.P.!">💀</button>
+            <button class="emote-btn" data-emote="👏" title="NICE!">👏</button>
+            <button class="emote-btn" data-emote="😈" title="UH OH!">😈</button>
+            <button class="emote-btn" data-emote="🤝" title="GG!">🤝</button>
           </div>
         </div>
 
@@ -789,6 +810,17 @@
 
         <div id="victory-online-wait" class="hidden" style="margin:8px 0 4px; padding:7px 12px; border-radius:10px; border:1px solid rgba(0,229,255,0.45); background:rgba(0,229,255,0.12); color:var(--cyan); font-size:12px; font-weight:800;">
           ⏳ Waiting for Room Host to Rematch or return to Room Lobby...
+        </div>
+
+        <div id="victory-emote-strip" class="victory-emote-strip">
+          <span class="victory-emote-label">🎭 React:</span>
+          <button class="emote-btn" data-emote="🔥" title="LET'S GO!">🔥</button>
+          <button class="emote-btn" data-emote="😂" title="HAHAHA!">😂</button>
+          <button class="emote-btn" data-emote="😱" title="NO WAY!">😱</button>
+          <button class="emote-btn" data-emote="👑" title="TOO EASY!">👑</button>
+          <button class="emote-btn" data-emote="💀" title="R.I.P.!">💀</button>
+          <button class="emote-btn" data-emote="👏" title="NICE!">👏</button>
+          <button class="emote-btn" data-emote="🤝" title="GG!">🤝</button>
         </div>
 
         <div class="modal-actions">
