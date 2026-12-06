@@ -2797,11 +2797,17 @@ function renderOnlineRoom(room) {
     const member = room.members.find((m) => m.slot === slot);
     const isMe = member && socket && member.socketId === socket.id;
     const hatId = member ? (member.hat || 'NONE') : (preset.hat || 'NONE');
+    const shapeId = member ? (member.shape || preset.shape) : preset.shape;
+    const shapeMeta = PLAYER_PRESETS.find((p) => p.shape === shapeId) || CHASSIS_OPTIONS.find((c) => c.id === shapeId) || preset;
     const hatLabel = HAT_OPTIONS.find((h) => h.id === hatId)?.label || '🎩 Hat';
+    const shapeLabel = CHASSIS_OPTIONS.find((c) => c.id === shapeId)?.label || shapeId;
     const label = member
       ? `${member.name}${member.socketId === room.hostId ? ' (HOST)' : ''}`
       : `${preset.defaultName} (AI Bot)`;
     const tag = member ? 'PILOT' : 'AI FILL';
+    const shapeHtml = isMe
+      ? `<select class="online-shape-select" style="background:rgba(15,23,42,0.85); color:var(--cyan); border:1px solid rgba(0,229,255,0.45); border-radius:8px; padding:3px 6px; font-size:11px; font-weight:800; cursor:pointer;">${CHASSIS_OPTIONS.map((c) => `<option value="${c.id}" ${c.id === shapeId ? 'selected' : ''}>${c.label}</option>`).join('')}</select>`
+      : `<span style="font-size:11px; color:var(--cyan); font-weight:800;">${shapeLabel}</span>`;
     const hatHtml = isMe
       ? `<select class="online-hat-select" style="background:rgba(15,23,42,0.85); color:var(--gold); border:1px solid rgba(255,230,0,0.45); border-radius:8px; padding:3px 6px; font-size:11px; font-weight:800; cursor:pointer;">${HAT_OPTIONS.map((h) => `<option value="${h.id}" ${h.id === hatId ? 'selected' : ''}>${h.label}</option>`).join('')}</select>`
       : `<span style="font-size:11px; color:var(--gold); font-weight:800;">${hatLabel}</span>`;
@@ -2810,13 +2816,18 @@ function renderOnlineRoom(room) {
         <div class="pilot-row-top">
           <span class="pilot-dot" style="background:${preset.hex}; color:${preset.hex}"></span>
           <div style="flex:1; font-weight:800; font-size:13px; color:${member ? '#fff' : 'var(--muted)'}">${label}</div>
+          ${shapeHtml}
           ${hatHtml}
           <span class="role-toggle ${member ? '' : 'bot'}" style="cursor:default; text-align:center;">${tag}</span>
         </div>
-        <div class="pilot-passive-line"><strong>${preset.passiveName}:</strong> ${preset.passiveDesc}</div>
+        <div class="pilot-passive-line"><strong>${shapeMeta.passiveName || preset.passiveName}:</strong> ${shapeMeta.passiveDesc || preset.passiveDesc}</div>
       </div>`;
   }).join('');
 
+  $('online-members-list').querySelector('.online-shape-select')?.addEventListener('change', (e) => {
+    sfx.click();
+    socket?.emit('room:set_shape', { shape: e.target.value });
+  });
   $('online-members-list').querySelector('.online-hat-select')?.addEventListener('change', (e) => {
     sfx.click();
     socket?.emit('room:set_hat', { hat: e.target.value });
@@ -3068,10 +3079,19 @@ if (socket) {
   });
 
   socket.on('room:game_start', ({ code, hostId, seed, boardId, boardSize, maxRounds, teamMode, turnTimerSec, mutators, players }) => {
-    const hydrated = players.map((p, idx) => ({
-      ...PLAYER_PRESETS[idx],
-      ...p
-    }));
+    const hydrated = players.map((p, idx) => {
+      const base = PLAYER_PRESETS[idx];
+      const tpl = PLAYER_PRESETS.find((pr) => pr.shape === p.shape) || CHASSIS_OPTIONS.find((c) => c.id === p.shape) || base;
+      return {
+        ...base,
+        passiveName: tpl.passiveName || base.passiveName,
+        passiveDesc: tpl.passiveDesc || base.passiveDesc,
+        ultName: tpl.ultName || base.ultName,
+        ultIcon: tpl.ultIcon || base.ultIcon,
+        ultDesc: tpl.ultDesc || base.ultDesc,
+        ...p
+      };
+    });
     enterGameUI(code);
     engine.startMatch({
       players: hydrated,

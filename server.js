@@ -163,6 +163,7 @@ function serializeRoom(room) {
       slot: m.slot,
       auraId: m.auraId || 'DEFAULT',
       hat: m.hat || 'NONE',
+      shape: m.shape || SLOT_COLORS[m.slot].shape,
       hex: SLOT_COLORS[m.slot].hex
     })),
     crowd: serializeCrowd(room)
@@ -593,6 +594,7 @@ io.on('connection', (socket) => {
 
   // ==================== STANDARD ONLINE ROOMS ====================
   const VALID_HATS = ['NONE', 'CROWN', 'COWBOY', 'PARTY', 'PIRATE', 'SHADES', 'VIKING', 'TOPHAT', 'WIZARD', 'HALO', 'SAMURAI', 'HEADPHONES'];
+  const VALID_SHAPES = ['valkyrie', 'sentinel', 'striker', 'phantom', 'classic_cube', 'titan', 'astro'];
   const DEFAULT_SLOT_HATS = ['CROWN', 'SHADES', 'COWBOY', 'TOPHAT'];
 
   const reclaimOnlineSeat = (room, token, cleanName, cb) => {
@@ -752,6 +754,16 @@ io.on('connection', (socket) => {
     io.to(code).emit('room:update', serializeRoom(room));
   });
 
+  socket.on('room:set_shape', ({ shape }) => {
+    const code = socket.data.roomCode;
+    const room = rooms.get(code);
+    if (!room || room.started || !VALID_SHAPES.includes(shape)) return;
+    const member = room.members.find((m) => m.socketId === socket.id);
+    if (!member) return;
+    member.shape = shape;
+    io.to(code).emit('room:update', serializeRoom(room));
+  });
+
   socket.on('room:set_rounds', ({ maxRounds }) => {
     const code = socket.data.roomCode;
     const room = rooms.get(code);
@@ -814,7 +826,7 @@ io.on('connection', (socket) => {
         name: member ? member.name : `${preset.fallbackName} [AI]`,
         color: preset.color,
         hex: preset.hex,
-        shape: preset.shape,
+        shape: (member && VALID_SHAPES.includes(member.shape)) ? member.shape : preset.shape,
         auraId: member ? member.auraId : 'DEFAULT',
         hat: member ? (member.hat || DEFAULT_SLOT_HATS[idx]) : (DEFAULT_SLOT_HATS[idx] || 'NONE'),
         isBot: !member,

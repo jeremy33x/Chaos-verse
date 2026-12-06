@@ -1651,6 +1651,33 @@ export class GameEngine {
       if (player.items.length < MAX_ITEMS) player.items.push('DUAL_DICE');
       this.ui.log(`${player.name} surged +12⚡ & received a free Dual Dice!`, player.hex);
       this.ui.renderState(this.getSnapshot());
+    } else if (player.shape === 'titan') {
+      // 🌋 SEISMIC VAULT: +6⚡, free EMP Mine on tile, & shakes +3⚡ from every rival into Vault Bank!
+      this._addFlux(player, 6, player.tileId);
+      const curTile = this.board.tiles[player.tileId];
+      if (curTile && curTile.type !== 'NEXUS') {
+        this.tileMines.set(player.tileId, player.id);
+        this.scene.syncTileMines(this.tileMines);
+      }
+      let shaken = 0;
+      this.players.forEach((other) => {
+        if (other.id === player.id || this._areTeammates(player, other)) return;
+        shaken += this._addFlux(other, -3, other.tileId);
+      });
+      if (shaken > 0) {
+        this.bankJackpot = (this.bankJackpot || 6) + shaken;
+        this.scene.updateBankJackpot?.(this.bankJackpot);
+        sfx.bankDeposit?.();
+      }
+      this.ui.log(`🌋 SEISMIC VAULT: ${player.name} gained +6⚡, armed an EMP Mine & shook ${shaken}⚡ into the Vault (${this.bankJackpot}⚡)!`, player.hex);
+      this.ui.renderState(this.getSnapshot());
+    } else if (player.shape === 'astro') {
+      // 🚀 HYPER-TURBO: +4⚡ & arms Triple Rocket (3d6 · 3–18 spaces!)
+      this._addFlux(player, 4, player.tileId);
+      this.activeRollMod = { type: 'TRIPLE' };
+      this.scene.setWaitingDice?.(this.turnIndex, true, true);
+      this.ui.log(`🚀 HYPER-TURBO: ${player.name} gained +4⚡ & armed Triple Rocket (3d6)!`, player.hex);
+      this.ui.renderState(this.getSnapshot());
     } else {
       // DIMENSIONAL BLINK: Teleport 2 tiles behind the Chaos Star!
       let targetTile = 0;
@@ -2539,10 +2566,12 @@ export class GameEngine {
       sfx.mineExplode();
       this.scene.triggerShake(0.65, 0.45);
       this.scene.spawnBurst(tileId, 0xff2a54, 38);
-      const loss = this._addFlux(player, -6, tileId);
+      const mineDmg = player.shape === 'titan' ? 3 : 6;
+      const loss = this._addFlux(player, -mineDmg, tileId);
       player.stats.trapsHit += 1;
-      this.ui.showBanner(`💥 EMP MINE DETONATED! -${loss}⚡`, '#ff2a54');
-      this.ui.log(`${player.name} triggered ${owner?.name || 'an'} EMP Mine (-${loss}⚡)!`, '#ff2a54');
+      const armorTag = player.shape === 'titan' ? ' (🛡️ Fortified Hull)' : '';
+      this.ui.showBanner(`💥 EMP MINE DETONATED! -${loss}⚡${armorTag}`, '#ff2a54');
+      this.ui.log(`${player.name} triggered ${owner?.name || 'an'} EMP Mine (-${loss}⚡${armorTag})!`, '#ff2a54');
       await this.scene.playHazardHitCutscene?.(player.id, this.hostFastForward ? 3.2 : 1.0);
     }
     this.ui.renderState(this.getSnapshot());
@@ -2629,8 +2658,8 @@ export class GameEngine {
 
       if (nextTile.type === 'NEXUS') {
         const baseNexus = this.overdriveActive ? 6 : 3;
-        const vexBonus = player.shape === 'phantom' ? 2 : 0;
-        const total = baseNexus + vexBonus;
+        const heroBonus = player.shape === 'phantom' || player.shape === 'astro' ? 2 : 0;
+        const total = baseNexus + heroBonus;
         this._addFlux(player, total, nextId);
         sfx.coin();
         this.scene.spawnBurst(nextId, 0x00e5ff, 16);
@@ -2974,12 +3003,13 @@ export class GameEngine {
           this.scene.spawnFloatingText(tile.id, '🛡️ BLOCKED!', '#00e5ff', player.id);
           this.ui.log(`${player.name}'s Shield absorbed the Hazard!`, '#00e5ff');
         } else {
-          const loss = this._addFlux(player, -3, tile.id);
+          const trapDmg = player.shape === 'titan' ? 1 : 3;
+          const loss = this._addFlux(player, -trapDmg, tile.id);
           player.stats.trapsHit += 1;
           sfx.trap();
           this.scene.triggerShake(0.45, 0.32);
           this.scene.spawnBurst(tile.id, 0xff2a54, 24);
-          this.ui.log(`${player.name} hit a Hazard (-${loss}⚡)!`, '#ff2a54');
+          this.ui.log(`${player.name} hit a Hazard (-${loss}⚡${player.shape === 'titan' ? ' · 🛡️ Fortified Hull' : ''})!`, '#ff2a54');
           await this.scene.playHazardHitCutscene?.(player.id, this.hostFastForward ? 3.2 : 1.0);
 
           // VOLCANO KEEP Quirk: Trap eruption showers +2⚡ Ember Sparks onto all rivals & builds Volcano Pressure!
@@ -3014,6 +3044,10 @@ export class GameEngine {
         sfx.boost();
         this.scene.spawnBurst(tile.id, 0x00ff9d, 28);
         this.scene.spawnFloatingText(tile.id, `>> BOOST +${dash}!`, '#00ff9d', player.id);
+        if (player.shape === 'astro') {
+          this._addFlux(player, 2, tile.id);
+          this.ui.log(`🦊 STAR HUNTER: ${player.name} earned +2⚡ bonus Flux on Dash Pad!`, '#00ff9d');
+        }
         if (this.board.quirks?.candyShowerOnBoost && !this.fluxCaches.has(tile.id)) {
           this.fluxCaches.add(tile.id);
           this.scene.syncFluxCaches(this.fluxCaches);

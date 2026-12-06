@@ -3360,6 +3360,38 @@ export class ChaosScene {
         mohawk.position.set(0, 0.86, -0.02);
         chassis.add(mohawk);
         wingGroup.add(fL, fR);
+      } else if (player.shape === 'titan') {
+        // 🛡️ TITAN-GOLEM: Heavy Armored Twin Shoulder Pauldron Cannons + Reactor Crest!
+        const crestCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), accentMat);
+        crestCore.position.set(0, 0.88, 0.04);
+        chassis.add(crestCore);
+        const pauldronGeo = new THREE.BoxGeometry(0.32, 0.36, 0.44);
+        const barrelGeo = new THREE.CylinderGeometry(0.08, 0.1, 0.46, 10);
+        for (const s of [-1, 1]) {
+          const pld = new THREE.Mesh(pauldronGeo, accentMat);
+          pld.position.set(s * 0.64, 0.32, 0);
+          const brl = new THREE.Mesh(barrelGeo, trimMat);
+          brl.rotation.x = Math.PI / 2;
+          brl.position.set(s * 0.64, 0.46, 0.22);
+          wingGroup.add(pld, brl);
+        }
+      } else if (player.shape === 'astro') {
+        // 🦊 ASTRO-DASH: Twin Fox-Ear Telemetry Antennae + Angled Plasma Jet Thrusters!
+        const earGeo = new THREE.ConeGeometry(0.12, 0.36, 4);
+        for (const s of [-1, 1]) {
+          const ear = new THREE.Mesh(earGeo, accentMat);
+          ear.position.set(s * 0.22, 0.88, 0.02);
+          ear.rotation.z = -s * 0.26;
+          chassis.add(ear);
+
+          const jet = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 0.56, 10), trimMat);
+          jet.position.set(s * 0.42, 0.16, -0.34);
+          jet.rotation.x = 0.32;
+          jet.rotation.z = -s * 0.18;
+          const glowTip = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), accentMat);
+          glowTip.position.set(s * 0.44, -0.1, -0.44);
+          wingGroup.add(jet, glowTip);
+        }
       } else {
         const bladeGeo = new THREE.OctahedronGeometry(0.22, 0);
         for (let k = 0; k < 3; k++) {

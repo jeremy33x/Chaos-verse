@@ -168,6 +168,24 @@ export const CHASSIS_OPTIONS = [
     ultName: 'MULTIVERSE OVERCLOCK',
     ultIcon: '🧊',
     ultDesc: 'Instant +6⚡ Flux, activates Dual Dice (2d6) AND rockets +3 spaces!'
+  },
+  {
+    id: 'titan',
+    label: '🛡️ Titan-Golem',
+    passiveName: 'Fortified Hull',
+    passiveDesc: 'Heavy armor halves Flux lost to Traps (-1⚡) & EMP Mines (-3⚡).',
+    ultName: 'SEISMIC VAULT',
+    ultIcon: '🌋',
+    ultDesc: 'Gain +6⚡, drop a free EMP Mine, and shake +3⚡ from every rival into the Vault Bank!'
+  },
+  {
+    id: 'astro',
+    label: '🦊 Astro-Dash',
+    passiveName: 'Star Hunter',
+    passiveDesc: 'Earns +2⚡ bonus whenever crossing a Crossroads Hub or hitting a Dash Pad.',
+    ultName: 'HYPER-TURBO',
+    ultIcon: '🚀',
+    ultDesc: 'Instant +4⚡ Flux & arms Triple Rocket (3d6 · 3–18 spaces) right now!'
   }
 ];
 
