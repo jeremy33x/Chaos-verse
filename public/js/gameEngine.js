@@ -87,6 +87,9 @@ export class GameEngine {
     this._activeSleep = null;
     this.aiDifficulty = 'pro'; // 'chill' | 'pro' | 'chaos'
     this.teamMode = false;
+    this.turnTimerSec = 0;
+    this.turnTimerLeft = null;
+    this._turnTimerInterval = null;
     this.mutators = {
       highRoller: false,
       alwaysDual: false,
@@ -448,6 +451,7 @@ export class GameEngine {
     showdownInterval = null,
     aiDifficulty = 'pro',
     teamMode = false,
+    turnTimerSec = 0,
     mutators = {},
     mode = 'local',
     isHost = true,
@@ -455,6 +459,7 @@ export class GameEngine {
     mySocketId = null,
     sendOnlineAction = null
   }) {
+    this._clearTurnTimer();
     this.sessionId += 1;
     const sid = this.sessionId;
 
@@ -463,6 +468,7 @@ export class GameEngine {
     this.board = getBoard(boardId, this.boardSize, this.boardSeed);
     this.mode = mode;
     this.isHost = mode === 'local' ? true : Boolean(isHost);
+    this.turnTimerSec = [0, 25, 45].includes(Number(turnTimerSec)) ? Number(turnTimerSec) : 0;
     this.hostFastForward = false;
     this.speedMultiplier = 1;
     this.aiDifficulty = aiDifficulty || 'pro';
@@ -855,6 +861,7 @@ export class GameEngine {
   }
 
   abortMatch() {
+    this._clearTurnTimer();
     this.sessionId += 1;
     this.phase = 'IDLE';
     this.scene.setWaitingDice?.(null, false);
@@ -1332,9 +1339,11 @@ export class GameEngine {
       }
     } else if (this.ui.showShrineModal) {
       this.ui.showShrineModal(player, rivals, starCost, starUnlocked, this.canLocalControl(player));
+      this._armTurnTimer('WAIT_SHRINE', sid);
       decision = await new Promise((resolve) => {
         this._pendingShrineResolver = resolve;
       });
+      this._clearTurnTimer();
       this._pendingShrineResolver = null;
       this.ui.hideShrineModal?.();
     }
@@ -1422,9 +1431,81 @@ export class GameEngine {
     }
   }
 
+  _clearTurnTimer() {
+    if (this._turnTimerInterval) {
+      clearInterval(this._turnTimerInterval);
+      this._turnTimerInterval = null;
+    }
+    if (this.turnTimerLeft !== null) {
+      this.turnTimerLeft = null;
+      this.ui.onTurnTimerTick?.(null);
+    }
+  }
+
+  _armTurnTimer(expectedPhase, sid) {
+    this._clearTurnTimer();
+    const player = this.getActivePlayer();
+    if (!this.turnTimerSec || this.turnTimerSec <= 0 || !player || player.isBot) return;
+    let remaining = this.turnTimerSec;
+    this.turnTimerLeft = remaining;
+    this.ui.onTurnTimerTick?.(remaining, expectedPhase);
+    let firedLocal = false;
+
+    const triggerDefault = (viaHostFallback = false) => {
+      if (sid !== this.sessionId || this.phase !== expectedPhase) return;
+      const p = this.getActivePlayer();
+      if (!p) return;
+      const emitOrRun = (actionPayload, localFn) => {
+        if (this.mode === 'online' && this.sendOnlineAction) {
+          this.sendOnlineAction(actionPayload);
+        } else {
+          localFn();
+        }
+      };
+      this.ui.log(`⏱️ SHOT CLOCK EXPIRED: Auto-acting for ${p.name}!`, '#f59e0b');
+      if (expectedPhase === 'WAIT_ROLL') {
+        emitOrRun({ type: 'ROLL', playerId: this.turnIndex }, () => this._executeRoll(sid));
+      } else if (expectedPhase === 'WAIT_BRANCH') {
+        const curTile = this.board.tiles[p.tileId];
+        const fallbackId = this._chooseBotBranch(p, curTile?.next || [0]);
+        emitOrRun({ type: 'BRANCH', playerId: this.turnIndex, targetTileId: fallbackId }, () => this._pendingBranchResolver?.(fallbackId));
+      } else if (expectedPhase === 'WAIT_STAR') {
+        const buy = p.flux >= this._getStarCost(p);
+        emitOrRun({ type: 'STAR', playerId: this.turnIndex, buy }, () => this._pendingStarResolver?.(buy));
+      } else if (expectedPhase === 'WAIT_SHOP') {
+        emitOrRun({ type: 'SHOP', playerId: this.turnIndex, itemId: null, replaceIdx: null }, () => this._pendingShopResolver?.({ itemId: null, replaceIdx: null }));
+      } else if (expectedPhase === 'WAIT_SHRINE') {
+        emitOrRun({ type: 'SHRINE', playerId: this.turnIndex, mode: 'SKIP', targetPlayerId: null }, () => this._pendingShrineResolver?.({ mode: 'SKIP', targetPlayerId: null }));
+      }
+      if (viaHostFallback) this._clearTurnTimer();
+    };
+
+    this._turnTimerInterval = setInterval(() => {
+      if (sid !== this.sessionId || this.phase !== expectedPhase) {
+        this._clearTurnTimer();
+        return;
+      }
+      remaining -= 1;
+      this.turnTimerLeft = Math.max(0, remaining);
+      this.ui.onTurnTimerTick?.(this.turnTimerLeft, expectedPhase);
+      if (remaining > 0 && remaining <= 5 && this.canLocalControl()) {
+        sfx.diceTick();
+      }
+      if (remaining <= 0 && !firedLocal && this.canLocalControl()) {
+        firedLocal = true;
+        this._clearTurnTimer();
+        triggerDefault(false);
+      } else if (remaining <= -2 && this.isHost) {
+        // Host failsafe if the remote active player tab-suspended or lagged out!
+        triggerDefault(true);
+      }
+    }, 1000);
+  }
+
   // ==================== TURN & TACTICAL ITEM EXECUTION ====================
   _beginTurn(sid) {
     if (sid !== this.sessionId) return;
+    this._clearTurnTimer();
     const player = this.getActivePlayer();
     this._chargeUlt(player, 25);
     this.phase = 'WAIT_ROLL';
@@ -1446,6 +1527,7 @@ export class GameEngine {
     this.ui.renderState(this.getSnapshot());
 
     if (player.isBot) this._scheduleBotTurn(sid);
+    else this._armTurnTimer('WAIT_ROLL', sid);
   }
 
   async _executeTeamAssist(sid) {
@@ -1988,6 +2070,7 @@ export class GameEngine {
 
   async _executeRoll(sid) {
     if (this.phase !== 'WAIT_ROLL') return;
+    this._clearTurnTimer();
     const player = this.getActivePlayer();
     this.phase = 'ROLLING';
     this.ui.renderState(this.getSnapshot());
@@ -2161,9 +2244,11 @@ export class GameEngine {
     } else {
       const starZone = this.board.tiles[this.starTileId]?.zone;
       this.ui.showBranchModal(player, branchOptions, starZone, this.canLocalControl(player));
+      this._armTurnTimer('WAIT_BRANCH', sid);
       chosenTileId = await new Promise((resolve) => {
         this._pendingBranchResolver = resolve;
       });
+      this._clearTurnTimer();
       this._pendingBranchResolver = null;
       this.ui.hideBranchModal();
     }
@@ -2212,9 +2297,11 @@ export class GameEngine {
       wantsToBuy = true;
     } else {
       this.ui.showStarModal(player, cost, this.canLocalControl(player));
+      this._armTurnTimer('WAIT_STAR', sid);
       wantsToBuy = await new Promise((resolve) => {
         this._pendingStarResolver = resolve;
       });
+      this._clearTurnTimer();
       this._pendingStarResolver = null;
       this.ui.hideStarModal();
     }
@@ -2347,9 +2434,11 @@ export class GameEngine {
       decision = this._pickSmartBotShopChoice(player, stock);
     } else {
       this.ui.showShopModal(player, this.canLocalControl(player), econ.discount, stock, econ);
+      this._armTurnTimer('WAIT_SHOP', sid);
       const raw = await new Promise((resolve) => {
         this._pendingShopResolver = resolve;
       });
+      this._clearTurnTimer();
       this._pendingShopResolver = null;
       this.ui.hideShopModal();
       decision = typeof raw === 'string' || raw == null ? { itemId: raw, replaceIdx: null } : raw;
@@ -3880,6 +3969,7 @@ export class GameEngine {
   }
 
   async _finishMatch() {
+    this._clearTurnTimer();
     const sid = this.sessionId;
     this.phase = 'GAME_OVER';
     if (this.mode === 'local') clearSavedMatch();

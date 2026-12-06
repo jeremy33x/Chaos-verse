@@ -1095,6 +1095,21 @@ const uiCallbacks = {
     }
   },
 
+  onTurnTimerTick(sec) {
+    const el = $('hud-turn-timer');
+    if (!el) return;
+    if (sec == null) {
+      el.classList.add('hidden');
+      return;
+    }
+    const urgent = sec <= 5;
+    el.textContent = `⏱️ ${sec}s`;
+    el.style.borderColor = urgent ? '#ff2a54' : 'var(--gold)';
+    el.style.color = urgent ? '#ff2a54' : 'var(--gold)';
+    el.style.background = urgent ? 'rgba(255,42,84,0.24)' : 'rgba(255,230,0,0.16)';
+    el.classList.remove('hidden');
+  },
+
   runCrowdPoll(candidates) {
     if (!socket || !getActiveJoinCode() || (latestCrowdInfo.spectatorCount || 0) === 0) {
       return Promise.resolve(null);
@@ -1657,7 +1672,82 @@ function renderLegend() {
     </div>`
     )
     .join('');
+
+  const sheet = $('controls-cheat-sheet');
+  if (sheet) {
+    const sections = [
+      {
+        title: '⌨️ Keyboard & Mouse',
+        col: '#00e5ff',
+        rows: [
+          ['Space', 'Roll Dice / Action / Duel Strike'],
+          ['1 – 4', 'Crossroads Branch / Trivia A–D'],
+          ['U / G', 'Unleash Ultimate / 2v2 Gift 5⚡'],
+          ['C / R', 'Follow↔Overview / Reset Camera'],
+          ['F / M', 'Host Fast-Forward / Mute Audio'],
+          ['Click HUD', 'Tap ★ Star, 🏦 Vault, or Pilot to Scout']
+        ]
+      },
+      {
+        title: '🎮 Xbox / Gamepad',
+        col: '#00ff9d',
+        rows: [
+          ['A / RT', 'Roll Dice / Confirm / Action'],
+          ['X / D-Pad', 'Browse & Use Held Items'],
+          ['Y / RB', 'Ultimate (or Cam) / 2v2 Assist'],
+          ['View / Menu', 'Camera Toggle / Host Fast-Forward']
+        ]
+      },
+      {
+        title: '📱 Android Touch & QR Phones',
+        col: '#ffe600',
+        rows: [
+          ['Touch Pad', 'Auto floating thumbstick + Action button'],
+          ['Pinch / Drag', 'Zoom & Orbit 3D Board Camera'],
+          ['⛶ Fullscreen', 'Edge-to-edge mode + Screen Wake Lock'],
+          ['📱 QR Scan', 'Turn any phone into Controller or Spectator']
+        ]
+      }
+    ];
+    sheet.innerHTML = sections
+      .map(
+        (sec) => `
+        <div style="margin-bottom:9px; padding:7px 9px; border-radius:10px; background:rgba(255,255,255,0.04); border:1px solid ${sec.col}44;">
+          <div style="font-size:11px; font-weight:900; color:${sec.col}; margin-bottom:5px; letter-spacing:0.5px;">${sec.title}</div>
+          ${sec.rows
+            .map(
+              ([k, v]) => `
+            <div style="display:flex; justify-content:space-between; gap:8px; font-size:10.5px; margin-bottom:3px;">
+              <strong style="color:#fff; white-space:nowrap;">${k}</strong>
+              <span style="color:var(--muted); text-align:right;">${v}</span>
+            </div>`
+            )
+            .join('')}
+        </div>`
+      )
+      .join('');
+  }
 }
+
+const switchGuideTab = (tab) => {
+  const showCtrl = tab === 'controls';
+  $('legend-list')?.classList.toggle('hidden', showCtrl);
+  $('controls-cheat-sheet')?.classList.toggle('hidden', !showCtrl);
+  const tBtn = $('btn-guide-tiles');
+  const cBtn = $('btn-guide-controls');
+  if (tBtn) {
+    tBtn.classList.toggle('active', !showCtrl);
+    tBtn.style.borderColor = !showCtrl ? 'var(--cyan)' : '';
+    tBtn.style.color = !showCtrl ? 'var(--cyan)' : '';
+  }
+  if (cBtn) {
+    cBtn.classList.toggle('active', showCtrl);
+    cBtn.style.borderColor = showCtrl ? 'var(--gold)' : '';
+    cBtn.style.color = showCtrl ? 'var(--gold)' : '';
+  }
+};
+$('btn-guide-tiles')?.addEventListener('click', () => { sfx.click(); switchGuideTab('tiles'); });
+$('btn-guide-controls')?.addEventListener('click', () => { sfx.click(); switchGuideTab('controls'); });
 
 function enterGameUI(roomCode = null) {
   $('lobby-screen').classList.add('hidden');
@@ -2651,13 +2741,14 @@ function renderOnlineRoom(room) {
   const guestRulesEl = $('online-guest-rules');
   const activeMuts = RULE_MUTATORS.filter((m) => room.mutators?.[m.id]).map((m) => `${m.icon} ${m.name}`);
   const fmt = room.teamMode ? '🤝 2v2 Teams' : '⚔️ Free-For-All';
+  const timerTag = room.turnTimerSec > 0 ? ` · ⏱️ ${room.turnTimerSec}s` : '';
   if (guestRulesEl) {
-    guestRulesEl.textContent = `${room.maxRounds || 10} Rounds · ${fmt}${activeMuts.length ? ` · ${activeMuts.join(' · ')}` : ''}`;
+    guestRulesEl.textContent = `${room.maxRounds || 10} Rounds · ${fmt}${timerTag}${activeMuts.length ? ` · ${activeMuts.join(' · ')}` : ''}`;
   }
   const onlineSummary = $('online-rules-summary');
   if (onlineSummary) {
     const sizeLbl = BOARD_SIZES[bSize]?.label || 'Standard';
-    onlineSummary.textContent = `${sizeLbl} · ${room.maxRounds || 10}R · ${room.teamMode ? '2v2' : 'FFA'}${activeMuts.length ? ` · ${activeMuts.length} Mut` : ''}`;
+    onlineSummary.textContent = `${sizeLbl} · ${room.maxRounds || 10}R · ${room.teamMode ? '2v2' : 'FFA'}${timerTag}${activeMuts.length ? ` · ${activeMuts.length} Mut` : ''}`;
   }
 
   $('online-size-picker')?.querySelectorAll('.round-btn').forEach((b) => {
@@ -2666,6 +2757,10 @@ function renderOnlineRoom(room) {
 
   $('online-round-picker').querySelectorAll('.round-btn').forEach((b) => {
     b.classList.toggle('active', Number(b.dataset.rounds) === room.maxRounds);
+  });
+
+  $('online-timer-picker')?.querySelectorAll('.round-btn').forEach((b) => {
+    b.classList.toggle('active', Number(b.dataset.timer) === (Number(room.turnTimerSec) || 0));
   });
 
   $('online-mode-picker')?.querySelectorAll('.round-btn').forEach((b) => {
@@ -2838,6 +2933,14 @@ $('online-round-picker').querySelectorAll('.round-btn').forEach((btn) => {
   });
 });
 
+$('online-timer-picker')?.querySelectorAll('.round-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (!socket || !currentRoom) return;
+    sfx.click();
+    socket.emit('room:set_rules', { turnTimerSec: Number(btn.dataset.timer) });
+  });
+});
+
 $('btn-start-online').addEventListener('click', () => {
   if (!socket || !currentRoom) return;
   sfx.click();
@@ -2876,7 +2979,7 @@ if (socket) {
     }
   });
 
-  socket.on('room:game_start', ({ code, hostId, seed, boardId, boardSize, maxRounds, teamMode, mutators, players }) => {
+  socket.on('room:game_start', ({ code, hostId, seed, boardId, boardSize, maxRounds, teamMode, turnTimerSec, mutators, players }) => {
     const hydrated = players.map((p, idx) => ({
       ...PLAYER_PRESETS[idx],
       ...p
@@ -2888,6 +2991,7 @@ if (socket) {
       boardSize: boardSize || 'standard',
       maxRounds,
       teamMode: Boolean(teamMode),
+      turnTimerSec: Number(turnTimerSec) || 0,
       mutators: mutators || {},
       mode: 'online',
       isHost: hostId === socket.id,

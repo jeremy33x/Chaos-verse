@@ -153,6 +153,7 @@ function serializeRoom(room) {
     boardId: room.boardId,
     boardSize: room.boardSize || 'standard',
     teamMode: Boolean(room.teamMode),
+    turnTimerSec: Number(room.turnTimerSec) || 0,
     mutators: { ...(room.mutators || {}) },
     started: room.started,
     couchMode: Boolean(room.couchMode),
@@ -176,6 +177,7 @@ function createRoomObject({ code, hostId, maxRounds, boardId, couchMode = false,
     boardId: VALID_BOARDS.includes(boardId) ? boardId : 'TROPICAL_LAGOON',
     boardSize: 'standard',
     teamMode: false,
+    turnTimerSec: 0,
     mutators: { highRoller: false, alwaysDual: false, cheapStars: false, chaosFrenzy: false, phantomFever: false, jackpotRush: false },
     started: false,
     couchMode,
@@ -684,13 +686,14 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('room:set_rules', ({ teamMode, mutators, boardSize, maxRounds }) => {
+  socket.on('room:set_rules', ({ teamMode, mutators, boardSize, maxRounds, turnTimerSec }) => {
     const code = socket.data.roomCode;
     const room = rooms.get(code);
     if (!room || room.hostId !== socket.id || room.started) return;
     if (typeof teamMode === 'boolean') room.teamMode = teamMode;
     if (['compact', 'standard', 'grand'].includes(boardSize)) room.boardSize = boardSize;
     if ([5, 8, 10, 12, 15].includes(Number(maxRounds))) room.maxRounds = Number(maxRounds);
+    if ([0, 25, 45].includes(Number(turnTimerSec))) room.turnTimerSec = Number(turnTimerSec);
     if (mutators && typeof mutators === 'object') {
       room.mutators = {
         highRoller: Boolean(mutators.highRoller),
@@ -745,6 +748,7 @@ io.on('connection', (socket) => {
       boardSize: room.boardSize || 'standard',
       maxRounds: room.maxRounds,
       teamMode: Boolean(room.teamMode),
+      turnTimerSec: Number(room.turnTimerSec) || 0,
       mutators: { ...(room.mutators || {}) },
       players: buildRoomPlayers(room)
     });

@@ -236,10 +236,17 @@
                   <div class="mutator-grid" id="online-mutator-picker"></div>
 
                   <div class="section-label">Match Length</div>
-                  <div class="round-picker" id="online-round-picker">
+                  <div class="round-picker" id="online-round-picker" style="margin-bottom: 8px;">
                     <button class="round-btn" data-rounds="5">5 Rounds</button>
                     <button class="round-btn active" data-rounds="10">10 Rounds</button>
                     <button class="round-btn" data-rounds="15">15 Rounds</button>
+                  </div>
+
+                  <div class="section-label">⏱️ AFK Turn Shot-Clock</div>
+                  <div class="round-picker" id="online-timer-picker">
+                    <button class="round-btn active" data-timer="0">Off</button>
+                    <button class="round-btn" data-timer="25">25s Blitz</button>
+                    <button class="round-btn" data-timer="45">45s Chill</button>
                   </div>
                 </div>
               </details>
@@ -324,6 +331,7 @@
             <div class="star-indicator hidden" id="hud-ff-badge" style="border-color: var(--gold); color: var(--gold); background: rgba(255,230,0,0.16);">⏩ HOST FF</div>
             <div class="star-indicator hidden" id="hud-mutators-badge" style="border-color: #bd00ff; color: #e0aaff; background: rgba(189,0,255,0.16);"></div>
             <div class="star-indicator hidden" id="hud-gamepad-badge" style="border-color: var(--emerald); color: var(--emerald); background: rgba(0,255,157,0.14);">🎮 XBOX PAD</div>
+            <div class="star-indicator hidden" id="hud-turn-timer" style="border-color: var(--gold); color: var(--gold); background: rgba(255,230,0,0.16);">⏱️ 25s</div>
             <div class="star-indicator hidden" id="hud-room-badge" style="border-color: var(--cyan); color: var(--cyan); background: rgba(0,229,255,0.12);">ROOM</div>
           </div>
 
@@ -381,11 +389,12 @@
 
     <!-- ==================== TILE GUIDE POPOVER ==================== -->
     <div id="legend-panel" class="interactive hidden">
-      <div class="section-label" style="margin-top: 0;">Board Tile Guide</div>
-      <div id="legend-list"></div>
-      <div class="controls-hint">
-        <strong>Controls:</strong> Drag to orbit · Scroll to zoom · <strong>Space</strong> Roll/Lock · <strong>1/2/3</strong> Junction Branch · <strong>C</strong> Camera · <strong>M</strong> Mute
+      <div style="display:flex; gap:6px; margin-bottom:10px;">
+        <button class="btn-secondary active" id="btn-guide-tiles" style="flex:1; padding:5px 8px; font-size:11px; border-color:var(--cyan); color:var(--cyan);">🗺️ Board Tiles</button>
+        <button class="btn-secondary" id="btn-guide-controls" style="flex:1; padding:5px 8px; font-size:11px;">🎮 Controls</button>
       </div>
+      <div id="legend-list"></div>
+      <div id="controls-cheat-sheet" class="hidden"></div>
     </div>
 
     <!-- ==================== FLASH BANNER & 3D TILE INSPECTOR ==================== -->
