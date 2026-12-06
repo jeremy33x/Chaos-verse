@@ -39,22 +39,22 @@
 
       <div class="title-menu-dock">
         <button class="title-mode-btn primary" id="btn-title-local">
-          <span class="tm-icon">🎲</span>
+          <span class="tm-icon" data-cv-icon="dice" data-cv-size="34">🎲</span>
           <span class="tm-label">LOCAL PARTY</span>
           <span class="tm-sub">Couch · Solo vs Bots · 2v2</span>
         </button>
         <button class="title-mode-btn cyan" id="btn-title-online">
-          <span class="tm-icon">🌐</span>
+          <span class="tm-icon" data-cv-icon="globe" data-cv-size="34">🌐</span>
           <span class="tm-label">ONLINE ROOM</span>
           <span class="tm-sub">Play Friends · Invite Links</span>
         </button>
         <button class="title-mode-btn gold" id="btn-title-arcade">
-          <span class="tm-icon">🕹️</span>
+          <span class="tm-icon" data-cv-icon="arcade" data-cv-size="34">🕹️</span>
           <span class="tm-label">80-GAME ARCADE</span>
           <span class="tm-sub">Quick-Play · Best-of-3 · Cups</span>
         </button>
         <button class="title-mode-btn emerald" id="btn-title-career">
-          <span class="tm-icon">🏆</span>
+          <span class="tm-icon" data-cv-icon="trophy" data-cv-size="34">🏆</span>
           <span class="tm-label">CAREER &amp; STATS</span>
           <span class="tm-sub">Ranks · Auras · Hall of Fame</span>
         </button>
@@ -367,7 +367,7 @@
             <div class="star-indicator" id="hud-star-loc">★ STAR: WEST</div>
             <div class="star-indicator hidden" id="hud-bank-pot" style="border-color: #facc15; color: #facc15; background: rgba(250,204,21,0.14);" title="Vault Bank Jackpot — Pass to deposit 3⚡, land to win the entire pot!">🏦 VAULT: 6⚡</div>
             <div class="star-indicator hidden" id="hud-world-event"></div>
-            <div class="overdrive-pill hidden" id="hud-overdrive">⚡ 2× OVERDRIVE</div>
+            <div class="overdrive-pill hidden" id="hud-overdrive"><span data-cv-icon="flame" data-cv-size="14">⚡</span> 2× OVERDRIVE</div>
             <div class="star-indicator hidden" id="hud-ff-badge" style="border-color: var(--gold); color: var(--gold); background: rgba(255,230,0,0.16);">⏩ HOST FF</div>
             <div class="star-indicator hidden" id="hud-mutators-badge" style="border-color: #bd00ff; color: #e0aaff; background: rgba(189,0,255,0.16);"></div>
             <div class="star-indicator hidden" id="hud-gamepad-badge" style="border-color: var(--emerald); color: var(--emerald); background: rgba(0,255,157,0.14);">🎮 XBOX PAD</div>
@@ -927,7 +927,7 @@
     <!-- ==================== VICTORY, BONUS STARS & CAREER XP MODAL ==================== -->
     <div id="victory-modal" class="modal-backdrop interactive hidden">
       <div class="modal-box" style="border-color: var(--gold); max-width: 550px;">
-        <div style="font-size: 46px; margin-bottom: 2px;">👑</div>
+        <div class="victory-crown-wrap" data-cv-icon="crown" data-cv-size="54">👑</div>
         <h2 id="victory-headline" style="color: var(--gold);">NOVA WINS!</h2>
         <p style="margin-bottom: 10px;">Bonus Stars Awarded &amp; Final Multiverse Standings</p>
 

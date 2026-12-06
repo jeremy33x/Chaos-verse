@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { sfx } from './audio.js';
 import { gamepad } from './gamepad.js';
+import { cvIcon } from './icons.js';
 import { getMedalForScore, recordArcadeHighScore } from './profile.js';
 import { MINIGAME_ROSTER, BIOME_3D_MATS } from './minigameData.js';
 import { getPBRTextures } from './minigameTextures.js';
@@ -2163,10 +2164,10 @@ export class ArcadeMinigameController {
             const tTag = this.teamMode ? (idx < 2 ? '🔵' : '🔴') : '';
             const pilotObj = this.allPilots[idx];
             const rw = this.totalRounds > 1 && pilotObj ? (this._roundWins.get(pilotObj.id) || 0) : 0;
-            const rwBadge = rw > 0 ? ` <span style="color:#ffe600;">${'🏆'.repeat(rw)}</span>` : '';
+            const rwBadge = rw > 0 ? ` <span>${cvIcon('trophy', 12).repeat(rw)}</span>` : '';
             return `
           <div class="mg-score-chip ${e.out ? 'out' : ''} ${isLeader ? 'leading' : ''}" style="--chip-col:${e.hex}">
-            <span class="mg-chip-name" style="color:${e.hex}">${tTag}${isLeader ? '👑 ' : ''}${e.name}${rwBadge}</span>
+            <span class="mg-chip-name" style="color:${e.hex}">${tTag}${isLeader ? `${cvIcon('crown', 13)} ` : ''}${e.name}${rwBadge}</span>
             <span class="mg-chip-val">${e.val}</span>
           </div>`;
           })
@@ -2399,9 +2400,9 @@ export class ArcadeMinigameController {
     this.dom.triviaDeck?.classList.remove('rhythm-bar');
     this.dom.signalBanner?.classList.add('hidden');
     this.dom.resultsArea.classList.remove('hidden');
-    const medals = ['🥇', '🥈', '🥉', '4️⃣'];
+    const medals = [cvIcon('crown', 16), '🥈', '🥉', '4️⃣'];
     const teamHeader = teamSummary
-      ? `<div style="padding:8px 10px; border-radius:10px; margin-bottom:8px; background:${teamSummary.winHex}22; border:1.5px solid ${teamSummary.winHex}; color:#fff; font-weight:900; font-size:12.5px; text-align:center;">🤝 ${teamSummary.winName} WINS 2v2! (${teamSummary.alphaSum} vs ${teamSummary.omegaSum}) · +${teamSummary.synBonus}⚡ SYNERGY</div>`
+      ? `<div style="padding:8px 10px; border-radius:10px; margin-bottom:8px; background:${teamSummary.winHex}22; border:1.5px solid ${teamSummary.winHex}; color:#fff; font-weight:900; font-size:12.5px; text-align:center;">🤝 ${teamSummary.winName} WINS 2v2! (${teamSummary.alphaSum} vs ${teamSummary.omegaSum}) · +${teamSummary.synBonus}${cvIcon('flux', 13)} SYNERGY</div>`
       : '';
     this.dom.resultsList.innerHTML =
       teamHeader +
@@ -2410,7 +2411,7 @@ export class ArcadeMinigameController {
           (r, i) => `
       <div class="podium-row ${i === 0 ? 'first' : ''}">
         <span>${medals[i]} <span style="color:${r.player.hex}">${r.player.name}</span></span>
-        <span>${r.score} pts · <span style="color:#00ff9d">+${r.bonus} ⚡</span></span>
+        <span>${r.score} pts · <span style="color:#00ff9d">+${r.bonus} ${cvIcon('flux', 13)}</span></span>
       </div>`
         )
         .join('');

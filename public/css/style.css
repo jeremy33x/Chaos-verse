@@ -3211,3 +3211,36 @@ body.cutscene-active .host-broadcast-bar {
   .tm-label { font-size: 12.5px; }
   .tm-sub { font-size: 10px; }
 }
+
+/* ==================== CUSTOM GLOWING SVG VECTOR HUD ICONS ==================== */
+.cv-ico {
+  display: inline-block;
+  vertical-align: -0.2em;
+  flex-shrink: 0;
+  overflow: visible;
+}
+.cv-ico-star { filter: drop-shadow(0 0 6px rgba(255, 230, 0, 0.78)); }
+.cv-ico-flux { filter: drop-shadow(0 0 6px rgba(0, 229, 255, 0.85)); }
+.cv-ico-crown { filter: drop-shadow(0 0 7px rgba(255, 215, 0, 0.85)); }
+.cv-ico-shield { filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.82)); }
+.cv-ico-vault { filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.72)); }
+.cv-ico-trophy { filter: drop-shadow(0 0 7px rgba(255, 230, 0, 0.78)); }
+.cv-ico-dice { filter: drop-shadow(0 2px 6px rgba(0, 229, 255, 0.55)); }
+.cv-ico-globe { filter: drop-shadow(0 0 7px rgba(0, 229, 255, 0.65)); }
+.cv-ico-arcade { filter: drop-shadow(0 2px 7px rgba(0, 0, 0, 0.55)); }
+.cv-ico-timer { filter: drop-shadow(0 0 5px rgba(255, 230, 0, 0.68)); }
+.cv-ico-flame { filter: drop-shadow(0 0 7px rgba(255, 85, 0, 0.85)); }
+.cv-ico-bot { filter: drop-shadow(0 0 5px rgba(0, 229, 255, 0.55)); }
+.title-mode-btn .cv-ico {
+  width: 34px;
+  height: 34px;
+  vertical-align: middle;
+}
+.victory-crown-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+.victory-crown-wrap .cv-ico-crown {
+  filter: drop-shadow(0 0 16px rgba(255, 230, 0, 0.92));
+}

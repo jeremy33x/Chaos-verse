@@ -8,6 +8,7 @@ import { ACHIEVEMENTS, COSMETIC_AURAS, getMedalForScore, getRankTitle, loadProfi
 import { HOST_PERSONAS, sfx } from './audio.js';
 import { gamepad } from './gamepad.js';
 import { buildVictoryScorecardPayload, shareOrDownloadScorecard } from './scorecard.js';
+import { cvIcon } from './icons.js';
 
 const NEON_PAINTS = [
   { color: 0xff2a54, hex: '#ff2a54' },
@@ -475,12 +476,12 @@ const uiCallbacks = {
     $('hud-board-title').textContent = `${state.boardName.toUpperCase()}${seedTag}`;
     $('hud-round').textContent = `ROUND ${state.round} / ${state.maxRounds}`;
     $('hud-phase').textContent = PHASE_LABELS[state.phase] || state.phase;
-    $('hud-star-loc').textContent = `★ STAR (${state.starCostBase}⚡): ${state.starZoneName.toUpperCase()}`;
+    $('hud-star-loc').innerHTML = `${cvIcon('star', 14)} STAR (${state.starCostBase}${cvIcon('flux', 12)}): ${state.starZoneName.toUpperCase()}`;
     const bankBadge = $('hud-bank-pot');
     if (bankBadge) {
       const pot = Number(state.bankJackpot) || 0;
       if (pot > 0 && state.phase !== 'IDLE') {
-        bankBadge.textContent = `🏦 VAULT: ${pot}⚡`;
+        bankBadge.innerHTML = `${cvIcon('vault', 14)} VAULT: ${pot}${cvIcon('flux', 12)}`;
         bankBadge.style.background = pot >= 12 ? 'rgba(250,204,21,0.3)' : 'rgba(250,204,21,0.14)';
         bankBadge.style.boxShadow = pot >= 12 ? '0 0 14px rgba(250,204,21,0.45)' : 'none';
         bankBadge.classList.remove('hidden');
@@ -503,9 +504,9 @@ const uiCallbacks = {
     const odPill = $('hud-overdrive');
     if (odPill) {
       odPill.classList.toggle('hidden', !state.overdriveActive);
-      odPill.textContent = state.homestretchTwist
-        ? `⚡ 2× OVERDRIVE · ${state.homestretchTwist.icon} ${state.homestretchTwist.title}`
-        : '⚡ 2× OVERDRIVE';
+      odPill.innerHTML = state.homestretchTwist
+        ? `${cvIcon('flame', 14)} 2× OVERDRIVE · ${state.homestretchTwist.icon} ${state.homestretchTwist.title}`
+        : `${cvIcon('flame', 14)} 2× OVERDRIVE`;
     }
 
     const ffBadge = $('hud-ff-badge');
@@ -532,7 +533,7 @@ const uiCallbacks = {
         teamBanner.innerHTML = state.teamStandings
           .map(
             (t) =>
-              `<span style="color:${t.hex}">${t.icon} ${t.short}: <span style="color:#ffe600">★ ${t.stars}</span> · <span style="color:#00e5ff">⚡ ${t.flux}</span></span>`
+              `<span style="color:${t.hex}">${t.icon} ${t.short}: <span style="color:#ffe600">${cvIcon('star', 13)} ${t.stars}</span> · <span style="color:#00e5ff">${cvIcon('flux', 13)} ${t.flux}</span></span>`
           )
           .join('<span style="opacity:0.35">VS</span>');
       } else {
@@ -545,9 +546,19 @@ const uiCallbacks = {
     // Sync lightweight live state to all connected Phone Controllers & Crowd Spectators
     broadcastTvStateToPhones(state);
 
+    // Detect clear #1 board leader for a crisp glowing vector Crown on their scoreboard nameplate!
+    const sortedBoardLeaders = [...state.players].sort((a, b) => b.stars - a.stars || b.flux - a.flux);
+    const leaderId =
+      sortedBoardLeaders.length > 1 &&
+      (sortedBoardLeaders[0].stars > 0 || sortedBoardLeaders[0].flux > sortedBoardLeaders[1].flux) &&
+      (sortedBoardLeaders[0].stars > sortedBoardLeaders[1].stars || sortedBoardLeaders[0].flux > sortedBoardLeaders[1].flux)
+        ? sortedBoardLeaders[0].id
+        : -1;
+
     $('scoreboard').innerHTML = state.players
       .map((p, idx) => {
         const isActive = idx === state.turnIndex;
+        const isLeader = p.id === leaderId;
         const teamMeta = state.teamMode ? TEAM_META[p.teamId || 0] : null;
         const teamTag = teamMeta
           ? `<span class="team-pill-tag" style="background:${teamMeta.hex}25; color:${teamMeta.hex}; border:1px solid ${teamMeta.hex}88;">${teamMeta.short}</span>`
@@ -555,7 +566,7 @@ const uiCallbacks = {
         const orderIdx = Array.isArray(state.turnOrder) ? state.turnOrder.indexOf(p.id) : idx;
         const orderLbl = ['1st', '2nd', '3rd', '4th'][orderIdx] || `#${idx + 1}`;
         const orderPill = `<span title="Turn Order: ${orderLbl}" style="font-size:9.5px; font-weight:900; padding:1px 5px; border-radius:999px; background:${isActive ? 'rgba(255,230,0,0.22)' : 'rgba(255,255,255,0.07)'}; color:${isActive ? '#ffe600' : 'var(--muted)'}; border:1px solid ${isActive ? 'rgba(255,230,0,0.55)' : 'rgba(255,255,255,0.12)'};">${orderLbl}</span>`;
-        const badges = `${orderPill}${p.hasShield ? '<span title="Neon Shield">🛡️</span>' : ''}${
+        const badges = `${orderPill}${p.hasShield ? `<span title="Neon Shield">${cvIcon('shield', 13)}</span>` : ''}${
           p.starDiscount ? '<span title="VIP Star Pass (10⚡)">🏷️</span>' : ''
         }${p.frozenTurns > 0 ? '<span title="Cryo Shackled (Max Roll 3)">❄️</span>' : ''}`;
         const distStar = state.starDistances?.[idx];
@@ -565,7 +576,7 @@ const uiCallbacks = {
                 distStar <= 6 ? 'rgba(255,230,0,0.22)' : 'rgba(255,255,255,0.08)'
               }; color:${distStar <= 6 ? '#ffe600' : 'var(--muted)'}; border:1px solid ${
                 distStar <= 6 ? 'rgba(255,230,0,0.6)' : 'rgba(255,255,255,0.14)'
-              };">★${distStar}</span>`
+              };">${cvIcon('star', 10)}${distStar}</span>`
             : '';
         const itemIcons = (p.items || [])
           .map((id) => `<span title="${ITEMS[id]?.name || id}">${ITEMS[id]?.icon || '📦'}</span>`)
@@ -576,14 +587,15 @@ const uiCallbacks = {
             <div class="pilot-card-head">
               <div class="pilot-card-name">
                 <span class="pilot-dot" style="background:${p.hex}; color:${p.hex}"></span>
+                ${isLeader ? cvIcon('crown', 13) : ''}
                 <span>${p.name}</span>
                 ${teamTag}
               </div>
               <div class="pilot-badges">${distTag}${badges}</div>
             </div>
             <div class="pilot-stats">
-              <span class="stat-stars">★ ${p.stars}</span>
-              <span class="stat-flux">⚡ ${p.flux}</span>
+              <span class="stat-stars">${cvIcon('star', 14)} ${p.stars}</span>
+              <span class="stat-flux">${cvIcon('flux', 14)} ${p.flux}</span>
               <span class="stat-items">${itemIcons || '<span style="opacity:0.25">—</span>'}</span>
             </div>
             <div class="ult-meter-wrap" title="Ultimate: ${p.ultName} (${ultPct}%)">
@@ -1459,16 +1471,16 @@ const uiCallbacks = {
       }
     }
 
-    const medals = ['👑', '🥈', '🥉', '4️⃣'];
+    const medals = [cvIcon('crown', 17), '🥈', '🥉', '4️⃣'];
     $('victory-podium').innerHTML = standings
       .map(
         (p, idx) => `
       <div class="podium-row ${idx === 0 ? 'first' : ''}">
         <span>${medals[idx]} <span style="color:${p.hex}">${p.name}</span></span>
         <span>
-          <span style="color:#ffe600">★ ${p.stars}</span> ·
-          <span style="color:#00e5ff">⚡ ${p.flux}</span> ·
-          <span style="color:var(--muted); font-size:11px;">(${p.stats.totalFluxEarned}⚡ total)</span>
+          <span style="color:#ffe600">${cvIcon('star', 14)} ${p.stars}</span> ·
+          <span style="color:#00e5ff">${cvIcon('flux', 14)} ${p.flux}</span> ·
+          <span style="color:var(--muted); font-size:11px;">(${p.stats.totalFluxEarned} total)</span>
         </span>
       </div>`
       )
@@ -2589,15 +2601,15 @@ function finishPartyCup() {
       `<div style="font-size:12px; color:#e2e8f0; line-height:1.5;">${cup.games.map((g, i) => `${i + 1}. ${g.icon} ${g.shortName}`).join(' · ')}</div>`;
   }
 
-  const medals = ['👑', '🥈', '🥉', '4️⃣'];
+  const medals = [cvIcon('crown', 17), '🥈', '🥉', '4️⃣'];
   $('victory-podium').innerHTML = finalStandings
     .map(
       (p, idx) => `
       <div class="podium-row ${idx === 0 ? 'first' : ''}">
         <span>${medals[idx]} <span style="color:${p.hex}">${p.name}</span></span>
         <span>
-          <span style="color:#ffe600">🏆 ${p.cupPts} Cup Pts</span> ·
-          <span style="color:#00e5ff">🥇 ${p.wins} Wins</span> ·
+          <span style="color:#ffe600">${cvIcon('trophy', 14)} ${p.cupPts} Cup Pts</span> ·
+          <span style="color:#00e5ff">${cvIcon('star', 14)} ${p.wins} Wins</span> ·
           <span style="color:var(--muted); font-size:11px;">(${p.rawPts} raw)</span>
         </span>
       </div>`
@@ -4562,6 +4574,13 @@ $('btn-install-pwa')?.addEventListener('click', async () => {
 
 // ==================== INITIALIZE APP ====================
 renderCareerUI();
+// Hydrate all static glowing SVG vector HUD & Title Screen icons!
+document.querySelectorAll('[data-cv-icon]').forEach((el) => {
+  const name = el.dataset.cvIcon;
+  const size = Number(el.dataset.cvSize || 16);
+  if (name) el.innerHTML = cvIcon(name, size);
+});
+
 renderResumeBanner();
 renderMutatorPicker();
 renderBoardPickers();
