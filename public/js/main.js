@@ -5,6 +5,7 @@ import { ArcadeMinigameController, MINIGAME_ROSTER, MULTI_ROUND_GAMES } from './
 import { TacticalMinimap } from './minimap.js';
 import { drawQRToCanvas } from './qrcode.js';
 import { ACHIEVEMENTS, BONUS_HERO_UNLOCKS, COSMETIC_AURAS, computeGamerscore, getMedalForScore, getRankTitle, isHeroUnlocked, loadProfile, purchaseHero, recordPartyCupResult, setEquippedAura, toggleFavoriteGame } from './profile.js';
+import { AFTER_DARK_MODES, getAfterDarkMeta, getSortedSessionStandings, loadAfterDarkMode, loadPartySession, pickAfterDarkPrompt, recordSessionMatch, recordSessionPenalty, resetPartySession, saveAfterDarkMode } from './afterDark.js';
 import { HOST_PERSONAS, sfx } from './audio.js';
 import { gamepad } from './gamepad.js';
 import { buildVictoryScorecardPayload, shareOrDownloadScorecard } from './scorecard.js';
@@ -433,6 +434,100 @@ $('btn-hs-vault')?.addEventListener('click', openHeroVault);
 $('btn-close-hero-vault')?.addEventListener('click', () => {
   sfx.click();
   $('hero-vault-modal')?.classList.add('hidden');
+});
+
+// ==================== 🍻 AFTER DARK & PARTY NIGHT SESSION BOARD ====================
+let afterDarkMode = loadAfterDarkMode();
+let lastAfterDarkAt = 0;
+
+function syncAfterDarkUI() {
+  const meta = getAfterDarkMeta(afterDarkMode);
+  const chip = $('btn-ws-afterdark');
+  if (chip) {
+    chip.textContent = meta.label;
+    chip.classList.toggle('is-active', afterDarkMode !== 'off');
+    chip.style.setProperty('--ad-color', meta.color);
+  }
+  const hudPill = $('hud-afterdark-pill');
+  if (hudPill) {
+    hudPill.classList.toggle('hidden', afterDarkMode === 'off');
+    hudPill.textContent = `🍻 ${meta.short}`;
+    hudPill.style.borderColor = meta.color;
+    hudPill.style.color = meta.color;
+  }
+}
+
+function renderSessionBoardModal() {
+  const s = loadPartySession();
+  const rows = getSortedSessionStandings(s);
+  if ($('session-match-count')) {
+    $('session-match-count').textContent = `${s.matches} MATCH${s.matches === 1 ? '' : 'ES'} TONIGHT`;
+  }
+  const mvp = rows[0] || null;
+  const victim = [...rows].sort((a, b) => b.penalties - a.penalties)[0] || null;
+  const awardsEl = $('session-awards-row');
+  if (awardsEl) {
+    awardsEl.innerHTML = `
+      <div class="session-award-pill">
+        <div class="session-award-lbl">👑 PARTY NIGHT MVP</div>
+        <div class="session-award-val" style="color:${mvp?.hex || 'var(--gold)'}">${mvp ? `${mvp.name} (${mvp.wins}W · ${mvp.stars}★)` : 'Play a match!'}</div>
+      </div>
+      <div class="session-award-pill">
+        <div class="session-award-lbl">🍻 HEAVYWEIGHT VICTIM</div>
+        <div class="session-award-val" style="color:#ff00c8">${victim && victim.penalties > 0 ? `${victim.name} (${victim.penalties} Penalties)` : 'None yet!'}</div>
+      </div>
+    `;
+  }
+  const listEl = $('session-standings-list');
+  if (listEl) {
+    if (rows.length === 0) {
+      listEl.innerHTML = `<div style="text-align:center; padding:18px 8px; color:var(--muted); font-size:12.5px;">No Party Night stats yet! Finish a match or turn on <strong>🔞 After Dark</strong> to track tonight’s legends &amp; victims.</div>`;
+    } else {
+      const medals = ['👑', '🥈', '🥉', '4️⃣'];
+      listEl.innerHTML = rows.map((r, i) => `
+        <div class="session-row" style="--sr-col:${r.hex || '#00e5ff'}">
+          <div class="session-row-name">${medals[i] || `#${i + 1}`} <span style="color:${r.hex || '#fff'}">${r.name}</span></div>
+          <div class="session-row-stats">
+            <span style="color:var(--gold);">🏆 ${r.wins}W</span>
+            <span style="color:var(--cyan);">★ ${r.stars}</span>
+            <span style="color:var(--emerald);">🎮 ${r.showdowns}</span>
+            <span style="color:#ff00c8;">🍻 ${r.penalties}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+  }
+}
+
+function openSessionBoard() {
+  sfx.click();
+  renderSessionBoardModal();
+  $('session-board-modal')?.classList.remove('hidden');
+}
+
+$('btn-ws-afterdark')?.addEventListener('click', () => {
+  const idx = AFTER_DARK_MODES.findIndex((m) => m.id === afterDarkMode);
+  const next = AFTER_DARK_MODES[(idx + 1) % AFTER_DARK_MODES.length];
+  afterDarkMode = saveAfterDarkMode(next.id);
+  sfx.click();
+  syncAfterDarkUI();
+  if (afterDarkMode !== 'off') {
+    uiCallbacks.showBanner(`🔞 AFTER DARK: ${next.short} MODE ARMED!`, next.color);
+  } else {
+    uiCallbacks.showBanner('AFTER DARK MODE OFF', '#8ea4cc');
+  }
+});
+$('hud-afterdark-pill')?.addEventListener('click', openSessionBoard);
+$('btn-victory-session')?.addEventListener('click', openSessionBoard);
+$('btn-close-session')?.addEventListener('click', () => {
+  sfx.click();
+  $('session-board-modal')?.classList.add('hidden');
+});
+$('btn-reset-session')?.addEventListener('click', () => {
+  sfx.click();
+  resetPartySession();
+  renderSessionBoardModal();
+  uiCallbacks.showBanner('🔄 PARTY NIGHT BOARD RESET!', '#ff00c8');
 });
 
 window.addEventListener('cv:achievements', (e) => {
@@ -1256,6 +1351,51 @@ const uiCallbacks = {
     }, 840);
   },
 
+  triggerAfterDark(eventType, payload = {}) {
+    if (eventType === 'match_end' && Array.isArray(payload.standings)) {
+      recordSessionMatch(payload.standings);
+    }
+    if (afterDarkMode === 'off') return;
+    const now = Date.now();
+    if (eventType !== 'match_end' && eventType !== 'showdown_last' && now - lastAfterDarkAt < 4500) return;
+
+    const prompt = pickAfterDarkPrompt(eventType, afterDarkMode, payload);
+    if (!prompt) return;
+    lastAfterDarkAt = now;
+
+    if (eventType === 'star') {
+      (engine.players || []).forEach((p) => {
+        if (payload.actor && p.id !== payload.actor.id) recordSessionPenalty(p.name, p.hex, 1);
+      });
+    } else if (prompt.victimName) {
+      recordSessionPenalty(prompt.victimName, prompt.victimHex, afterDarkMode === 'unhinged' ? 2 : 1);
+    }
+
+    const box = $('afterdark-callout');
+    if (box) {
+      const meta = getAfterDarkMeta(afterDarkMode);
+      box.style.setProperty('--ad-color', meta.color);
+      if ($('ad-kicker')) $('ad-kicker').textContent = `🔞 AFTER DARK · ${meta.short} · ${prompt.host.icon} ${prompt.host.name}`;
+      if ($('ad-target')) {
+        $('ad-target').textContent = prompt.targetName;
+        $('ad-target').style.color = prompt.victimHex || '#ffe600';
+      }
+      if ($('ad-action')) $('ad-action').textContent = `🍻 ${prompt.action}`;
+      if ($('ad-roast')) $('ad-roast').textContent = `"${prompt.roast}"`;
+      box.classList.remove('hidden');
+      box.style.animation = 'none';
+      void box.offsetWidth;
+      box.style.animation = '';
+      if (window._afterDarkTimer) clearTimeout(window._afterDarkTimer);
+      window._afterDarkTimer = setTimeout(() => {
+        box.classList.add('hidden');
+      }, eventType === 'match_end' ? 6200 : 4800);
+    }
+    if (eventType === 'star' || eventType === 'match_end') sfx.crowdCheer?.(0.85);
+    else sfx.crowdGasp?.(0.85);
+    uiCallbacks.log(`🔞 AFTER DARK [${prompt.targetName}]: ${prompt.action} — "${prompt.roast}"`, '#ff00c8');
+  },
+
   playChanceTime({ players, left, right, actionLabel, outcomeText }) {
     const modal = $('chance-time-modal');
     if (!modal) return Promise.resolve();
@@ -2056,6 +2196,8 @@ function enterGameUI(roomCode = null, wipeLabel = null, wipeAccent = null) {
   $('hero-stage-overlay')?.classList.add('hidden');
   $('mutators-modal')?.classList.add('hidden');
   $('hero-vault-modal')?.classList.add('hidden');
+  $('session-board-modal')?.classList.add('hidden');
+  $('afterdark-callout')?.classList.add('hidden');
   $('lobby-screen').classList.add('hidden');
   $('career-modal').classList.add('hidden');
   $('victory-modal').classList.add('hidden');
@@ -2408,6 +2550,7 @@ function syncWorldStageUI() {
   }
   const saved = loadSavedMatch();
   $('btn-ws-resume')?.classList.toggle('hidden', !saved);
+  syncAfterDarkUI();
 }
 
 function stepWorldCarousel(dir = 1) {
@@ -4641,6 +4784,10 @@ window.addEventListener('keydown', (e) => {
       $('hero-vault-modal').classList.add('hidden');
       return;
     }
+    if (!$('session-board-modal')?.classList.contains('hidden')) {
+      $('session-board-modal').classList.add('hidden');
+      return;
+    }
     if (!$('hero-stage-overlay')?.classList.contains('hidden')) {
       $('btn-hs-back-worlds')?.click();
       return;
@@ -5642,6 +5789,7 @@ renderArcadeRoster();
 renderLocalSetup();
 renderLegend();
 refreshLobbyPreview(selectedBoardId);
+syncAfterDarkUI();
 updateConsolePromptBar();
 
 // Auto-open Online Room tab & pre-fill code when arriving via ?join=XXXX invite link!

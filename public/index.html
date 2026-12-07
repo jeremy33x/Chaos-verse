@@ -98,6 +98,7 @@
             <button class="ws-chip" id="btn-ws-ai" title="Cycle AI Difficulty">🤖 Pro AI</button>
             <button class="ws-chip" id="btn-ws-reroll" title="Reroll Procedural Map Layout (VIEW)">🎲 Reroll</button>
             <button class="ws-chip" id="btn-ws-mutators" title="Toggle Chaos Rule Mutators">⚡ Rules</button>
+            <button class="ws-chip afterdark-chip" id="btn-ws-afterdark" title="Optional Adult Party / Drinking-Game Penalties &amp; MXC Dares">🔞 After Dark: OFF</button>
           </div>
           <button class="btn-primary stage-primary-cta" id="btn-ws-next-stage">SELECT HEROES ▶</button>
         </div>
@@ -493,6 +494,7 @@
             <div class="overdrive-pill hidden" id="hud-overdrive"><span data-cv-icon="flame" data-cv-size="14">⚡</span> 2× OVERDRIVE</div>
             <div class="star-indicator hidden" id="hud-ff-badge" style="border-color: var(--gold); color: var(--gold); background: rgba(255,230,0,0.16);">⏩ HOST FF</div>
             <div class="star-indicator hidden" id="hud-mutators-badge" style="border-color: #bd00ff; color: #e0aaff; background: rgba(189,0,255,0.16);"></div>
+            <button type="button" class="star-indicator hidden interactive afterdark-hud-pill" id="hud-afterdark-pill" title="Open Party Night Session Leaderboard">🍻 AFTER DARK</button>
             <div class="star-indicator hidden" id="hud-gamepad-badge" style="border-color: var(--emerald); color: var(--emerald); background: rgba(0,255,157,0.14);">🎮 XBOX PAD</div>
             <div class="star-indicator hidden" id="hud-turn-timer" style="border-color: var(--gold); color: var(--gold); background: rgba(255,230,0,0.16);">⏱️ 25s</div>
             <div class="star-indicator hidden" id="hud-room-badge" style="border-color: var(--cyan); color: var(--cyan); background: rgba(0,229,255,0.12);">ROOM</div>
@@ -1077,6 +1079,7 @@
           <button class="btn-primary" id="btn-play-again">Play Again</button>
           <button class="btn-secondary" id="btn-play-random-world" style="border-color:var(--gold); color:var(--gold);">🎲 Next World</button>
           <button class="btn-secondary" id="btn-share-scorecard" style="border-color:var(--cyan); color:var(--cyan);">📸 Share PNG</button>
+          <button class="btn-secondary" id="btn-victory-session" style="border-color:#ff00c8; color:#f0abfc;">🍻 Night Board</button>
           <button class="btn-secondary" id="btn-victory-lobby">Lobby</button>
         </div>
       </div>
@@ -1114,6 +1117,33 @@
 
     <!-- ==================== XBOX ACHIEVEMENT UNLOCKED TOAST RACK ==================== -->
     <div id="achievement-toast-rack" class="achievement-toast-rack" aria-live="polite"></div>
+
+    <!-- ==================== 🍻 MXC AFTER DARK PENALTY BROADCAST CALLOUT ==================== -->
+    <div id="afterdark-callout" class="afterdark-callout hidden" aria-live="assertive">
+      <div class="ad-kicker" id="ad-kicker">🔞 AFTER DARK · WILD · ⚡ KENNY CHAOS</div>
+      <div class="ad-target" id="ad-target">VOLT</div>
+      <div class="ad-action" id="ad-action">TAKE 2 SIPS!</div>
+      <div class="ad-roast" id="ad-roast">Stepped straight into a glowing hazard!</div>
+    </div>
+
+    <!-- ==================== 🍻 PARTY NIGHT SESSION LEADERBOARD MODAL ==================== -->
+    <div id="session-board-modal" class="modal-backdrop interactive hidden" style="z-index: 228;">
+      <div class="modal-box session-board-box">
+        <div class="vault-header-row">
+          <div>
+            <div class="vault-kicker" style="color:#ff00c8;">FRIDAY NIGHT SESSION STANDINGS</div>
+            <h2 style="margin: 2px 0 0; color: #f0abfc;">🍻 PARTY NIGHT BOARD</h2>
+          </div>
+          <div class="vault-count-pill" id="session-match-count" style="border-color:#ff00c8; color:#f0abfc;">0 MATCHES TONIGHT</div>
+        </div>
+        <div class="session-awards-row" id="session-awards-row"></div>
+        <div class="session-standings-list" id="session-standings-list"></div>
+        <div class="modal-actions" style="margin-top: 14px;">
+          <button class="btn-secondary" id="btn-reset-session" style="border-color:var(--crimson); color:#ff7b97;">🔄 Reset Night</button>
+          <button class="btn-primary" id="btn-close-session">✅ Back to Party</button>
+        </div>
+      </div>
+    </div>
 
     <!-- ==================== DYNAMIC CONSOLE BUTTON-PROMPT BAR ==================== -->
     <div id="console-prompt-bar" class="console-prompt-bar hidden" aria-hidden="true"></div>

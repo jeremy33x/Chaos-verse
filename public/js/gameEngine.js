@@ -2508,6 +2508,7 @@ export class GameEngine {
       this.scene.updateLeaderCrown?.(this.players);
       this.ui.showBanner(`★ ${player.name} CAPTURED A CHAOS STAR! ★`, '#ffe600');
       this.ui.log(`${player.name} claimed a Chaos Star for ${cost}⚡! (Total: ${player.stars} ★)`, '#ffe600');
+      this.ui.triggerAfterDark?.('star', { actor: player });
       this._maybeBotEmote(player, '🎉', 0.72);
 
       const nextStar = this._pickNextStarTile(oldStarTileId);
@@ -2693,6 +2694,7 @@ export class GameEngine {
       player.stats.trapsHit += 1;
       const armorTag = player.shape === 'titan' ? ' (🛡️ Fortified Hull)' : '';
       this.ui.showBanner(`💥 EMP MINE DETONATED! -${loss}⚡${armorTag}`, '#ff2a54');
+      this.ui.triggerAfterDark?.('mine', { victim: player });
       sfx.crowdGasp?.();
       this._maybeBotEmote(player, '💀', 0.8);
       this.ui.log(`${player.name} triggered ${owner?.name || 'an'} EMP Mine (-${loss}⚡${armorTag})!`, '#ff2a54');
@@ -2992,6 +2994,7 @@ export class GameEngine {
     this.scene.spawnConfetti3D?.(winner.tileId, 34);
     this.scene.spawnFloatingText(winner.tileId, `⚔️ WON +${stolen}⚡`, '#ffe600', winner.id);
     this.ui.log(`⚔️ ${winner.name} defeated ${loser.name} and claimed ${stolen}⚡!`, winner.hex);
+    this.ui.triggerAfterDark?.('duel', { winner, victim: loser });
     this.ui.renderState(this.getSnapshot());
     if (this.scene.playDuelOutcomeCutscene) {
       await this.scene.playDuelOutcomeCutscene(winner.id, loser.id, stolen, isOverdriveDuel, this.hostFastForward ? 3.2 : 1.0);
@@ -3165,6 +3168,7 @@ export class GameEngine {
           this.scene.triggerShake(0.45, 0.32);
           this.scene.spawnBurst(tile.id, 0xff2a54, 24);
           this.ui.log(`${player.name} hit a Hazard (-${loss}⚡${player.shape === 'titan' ? ' · 🛡️ Fortified Hull' : ''})!`, '#ff2a54');
+          this.ui.triggerAfterDark?.('hazard', { victim: player });
           await this.scene.playHazardHitCutscene?.(player.id, this.hostFastForward ? 3.2 : 1.0);
 
           // VOLCANO KEEP Quirk: Trap eruption showers +2⚡ Ember Sparks onto all rivals & builds Volcano Pressure!
@@ -4178,6 +4182,12 @@ export class GameEngine {
       this.ui.setCutsceneMode?.(false);
     }
     this.ui.showMinigameResults(ranking, teamSummary);
+    if (ranking.length >= 2) {
+      this.ui.triggerAfterDark?.('showdown_last', {
+        winner: ranking[0]?.player,
+        victim: ranking[ranking.length - 1]?.player
+      });
+    }
     this.ui.onOutcome?.({ kind: 'SHOWDOWN_WIN', winnerId: ranking[0].player.id, winnerName: ranking[0].player.name });
     this.ui.log(
       `Showdown Winner: ${ranking[0].player.name} (${ranking[0].score} pts, +${ranking[0].bonus}⚡)!`,
@@ -4338,5 +4348,10 @@ export class GameEngine {
     this._recordRoundSnapshot('★ Final');
     this.ui.renderState(this.getSnapshot());
     this.ui.showVictoryModal(standings, bonusAwards, careerResult, superlatives, teamStandings, this.roundTimeline);
+    this.ui.triggerAfterDark?.('match_end', {
+      standings,
+      winner: standings[0],
+      victim: standings[standings.length - 1]
+    });
   }
 }
