@@ -4165,25 +4165,25 @@ export class ChaosScene {
     const t = this.board.tiles[starTileId] || this.board.tiles[0];
     const hub = this.board.tiles[0] || { x: 0, y: 0, z: 0 };
     const wScale = this.board?.worldScale || 1.0;
-    const startDist = 36 * (0.6 + wScale * 0.4);
-    this.currentCamPos.set(-startDist * 0.45, 26 * (0.7 + wScale * 0.3), startDist);
+    const startDist = 42 * (0.62 + wScale * 0.38);
+    this.currentCamPos.set(-startDist * 0.58, 16 * (0.75 + wScale * 0.25), startDist * 1.05);
 
     const act1Dur = Math.round(durationMs * 0.52);
     const act2Dur = Math.max(700, durationMs - act1Dur);
 
-    // Act 1: 3D Host Pip swoops in over Crossroads Hub while all 4 heroes cheer!
+    // Act 1: Sweeping AAA Cinema Drone Flyover into Crossroads Hub while all 4 heroes cheer!
     this.showHostPipAt(new THREE.Vector3(hub.x, hub.y + 3.4, hub.z), 'hype', true);
     this.playerVisuals.forEach((pv) => {
       if (pv) pv.poseMode = 'celebrate';
     });
     this.cinematicFocus = {
-      pos: new THREE.Vector3(hub.x, hub.y + 2.1, hub.z),
+      pos: new THREE.Vector3(hub.x, hub.y + 2.2, hub.z),
       startTime: performance.now(),
       endTime: performance.now() + act1Dur,
-      startYaw: -0.75,
-      dist: 12.5,
-      height: 5.0,
-      orbitRange: 1.0
+      startYaw: -1.15,
+      dist: 15.5,
+      height: 7.2,
+      orbitRange: 1.45
     };
 
     // Act 2: Host Pip zips over to the First Golden Star descending from the sky!
@@ -4386,6 +4386,45 @@ export class ChaosScene {
     });
   }
 
+  _spawnFootstepDust(pos) {
+    if (!this.fxGroup || !pos) return;
+    if (!this._dustGeo) this._dustGeo = new THREE.SphereGeometry(0.18, 8, 6);
+    const count = 6;
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + Math.random() * 0.35;
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xf1f5f9,
+        transparent: true,
+        opacity: 0.62,
+        depthWrite: false
+      });
+      const puff = new THREE.Mesh(this._dustGeo, mat);
+      puff.position.set(pos.x + Math.cos(a) * 0.22, pos.y + 0.08, pos.z + Math.sin(a) * 0.22);
+      this.fxGroup.add(puff);
+      const vx = Math.cos(a) * (1.35 + Math.random() * 0.6);
+      const vz = Math.sin(a) * (1.35 + Math.random() * 0.6);
+      const vy = 0.45 + Math.random() * 0.35;
+      this.activeAnimations.push({
+        startTime: performance.now(),
+        duration: 340,
+        update: (t) => {
+          puff.position.set(
+            pos.x + Math.cos(a) * 0.22 + vx * t * 0.55,
+            pos.y + 0.08 + vy * t * 0.5,
+            pos.z + Math.sin(a) * 0.22 + vz * t * 0.55
+          );
+          const sc = 0.7 + t * 1.5;
+          puff.scale.setScalar(sc);
+          mat.opacity = 0.62 * (1 - t);
+        },
+        done: () => {
+          this.fxGroup.remove(puff);
+          mat.dispose();
+        }
+      });
+    }
+  }
+
   animatePlayerStep(playerIdx, fromTileId, toTileId, durationMs = 275) {
     const pv = this.playerVisuals[playerIdx];
     const dest = this.board.tiles[toTileId];
@@ -4418,9 +4457,23 @@ export class ChaosScene {
         },
         done: () => {
           pv.group.position.copy(endPos);
-          pv.chassis.scale.setScalar(1);
           pv.baseY = endPos.y;
           this.spawnBurst(toTileId, TILE_TYPES[dest.type].color, 9);
+          // Mario Party / Astro Bot 3D Footstep Dust Puff Ring + Elastic Squash-and-Rebound Landing!
+          this._spawnFootstepDust(endPos);
+          this.activeAnimations.push({
+            startTime: performance.now(),
+            duration: 185,
+            update: (p) => {
+              const sq = Math.sin(p * Math.PI) * (1 - p * 0.35);
+              const sy = 1 - sq * 0.24;
+              const sxz = 1 + sq * 0.19;
+              pv.chassis.scale.set(sxz, sy, sxz);
+            },
+            done: () => {
+              pv.chassis.scale.setScalar(1);
+            }
+          });
           // Tactile LEGO Party Tile Stomp-Bounce & Rim Flash!
           const tm = this.tileMeshes[toTileId];
           if (tm) {

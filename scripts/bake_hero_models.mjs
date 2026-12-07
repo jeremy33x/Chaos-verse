@@ -261,6 +261,37 @@ function buildHelmetHead(mats, variant = 'valkyrie') {
     brim.rotation.x = Math.PI / 2 - 0.18;
     brim.position.set(0, 0.14, -0.02);
     headGrp.add(cowl, brim);
+  } else if (variant === 'titan') {
+    // 🛡️ TITAN-GOLEM: Heavy Armored Reactor Visor Brow + Golden Horn Crest
+    const helmPlate = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.16, 0.34, 2, 0.05), mats.accent);
+    helmPlate.position.set(0, 0.28, 0.12);
+    const reactorGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), mats.gold);
+    reactorGem.position.set(0, 0.38, 0.18);
+    headGrp.add(helmPlate, reactorGem);
+  } else if (variant === 'astro') {
+    // 🦊 ASTRO-DASH: Twin Sculpted Fox-Ear Telemetry Antennae + Glowing Gold Tips
+    for (const s of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.38, 6), mats.accent);
+      ear.position.set(s * 0.22, 0.38, 0.02);
+      ear.rotation.z = -s * 0.28;
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), mats.gold);
+      tip.position.set(s * 0.27, 0.54, 0.02);
+      headGrp.add(ear, tip);
+    }
+  } else if (variant === 'jester') {
+    // 🃏 CHAOS-JESTER: Twin Swept Jester Horns with Golden Bells + Crown Trim!
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.055, 8, 20), mats.gold);
+    band.rotation.x = Math.PI / 2;
+    band.position.y = 0.22;
+    headGrp.add(band);
+    for (const s of [-1, 1]) {
+      const hornA = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.44, 8), mats.accent);
+      hornA.position.set(s * 0.26, 0.38, 0.0);
+      hornA.rotation.z = -s * 0.56;
+      const bell = new THREE.Mesh(new THREE.SphereGeometry(0.095, 12, 10), mats.gold);
+      bell.position.set(s * 0.44, 0.53, 0.02);
+      headGrp.add(hornA, bell);
+    }
   }
 
   return headGrp;
@@ -312,8 +343,8 @@ function buildHeroModel(shape, accentHex) {
   }
 
   const torsoGeo = createLatheTorso(
-    shape === 'sentinel' ? 0.35 : 0.3,
-    shape === 'sentinel' ? 0.42 : 0.36,
+    shape === 'sentinel' || shape === 'titan' ? 0.36 : 0.3,
+    shape === 'sentinel' || shape === 'titan' ? 0.44 : 0.36,
     0.27,
     0.64
   );
@@ -345,7 +376,7 @@ function buildHeroModel(shape, accentHex) {
 
   const { leftArm, rightArm, leftLeg, rightLeg } = buildArticulatedLimbs(
     mats,
-    shape === 'sentinel' ? 'heavy' : 'standard'
+    shape === 'sentinel' || shape === 'titan' ? 'heavy' : 'standard'
   );
   root.add(leftArm, rightArm, leftLeg, rightLeg);
 
@@ -385,6 +416,36 @@ function buildHeroModel(shape, accentHex) {
       cone.rotation.x = 0.22;
       wings.add(jet, cone);
     }
+  } else if (shape === 'titan') {
+    for (const s of [-1, 1]) {
+      const pauldron = new THREE.Mesh(new RoundedBoxGeometry(0.28, 0.32, 0.36, 2, 0.06), mats.accent);
+      pauldron.position.set(s * 0.48, 0.24, -0.04);
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.085, 0.44, 12), mats.gold);
+      barrel.rotation.x = Math.PI / 2;
+      barrel.position.set(s * 0.48, 0.36, 0.14);
+      wings.add(pauldron, barrel);
+    }
+  } else if (shape === 'astro') {
+    for (const s of [-1, 1]) {
+      const thr = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 0.52, 12), mats.white);
+      thr.position.set(s * 0.26, 0.06, -0.34);
+      thr.rotation.x = 0.28;
+      thr.rotation.z = -s * 0.16;
+      const nozzle = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), mats.accent);
+      nozzle.position.set(s * 0.28, -0.18, -0.44);
+      const fin = new THREE.Mesh(new RoundedBoxGeometry(0.36, 0.12, 0.06, 2, 0.025), mats.gold);
+      fin.position.set(s * 0.46, 0.14, -0.34);
+      fin.rotation.z = -s * 0.35;
+      wings.add(thr, nozzle, fin);
+    }
+  } else if (shape === 'jester') {
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.12, 0), k % 2 === 0 ? mats.accent : mats.gold);
+      gem.scale.set(0.8, 1.35, 0.8);
+      gem.position.set(Math.cos(a) * 0.48, 0.16, Math.sin(a) * 0.48);
+      wings.add(gem);
+    }
   } else {
     const cape = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.58, 0.08, 2, 0.03), mats.accent);
     cape.position.set(0, -0.05, -0.36);
@@ -406,7 +467,10 @@ const HEROES = [
   { id: 'sentinel', color: 0x00e5ff },
   { id: 'striker', color: 0xffe600 },
   { id: 'phantom', color: 0xbd00ff },
-  { id: 'classic_cube', color: 0x38bdf8 }
+  { id: 'classic_cube', color: 0x38bdf8 },
+  { id: 'titan', color: 0xff9f1c },
+  { id: 'astro', color: 0x00ff9d },
+  { id: 'jester', color: 0xff00c8 }
 ];
 
 const exporter = new GLTFExporter();

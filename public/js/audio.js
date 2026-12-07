@@ -199,16 +199,61 @@ class SoundEngine {
       comp.ratio.setValueAtTime(6, this.ctx.currentTime);
       comp.attack.setValueAtTime(0.004, this.ctx.currentTime);
       comp.release.setValueAtTime(0.14, this.ctx.currentTime);
+
+      // Warm Console Master EQ (gentle low-shelf warmth + air sparkle)
+      const warmLow = this.ctx.createBiquadFilter();
+      warmLow.type = 'lowshelf';
+      warmLow.frequency.setValueAtTime(110, this.ctx.currentTime);
+      warmLow.gain.setValueAtTime(3.2, this.ctx.currentTime);
+      warmLow.connect(comp);
       comp.connect(this.ctx.destination);
       this._compressor = comp;
+      this._masterEq = warmLow;
 
       this._musicBus = this.ctx.createGain();
       this._ambientBus = this.ctx.createGain();
       this._sfxBus = this.ctx.createGain();
 
-      this._musicBus.connect(comp);
-      this._ambientBus.connect(comp);
-      this._sfxBus.connect(comp);
+      this._musicBus.connect(warmLow);
+      this._ambientBus.connect(warmLow);
+      this._sfxBus.connect(warmLow);
+
+      // Lush Stereo Studio Hall Convolver Reverb Send (glues music & SFX into a console stadium mix!)
+      try {
+        const sr = this.ctx.sampleRate;
+        const irLen = Math.floor(sr * 1.25);
+        const irBuf = this.ctx.createBuffer(2, irLen, sr);
+        for (let ch = 0; ch < 2; ch++) {
+          const data = irBuf.getChannelData(ch);
+          let lp = 0;
+          for (let i = 0; i < irLen; i++) {
+            const decay = Math.pow(1 - i / irLen, 2.7);
+            const raw = (Math.random() * 2 - 1) * decay;
+            lp = lp * 0.62 + raw * 0.38;
+            data[i] = lp;
+          }
+        }
+        const conv = this.ctx.createConvolver();
+        conv.buffer = irBuf;
+        const revOut = this.ctx.createGain();
+        revOut.gain.setValueAtTime(0.24, this.ctx.currentTime);
+        conv.connect(revOut);
+        revOut.connect(warmLow);
+
+        const musicRevSend = this.ctx.createGain();
+        musicRevSend.gain.setValueAtTime(0.32, this.ctx.currentTime);
+        this._musicBus.connect(musicRevSend);
+        musicRevSend.connect(conv);
+
+        const sfxRevSend = this.ctx.createGain();
+        sfxRevSend.gain.setValueAtTime(0.22, this.ctx.currentTime);
+        this._sfxBus.connect(sfxRevSend);
+        sfxRevSend.connect(conv);
+        this._reverb = conv;
+      } catch {
+        this._reverb = null;
+      }
+
       this._applyBusGains(true);
     } catch {
       this._compressor = null;
@@ -523,103 +568,159 @@ class SoundEngine {
   }
 
   _kick(now, vol) {
+    const dest = this._getMusicDest();
+    // Punchy Sub-Sine Body Drop
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(125, now);
-    osc.frequency.exponentialRampToValueAtTime(36, now + 0.11);
-    gain.gain.setValueAtTime(vol, now);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+    osc.frequency.setValueAtTime(148, now);
+    osc.frequency.exponentialRampToValueAtTime(38, now + 0.11);
+    gain.gain.setValueAtTime(vol * 1.15, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
     osc.connect(gain);
-    gain.connect(this._getMusicDest());
+    gain.connect(dest);
     osc.start(now);
-    osc.stop(now + 0.13);
+    osc.stop(now + 0.16);
+
+    // Tactile Studio Beater Click Transient
+    const click = this.ctx.createOscillator();
+    const cGain = this.ctx.createGain();
+    click.type = 'triangle';
+    click.frequency.setValueAtTime(1650, now);
+    click.frequency.exponentialRampToValueAtTime(220, now + 0.018);
+    cGain.gain.setValueAtTime(vol * 0.32, now);
+    cGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.02);
+    click.connect(cGain);
+    cGain.connect(dest);
+    click.start(now);
+    click.stop(now + 0.025);
+  }
+
+  _noiseBurst(now, dur, filterType, freq, q, vol, dest) {
+    const buf = this._getPinkNoiseBuffer();
+    if (!buf) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const flt = this.ctx.createBiquadFilter();
+    flt.type = filterType;
+    flt.frequency.setValueAtTime(freq, now);
+    flt.Q.setValueAtTime(q, now);
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(vol, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    src.connect(flt);
+    flt.connect(gain);
+    gain.connect(dest);
+    src.start(now, Math.random() * 1.4);
+    src.stop(now + dur + 0.015);
   }
 
   _biomePerc(now, style, vol) {
+    const dest = this._getMusicDest();
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     if (style === 'tribal') {
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(175, now);
-      osc.frequency.exponentialRampToValueAtTime(72, now + 0.11);
+      osc.frequency.setValueAtTime(185, now);
+      osc.frequency.exponentialRampToValueAtTime(74, now + 0.12);
       gain.gain.setValueAtTime(vol * 1.35, now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
+      this._noiseBurst(now, 0.045, 'bandpass', 1400, 1.8, vol * 0.55, dest);
     } else if (style === 'wood') {
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(860, now);
-      osc.frequency.exponentialRampToValueAtTime(520, now + 0.045);
+      osc.frequency.setValueAtTime(880, now);
+      osc.frequency.exponentialRampToValueAtTime(510, now + 0.048);
       gain.gain.setValueAtTime(vol, now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+      this._noiseBurst(now, 0.032, 'bandpass', 2400, 2.2, vol * 0.45, dest);
     } else if (style === 'pop') {
       osc.type = 'sine';
       osc.frequency.setValueAtTime(420, now);
       osc.frequency.exponentialRampToValueAtTime(980, now + 0.05);
       gain.gain.setValueAtTime(vol * 0.9, now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+      this._noiseBurst(now, 0.065, 'bandpass', 2200, 1.4, vol * 0.72, dest);
     } else if (style === 'chime') {
       osc.type = 'sine';
       osc.frequency.setValueAtTime(2349.3, now);
-      gain.gain.setValueAtTime(vol * 0.45, now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+      gain.gain.setValueAtTime(vol * 0.48, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+      this._noiseBurst(now, 0.055, 'highpass', 4200, 1.0, vol * 0.45, dest);
     } else {
-      // Crisp synth/ghost snap
+      // Crisp studio acoustic snare/clap snap
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(340, now);
-      osc.frequency.exponentialRampToValueAtTime(130, now + 0.065);
+      osc.frequency.setValueAtTime(240, now);
+      osc.frequency.exponentialRampToValueAtTime(125, now + 0.06);
       gain.gain.setValueAtTime(vol * 0.85, now);
       gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+      this._noiseBurst(now, 0.095, 'bandpass', 1950, 1.1, vol * 0.95, dest);
     }
     osc.connect(gain);
-    gain.connect(this._getMusicDest());
+    gain.connect(dest);
     osc.start(now);
-    osc.stop(now + 0.15);
+    osc.stop(now + 0.17);
   }
 
   _hat(now, vol) {
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'square';
-    osc.frequency.setValueAtTime(6400 + Math.random() * 1400, now);
-    gain.gain.setValueAtTime(vol, now);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.03);
-    osc.connect(gain);
-    gain.connect(this._getMusicDest());
-    osc.start(now);
-    osc.stop(now + 0.035);
+    // Authentic studio filtered-noise closed hi-hat (zero 8-bit square beeps!)
+    this._noiseBurst(now, 0.038, 'highpass', 7600 + Math.random() * 1200, 0.9, vol * 1.45, this._getMusicDest());
   }
 
   _synthBass(now, freq, dur, vol) {
+    const dest = this._getMusicDest();
+    // Warm resonant lowpass bass + deep clean sub-sine foundation
     const osc = this.ctx.createOscillator();
+    const sub = this.ctx.createOscillator();
     const filter = this.ctx.createBiquadFilter();
     const gain = this.ctx.createGain();
     osc.type = this._bassWave || 'sawtooth';
     osc.frequency.setValueAtTime(freq, now);
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(freq, now);
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(this.musicMode === 'overdrive' ? 680 : 440, now);
-    filter.frequency.exponentialRampToValueAtTime(140, now + dur);
-    gain.gain.setValueAtTime(vol, now);
+    filter.Q.setValueAtTime(2.6, now);
+    filter.frequency.setValueAtTime(this.musicMode === 'overdrive' ? 760 : 520, now);
+    filter.frequency.exponentialRampToValueAtTime(135, now + dur);
+    gain.gain.setValueAtTime(vol * 0.92, now);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
     osc.connect(filter);
+    sub.connect(filter);
     filter.connect(gain);
-    gain.connect(this._getMusicDest());
+    gain.connect(dest);
     osc.start(now);
+    sub.start(now);
     osc.stop(now + dur + 0.02);
+    sub.stop(now + dur + 0.02);
   }
 
   _synthArp(now, freq, dur, vol) {
-    const osc = this.ctx.createOscillator();
+    // Lush Dual-Detuned Stereo PolySynth Pluck through Swept Resonant Lowpass Filter!
+    const dest = this._getMusicDest();
+    const oscA = this.ctx.createOscillator();
+    const oscB = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
     const gain = this.ctx.createGain();
-    osc.type = this._arpWave || 'triangle';
-    osc.frequency.setValueAtTime(freq, now);
-    const v = osc.type === 'sawtooth' ? vol * 0.52 : osc.type === 'square' ? vol * 0.45 : vol;
+    const wave = this._arpWave || 'triangle';
+    oscA.type = wave;
+    oscB.type = wave === 'square' ? 'triangle' : 'sine';
+    oscA.frequency.setValueAtTime(freq, now);
+    oscB.frequency.setValueAtTime(freq * 1.0045, now); // +7.8 cents lush studio chorus detune!
+    filter.type = 'lowpass';
+    filter.Q.setValueAtTime(1.8, now);
+    filter.frequency.setValueAtTime(Math.min(5200, freq * 5.2), now);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(480, freq * 1.6), now + dur);
+    const v = wave === 'sawtooth' ? vol * 0.56 : wave === 'square' ? vol * 0.48 : vol * 0.92;
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(v, now + 0.01);
+    gain.gain.linearRampToValueAtTime(v, now + 0.009);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
-    osc.connect(gain);
-    gain.connect(this._getMusicDest());
-    osc.start(now);
-    osc.stop(now + dur + 0.02);
+    oscA.connect(filter);
+    oscB.connect(filter);
+    filter.connect(gain);
+    gain.connect(dest);
+    oscA.start(now);
+    oscB.start(now);
+    oscA.stop(now + dur + 0.025);
+    oscB.stop(now + dur + 0.025);
   }
 
   _thereminWhisper(now, freq, dur, vol) {
@@ -903,7 +1004,10 @@ class SoundEngine {
   }
 
   click() {
-    this._tone(720, 0.055, 'triangle', 0.09, 0, 980);
+    // Crisp tactile Xbox UI glass/woodblock click
+    const ctx = this._ensureCtx();
+    if (ctx) this._noiseBurst(ctx.currentTime, 0.022, 'bandpass', 3200, 2.5, 0.08, this._getSfxDest());
+    this._tone(840, 0.045, 'sine', 0.075, 0, 1180);
   }
 
   emote(emoji = '') {
@@ -953,18 +1057,28 @@ class SoundEngine {
   }
 
   diceTick() {
-    this._tone(380 + Math.random() * 340, 0.04, 'square', 0.045);
+    // Tactile acrylic/wooden Mario-Party dice clatter transient!
+    const ctx = this._ensureCtx();
+    if (ctx) this._noiseBurst(ctx.currentTime, 0.028, 'bandpass', 2600 + Math.random() * 900, 2.2, 0.11, this._getSfxDest());
+    this._tone(520 + Math.random() * 260, 0.038, 'triangle', 0.06, 0, 340);
   }
 
   diceLand(val) {
-    const base = 360 + val * 42;
-    this._tone(base, 0.15, 'triangle', 0.13, 0, base * 1.25);
-    this._tone(base * 1.5, 0.2, 'sine', 0.1, 0.05);
+    // Punchy block-punch thump + bright resonant chime!
+    const ctx = this._ensureCtx();
+    if (ctx) this._noiseBurst(ctx.currentTime, 0.055, 'bandpass', 1750, 1.5, 0.13, this._getSfxDest());
+    this._tone(150, 0.11, 'sine', 0.14, 0, 52);
+    const base = 390 + val * 44;
+    this._tone(base, 0.16, 'triangle', 0.125, 0, base * 1.25);
+    this._tone(base * 1.5, 0.24, 'sine', 0.1, 0.045);
   }
 
   hop(stepIdx = 0) {
-    const pitch = 310 + (stepIdx % 6) * 44;
-    this._tone(pitch, 0.09, 'sine', 0.11, 0, pitch * 1.38);
+    // Soft bouncy footstep thump + melodic climb pop!
+    const ctx = this._ensureCtx();
+    if (ctx) this._noiseBurst(ctx.currentTime, 0.032, 'lowpass', 920, 1.0, 0.08, this._getSfxDest());
+    const pitch = 320 + (stepIdx % 6) * 44;
+    this._tone(pitch, 0.095, 'sine', 0.105, 0, pitch * 1.42);
   }
 
   coin() {
