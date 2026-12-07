@@ -358,6 +358,8 @@ export class ChaosScene {
     this.tollGateMeshes = new Map();
     this._duelRingGroup = null;
     this._duelRingTileId = null;
+    this._garageShowcase = null;
+    this._garageStageGroup = null;
     this.shockwaves = [];
     this.diceMeshes = [];
     this.diceMaterials = null;
@@ -5583,6 +5585,103 @@ export class ChaosScene {
     this.userPitch = 0.52;
     this.userZoom = 1;
     this.cinematicFocus = null;
+    this.clearHeroTurntable3D();
+  }
+
+  clearHeroTurntable3D() {
+    if (this._garageStageGroup) {
+      this._garageStageGroup.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+          else obj.material.dispose();
+        }
+      });
+      this.scene.remove(this._garageStageGroup);
+      this._garageStageGroup = null;
+    }
+    this._garageShowcase = null;
+  }
+
+  // 🎨 Live 3D Hero Garage Turntable (close-up spotlighted showcase on Chassis, Paint, Hat & Aura changes!)
+  showcaseHeroTurntable3D(playerIdx = 0, hexColor = '#00e5ff', durationMs = 5400) {
+    if (this.minigameActive || this.cameraMode !== 'menu') return;
+    const pv = this.playerVisuals?.[playerIdx];
+    if (!pv) return;
+
+    this.clearHeroTurntable3D();
+    const accentInt = new THREE.Color(hexColor || '#00e5ff').getHex();
+    const basePos = pv.group.position.clone();
+
+    // Sculpted Chrome Garage Pedestal + Counter-Rotating Neon Rings + Vertical Spotlight Beam
+    const stage = new THREE.Group();
+    stage.position.set(basePos.x, basePos.y - 0.14, basePos.z);
+
+    const disc = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.55, 1.72, 0.22, 32),
+      new THREE.MeshPhysicalMaterial({ color: 0x111936, metalness: 0.72, roughness: 0.22, clearcoat: 0.9 })
+    );
+    const ringOuter = new THREE.Mesh(
+      new THREE.TorusGeometry(1.62, 0.065, 10, 40),
+      new THREE.MeshBasicMaterial({ color: accentInt, transparent: true, opacity: 0.95 })
+    );
+    ringOuter.rotation.x = Math.PI / 2;
+    ringOuter.position.y = 0.13;
+
+    const ringInner = new THREE.Mesh(
+      new THREE.TorusGeometry(1.18, 0.045, 8, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72 })
+    );
+    ringInner.rotation.x = Math.PI / 2;
+    ringInner.position.y = 0.15;
+
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.1, 1.75, 7.5, 24, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: accentInt,
+        transparent: true,
+        opacity: 0.14,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      })
+    );
+    beam.position.y = 3.8;
+
+    stage.add(disc, ringOuter, ringInner, beam);
+    stage.userData = { ringOuter, ringInner, beam };
+    this.scene.add(stage);
+    this._garageStageGroup = stage;
+
+    // Celebratory 360° Hero Spin + Joy Hop + Color Burst!
+    const startY = pv.group.position.y;
+    const startRotY = pv.group.rotation.y;
+    pv.poseMode = 'celebrate';
+    this._spawnBurstAt(basePos.clone().add(new THREE.Vector3(0, 1.1, 0)), accentInt, 24);
+    this.spawn3DShockwave(basePos, hexColor || '#00e5ff');
+
+    this.activeAnimations.push({
+      startTime: performance.now(),
+      duration: 620,
+      update: (t) => {
+        const arc = Math.sin(t * Math.PI);
+        pv.group.position.y = startY + arc * 0.95;
+        pv.group.rotation.y = startRotY + t * Math.PI * 2;
+      },
+      done: () => {
+        pv.group.position.y = startY;
+        pv.group.rotation.y = startRotY;
+        pv.poseMode = 'idle';
+      }
+    });
+
+    const now = performance.now();
+    this._garageShowcase = {
+      playerIdx,
+      pos: basePos.clone(),
+      startTime: now,
+      endTime: now + durationMs,
+      startYaw: Math.atan2(this.currentCamPos.x - basePos.x, this.currentCamPos.z - basePos.z)
+    };
   }
 
   focusChaosTile(tileId, durationMs = 2400) {
@@ -7234,10 +7333,39 @@ export class ChaosScene {
       this.cinematicFocus = null;
       const camScale = this.board?.worldScale || 1.0;
       if (this.cameraMode === 'menu') {
-        const angle = elapsed * 0.16;
-        const rCam = 35 * (0.55 + camScale * 0.45);
-        desiredCam.set(Math.sin(angle) * rCam, 20.5 * (0.65 + camScale * 0.35) + Math.sin(elapsed * 0.4) * 2.5, Math.cos(angle) * rCam);
-        targetLook.set(0, 0.3, 0);
+        if (this._garageShowcase && now < this._garageShowcase.endTime) {
+          const gs = this._garageShowcase;
+          const pv = this.playerVisuals?.[gs.playerIdx];
+          const heroPos = pv ? pv.group.position : gs.pos;
+          const tSec = (now - gs.startTime) * 0.001;
+          const orbitYaw = gs.startYaw + tSec * 0.72;
+          const cDist = 6.2;
+          const cHeight = 2.35;
+          // Gently rotate the glowing turntable rings & pulse spotlight beam!
+          if (this._garageStageGroup?.userData) {
+            const { ringOuter, ringInner, beam } = this._garageStageGroup.userData;
+            if (ringOuter) ringOuter.rotation.z = tSec * 1.4;
+            if (ringInner) ringInner.rotation.z = -tSec * 2.1;
+            if (beam?.material) beam.material.opacity = 0.11 + Math.sin(tSec * 5) * 0.04;
+          }
+          // Shift camera look target slightly left in camera-right space on wide screens so the Hero sits cleanly in the open right viewport!
+          const isWide = typeof window !== 'undefined' && window.innerWidth > 900;
+          const rightX = Math.cos(orbitYaw);
+          const rightZ = -Math.sin(orbitYaw);
+          const sideShift = isWide ? -1.45 : 0;
+          targetLook.set(heroPos.x + rightX * sideShift, heroPos.y + 1.05, heroPos.z + rightZ * sideShift);
+          desiredCam.set(
+            targetLook.x + Math.sin(orbitYaw) * cDist,
+            heroPos.y + cHeight,
+            targetLook.z + Math.cos(orbitYaw) * cDist
+          );
+        } else {
+          if (this._garageShowcase) this.clearHeroTurntable3D();
+          const angle = elapsed * 0.16;
+          const rCam = 35 * (0.55 + camScale * 0.45);
+          desiredCam.set(Math.sin(angle) * rCam, 20.5 * (0.65 + camScale * 0.35) + Math.sin(elapsed * 0.4) * 2.5, Math.cos(angle) * rCam);
+          targetLook.set(0, 0.3, 0);
+        }
       } else if (this.cameraMode === 'overview') {
         const dist = 39 * (0.45 + camScale * 0.55) * this.userZoom;
         desiredCam.set(

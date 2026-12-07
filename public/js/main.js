@@ -212,6 +212,7 @@ function rerollPreviewSeed() {
 }
 
 function refreshLobbyPreview(boardId = selectedBoardId, boardSize = selectedBoardSize, seed = previewBoardSeed) {
+  scene.clearHeroTurntable3D?.();
   scene.loadBoard(boardId, boardSize, seed);
   const b = getBoard(boardId, boardSize, seed);
   sfx.setBiome(b.biome);
@@ -224,6 +225,22 @@ function refreshLobbyPreview(boardId = selectedBoardId, boardSize = selectedBoar
   }));
   scene.initPlayers(previewPlayers);
   scene.setStarTile(Math.min(b.tiles.length - 1, Math.floor(b.tiles.length / 3)), false);
+}
+
+// Fast zero-flicker 3D Hero rebuild + close-up Garage Turntable Spotlight!
+function refreshLobbyHeroesOnly(showcaseIdx = null) {
+  if (engine.phase !== 'IDLE') return;
+  const b = scene.board || getBoard(selectedBoardId, selectedBoardSize, previewBoardSeed);
+  const previewPlayers = localConfig.map((p, idx) => ({
+    ...p,
+    tileId: Math.min(b.tiles.length - 1, idx * Math.max(4, Math.floor(b.tiles.length / 5))),
+    hasShield: p.shape === 'sentinel',
+    auraId: idx === 0 ? profile.equippedAura : 'DEFAULT'
+  }));
+  scene.initPlayers(previewPlayers);
+  if (showcaseIdx !== null && localConfig[showcaseIdx]) {
+    scene.showcaseHeroTurntable3D?.(showcaseIdx, localConfig[showcaseIdx].hex || '#00e5ff', 5600);
+  }
 }
 
 // ==================== CAREER PROFILE UI ====================
@@ -268,10 +285,10 @@ function renderCareerUI() {
 
   $('career-aura-grid').querySelectorAll('.aura-card:not(:disabled)').forEach((btn) => {
     btn.addEventListener('click', () => {
-      sfx.click();
+      sfx.coin();
       profile = setEquippedAura(btn.dataset.auraId);
       renderCareerUI();
-      if (engine.phase === 'IDLE') refreshLobbyPreview(selectedBoardId);
+      if (engine.phase === 'IDLE') refreshLobbyHeroesOnly(0);
     });
   });
 
@@ -1654,29 +1671,29 @@ function renderLocalSetup() {
 
   list.querySelectorAll('.pilot-dot[data-color-idx]').forEach((dot) => {
     dot.addEventListener('click', () => {
-      sfx.click();
+      sfx.coin();
       const i = Number(dot.dataset.colorIdx);
       const curIdx = NEON_PAINTS.findIndex((p) => p.hex.toLowerCase() === localConfig[i].hex.toLowerCase());
       const next = NEON_PAINTS[(curIdx + 1) % NEON_PAINTS.length];
       localConfig[i].color = next.color;
       localConfig[i].hex = next.hex;
       renderLocalSetup();
-      refreshLobbyPreview(selectedBoardId);
+      refreshLobbyHeroesOnly(i);
     });
   });
 
   list.querySelectorAll('.hat-select').forEach((sel) => {
     sel.addEventListener('change', (e) => {
-      sfx.click();
+      sfx.coin();
       const i = Number(e.target.dataset.idx);
       localConfig[i].hat = e.target.value;
-      refreshLobbyPreview(selectedBoardId);
+      refreshLobbyHeroesOnly(i);
     });
   });
 
   list.querySelectorAll('.chassis-select:not(.hat-select)').forEach((sel) => {
     sel.addEventListener('change', (e) => {
-      sfx.click();
+      sfx.coin();
       const i = Number(e.target.dataset.idx);
       const chosenShape = e.target.value;
       const presetMatch = PLAYER_PRESETS.find((p) => p.shape === chosenShape);
@@ -1689,7 +1706,11 @@ function renderLocalSetup() {
       localConfig[i].ultIcon = template.ultIcon || '🧊';
       localConfig[i].ultDesc = template.ultDesc || '';
       renderLocalSetup();
-      refreshLobbyPreview(selectedBoardId);
+      refreshLobbyHeroesOnly(i);
+      uiCallbacks.showBanner(
+        `${chassisMatch?.label || chosenShape.toUpperCase()} · ${localConfig[i].ultIcon} ${localConfig[i].ultName}`,
+        localConfig[i].hex || '#00e5ff'
+      );
     });
   });
 
@@ -1811,6 +1832,7 @@ $('btn-guide-tiles')?.addEventListener('click', () => { sfx.click(); switchGuide
 $('btn-guide-controls')?.addEventListener('click', () => { sfx.click(); switchGuideTab('controls'); });
 
 function enterGameUI(roomCode = null) {
+  scene.clearHeroTurntable3D?.();
   $('title-screen')?.classList.add('hidden');
   $('lobby-screen').classList.add('hidden');
   $('career-modal').classList.add('hidden');
@@ -2119,6 +2141,7 @@ $('tab-online').addEventListener('click', () => switchLobbyTab('online'));
 $('tab-arcade').addEventListener('click', () => switchLobbyTab('arcade'));
 
 function launchPracticeMinigame(gameId) {
+  scene.clearHeroTurntable3D?.();
   sfx.click();
   sfx.setMusicMode('showdown');
   $('qr-modal')?.classList.add('hidden');
@@ -4503,9 +4526,9 @@ if (socket) {
           localConfig[cmd.slot].ultName = template.ultName || 'OVERCLOCK';
           localConfig[cmd.slot].ultIcon = template.ultIcon || '🧊';
           localConfig[cmd.slot].ultDesc = template.ultDesc || '';
-          sfx.click();
+          sfx.coin();
           renderLocalSetup();
-          refreshLobbyPreview(selectedBoardId, selectedBoardSize);
+          refreshLobbyHeroesOnly(cmd.slot);
           broadcastTvStateToPhones(engine.getSnapshot());
         }
         return;
@@ -4515,9 +4538,9 @@ if (socket) {
         if (match) {
           localConfig[cmd.slot].color = match.color;
           localConfig[cmd.slot].hex = match.hex;
-          sfx.click();
+          sfx.coin();
           renderLocalSetup();
-          refreshLobbyPreview(selectedBoardId, selectedBoardSize);
+          refreshLobbyHeroesOnly(cmd.slot);
           broadcastTvStateToPhones(engine.getSnapshot());
         }
         return;
@@ -4526,9 +4549,9 @@ if (socket) {
         const validHat = HAT_OPTIONS.some((h) => h.id === cmd.hat);
         if (validHat) {
           localConfig[cmd.slot].hat = cmd.hat;
-          sfx.click();
+          sfx.coin();
           renderLocalSetup();
-          refreshLobbyPreview(selectedBoardId, selectedBoardSize);
+          refreshLobbyHeroesOnly(cmd.slot);
           broadcastTvStateToPhones(engine.getSnapshot());
         }
         return;
