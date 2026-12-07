@@ -924,9 +924,40 @@ function renderVictoryRemote(pilots) {
 }
 
 // ==================== LIVE TV STATE UPDATES ====================
+let lastAfterDarkSeq = 0;
+let afterDarkHideTimer = null;
+
 function updateFromTvState(state) {
   tvState = state;
   const pilots = state?.players?.length ? state.players : DEFAULT_PILOTS;
+
+  // 🍻 Real-Time After Dark Phone Buzz & Flash Alert!
+  const ad = state?.afterDarkAlert;
+  if (ad && ad.seq && ad.seq !== lastAfterDarkSeq) {
+    lastAfterDarkSeq = ad.seq;
+    const me = role === 'controller' ? (pilots[mySlot] || pilots[0]) : null;
+    const isMeVictim = Boolean(
+      me &&
+      ((ad.victimName && String(ad.victimName).toUpperCase() === String(me.name || '').toUpperCase()) ||
+        (ad.eventType === 'star' && ad.actorName && String(ad.actorName).toUpperCase() !== String(me.name || '').toUpperCase()))
+    );
+    const box = $('mobile-afterdark-flash');
+    if (box) {
+      box.classList.toggle('is-me', isMeVictim);
+      if ($('mad-kicker')) {
+        $('mad-kicker').textContent = isMeVictim
+          ? `🚨 THAT’S YOU, ${me.name}! · ${ad.modeShort || 'AFTER DARK'}`
+          : `🔞 AFTER DARK · ${ad.targetName || 'PARTY'}`;
+      }
+      if ($('mad-action')) $('mad-action').textContent = `🍻 ${ad.action}`;
+      if ($('mad-roast')) $('mad-roast').textContent = `"${ad.roast}"`;
+      box.classList.remove('hidden');
+      if (afterDarkHideTimer) clearTimeout(afterDarkHideTimer);
+      afterDarkHideTimer = setTimeout(() => box.classList.add('hidden'), 5200);
+    }
+    if (isMeVictim) buzz([120, 60, 180, 60, 120]);
+    else buzz(45);
+  }
 
   if (role === 'controller') {
     const me = pilots[mySlot] || pilots[0];

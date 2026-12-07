@@ -4,7 +4,7 @@ import { clearSavedMatch, GameEngine, loadSavedMatch } from './gameEngine.js';
 import { ArcadeMinigameController, MINIGAME_ROSTER, MULTI_ROUND_GAMES } from './minigames.js';
 import { TacticalMinimap } from './minimap.js';
 import { drawQRToCanvas } from './qrcode.js';
-import { ACHIEVEMENTS, BONUS_HERO_UNLOCKS, COSMETIC_AURAS, computeGamerscore, getMedalForScore, getRankTitle, isHeroUnlocked, loadProfile, purchaseHero, recordPartyCupResult, setEquippedAura, toggleFavoriteGame } from './profile.js';
+import { ACHIEVEMENTS, BONUS_HERO_UNLOCKS, COSMETIC_AURAS, DICE_SKINS, computeGamerscore, getDiceSkinMeta, getMedalForScore, getRankTitle, isDiceSkinUnlocked, isHeroUnlocked, loadProfile, purchaseDiceSkin, purchaseHero, recordPartyCupResult, setEquippedAura, setEquippedDiceSkin, toggleFavoriteGame } from './profile.js';
 import { AFTER_DARK_MODES, getAfterDarkMeta, getSortedSessionStandings, loadAfterDarkMode, loadPartySession, pickAfterDarkPrompt, recordSessionMatch, recordSessionPenalty, resetPartySession, saveAfterDarkMode } from './afterDark.js';
 import { HOST_PERSONAS, sfx } from './audio.js';
 import { gamepad } from './gamepad.js';
@@ -319,10 +319,15 @@ function getUnlockedChassisOptions() {
   return CHASSIS_OPTIONS.filter((c) => isHeroUnlocked(profile, c.id));
 }
 
+let activeVaultTab = 'heroes';
+
 function syncVaultButtons() {
   const coins = profile?.chaosCoins || 0;
-  const locked = BONUS_HERO_UNLOCKS.filter((h) => !isHeroUnlocked(profile, h.id));
-  const affordable = locked.filter((h) => coins >= h.price).length;
+  const lockedHeroes = BONUS_HERO_UNLOCKS.filter((h) => !isHeroUnlocked(profile, h.id));
+  const lockedDice = DICE_SKINS.filter((d) => !isDiceSkinUnlocked(profile, d.id));
+  const affordable =
+    lockedHeroes.filter((h) => coins >= h.price).length +
+    lockedDice.filter((d) => coins >= d.price).length;
   const wsBtn = $('btn-ws-vault');
   const hsBtn = $('btn-hs-vault');
   if (wsBtn) {
@@ -360,12 +365,79 @@ function renderHeroVault() {
   profile = loadProfile();
   syncVaultButtons();
   const coins = profile.chaosCoins || 0;
-  const unlockedCount = CHASSIS_OPTIONS.filter((c) => isHeroUnlocked(profile, c.id)).length;
+  const unlockedHeroesCount = CHASSIS_OPTIONS.filter((c) => isHeroUnlocked(profile, c.id)).length;
+  const unlockedDiceCount = DICE_SKINS.filter((d) => isDiceSkinUnlocked(profile, d.id)).length;
   if ($('vault-coin-balance')) $('vault-coin-balance').textContent = `🪙 ${coins} COINS`;
-  if ($('vault-unlock-count')) $('vault-unlock-count').textContent = `${unlockedCount} / ${CHASSIS_OPTIONS.length} HEROES`;
+  if ($('vault-unlock-count')) {
+    $('vault-unlock-count').textContent =
+      activeVaultTab === 'dice'
+        ? `${unlockedDiceCount} / ${DICE_SKINS.length} DICE SKINS`
+        : `${unlockedHeroesCount} / ${CHASSIS_OPTIONS.length} HEROES`;
+  }
+  $('vault-tab-heroes')?.classList.toggle('active', activeVaultTab === 'heroes');
+  $('vault-tab-dice')?.classList.toggle('active', activeVaultTab === 'dice');
 
   const grid = $('hero-vault-grid');
   if (!grid) return;
+
+  if (activeVaultTab === 'dice') {
+    const equippedId = profile.equippedDiceSkin || 'CLASSIC';
+    grid.innerHTML = DICE_SKINS.map((d) => {
+      const unlocked = isDiceSkinUnlocked(profile, d.id);
+      const equipped = equippedId === d.id;
+      const canBuy = coins >= d.price;
+      const actionHtml = equipped
+        ? `<button type="button" class="vault-equip-btn" disabled style="opacity:0.85; cursor:default;">✅ EQUIPPED ON 3D BOARD</button>`
+        : unlocked
+        ? `<button type="button" class="vault-equip-btn" data-equip-dice="${d.id}">🎲 EQUIP 3D DICE SKIN</button>`
+        : `<button type="button" class="vault-buy-btn" data-buy-dice="${d.id}" ${canBuy ? '' : 'disabled'}>
+            ${canBuy ? `🪙 UNLOCK FOR ${d.price} COINS` : `🔒 NEED ${d.price - coins} MORE 🪙 (${d.price}🪙)`}
+          </button>`;
+      return `
+        <div class="vault-hero-card ${unlocked ? 'unlocked' : ''}" style="--vh-color:${d.border}">
+          <div class="vault-card-head">
+            <div class="vault-hero-name">${d.icon} ${d.name}</div>
+            <span class="vault-rarity-pill">${d.rarity}</span>
+          </div>
+          <div class="vault-hero-tagline">${d.tagline}</div>
+          <div class="vault-hero-kit" style="display:flex; align-items:center; gap:10px;">
+            <span style="display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; border-radius:8px; background:${d.bg}; border:2.5px solid ${d.border}; color:${d.pip}; font-family:var(--font-display); font-size:18px; box-shadow:0 0 14px ${d.border}66;">6</span>
+            <span>Transforms both the floating <strong>Ready-to-Punch 3D Dice Block</strong> &amp; <strong>Tumbling Roll Cutscene Die</strong>!</span>
+          </div>
+          <div class="vault-action-row">${actionHtml}</div>
+        </div>`;
+    }).join('');
+
+    grid.querySelectorAll('[data-buy-dice]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const res = purchaseDiceSkin(btn.dataset.buyDice);
+        if (!res.ok) {
+          sfx.trap?.();
+          uiCallbacks.showBanner(`🔒 ${res.reason}`, '#ff2a54');
+          return;
+        }
+        profile = res.profile;
+        scene.setDiceSkin?.(res.skin);
+        sfx.bankJackpot?.();
+        sfx.achievementUnlock?.();
+        renderHeroVault();
+        queueAchievementToasts({ auras: [{ icon: res.skin.icon, name: `3D DIE: ${res.skin.name}`, unlockText: 'Equipped on the 3D Board!' }] });
+      });
+    });
+
+    grid.querySelectorAll('[data-equip-dice]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        profile = setEquippedDiceSkin(btn.dataset.equipDice);
+        const skin = getDiceSkinMeta(profile.equippedDiceSkin);
+        scene.setDiceSkin?.(skin);
+        sfx.diceLand?.(6);
+        renderHeroVault();
+        uiCallbacks.showBanner(`${skin.icon} ${skin.name.toUpperCase()} DIE EQUIPPED!`, skin.border);
+      });
+    });
+    return;
+  }
+
   grid.innerHTML = BONUS_HERO_UNLOCKS.map((h) => {
     const meta = CHASSIS_OPTIONS.find((c) => c.id === h.id) || {};
     const unlocked = isHeroUnlocked(profile, h.id);
@@ -431,6 +503,16 @@ function openHeroVault() {
 
 $('btn-ws-vault')?.addEventListener('click', openHeroVault);
 $('btn-hs-vault')?.addEventListener('click', openHeroVault);
+$('vault-tab-heroes')?.addEventListener('click', () => {
+  sfx.click();
+  activeVaultTab = 'heroes';
+  renderHeroVault();
+});
+$('vault-tab-dice')?.addEventListener('click', () => {
+  sfx.click();
+  activeVaultTab = 'dice';
+  renderHeroVault();
+});
 $('btn-close-hero-vault')?.addEventListener('click', () => {
   sfx.click();
   $('hero-vault-modal')?.classList.add('hidden');
@@ -439,6 +521,8 @@ $('btn-close-hero-vault')?.addEventListener('click', () => {
 // ==================== 🍻 AFTER DARK & PARTY NIGHT SESSION BOARD ====================
 let afterDarkMode = loadAfterDarkMode();
 let lastAfterDarkAt = 0;
+let afterDarkPhoneSeq = 0;
+let latestAfterDarkAlert = null;
 
 function syncAfterDarkUI() {
   const meta = getAfterDarkMeta(afterDarkMode);
@@ -1393,6 +1477,17 @@ const uiCallbacks = {
     }
     if (eventType === 'star' || eventType === 'match_end') sfx.crowdCheer?.(0.85);
     else sfx.crowdGasp?.(0.85);
+    latestAfterDarkAlert = {
+      seq: ++afterDarkPhoneSeq,
+      eventType,
+      modeShort: getAfterDarkMeta(afterDarkMode).short,
+      targetName: prompt.targetName,
+      victimName: prompt.victimName,
+      actorName: payload.actor?.name || null,
+      action: prompt.action,
+      roast: prompt.roast
+    };
+    broadcastTvStateToPhones(engine.getSnapshot());
     uiCallbacks.log(`🔞 AFTER DARK [${prompt.targetName}]: ${prompt.action} — "${prompt.roast}"`, '#ff00c8');
   },
 
@@ -5202,6 +5297,7 @@ function broadcastTvStateToPhones(state) {
     audioMuted: Boolean(sfx.muted),
     worldEventBadge: state.worldEventBadge || '',
     worldEventColor: state.worldEventColor || '#00e5ff',
+    afterDarkAlert: latestAfterDarkAlert,
     overdriveActive: Boolean(state.overdriveActive),
     homestretchTwist: state.homestretchTwist || null,
     starCost: state.starCostBase,
@@ -5226,7 +5322,7 @@ function broadcastTvStateToPhones(state) {
           mutators: { ...localMutators },
           boards: BOARD_LIST.map((b) => ({ id: b.id, shortName: b.shortName || b.name, accent: b.accent })),
           mutatorMeta: RULE_MUTATORS.map((m) => ({ id: m.id, icon: m.icon, name: m.name })),
-          chassisOptions: CHASSIS_OPTIONS.map((c) => ({ id: c.id, label: c.label })),
+          chassisOptions: getUnlockedChassisOptions().map((c) => ({ id: c.id, label: c.label })),
           hatOptions: HAT_OPTIONS.map((h) => ({ id: h.id, label: h.label })),
           paints: NEON_PAINTS.map((p) => p.hex),
           minigames: MINIGAME_ROSTER.map((g) => ({ id: g.id, icon: g.icon, shortName: g.shortName, color: g.color })),
@@ -5788,9 +5884,28 @@ renderBoardPickers();
 renderArcadeRoster();
 renderLocalSetup();
 renderLegend();
+scene.setDiceSkin?.(getDiceSkinMeta(profile.equippedDiceSkin || 'CLASSIC'));
 refreshLobbyPreview(selectedBoardId);
 syncAfterDarkUI();
 updateConsolePromptBar();
+
+// 🎬 Live Arcade Attract Mode on Title Screen: cycles scenic 3D worlds & celebrating heroes until player enters!
+let _attractIdx = 0;
+setInterval(() => {
+  if (engine.phase !== 'IDLE') return;
+  if ($('title-screen')?.classList.contains('hidden')) return;
+  if (minigameUI.active) return;
+  _attractIdx = (_attractIdx + 1) % BOARD_LIST.length;
+  const nextBoard = BOARD_LIST[_attractIdx];
+  if (!nextBoard) return;
+  selectedBoardId = nextBoard.id;
+  refreshLobbyPreview(nextBoard.id, 'standard', previewBoardSeed);
+  scene.playerVisuals?.forEach((pv, i) => {
+    if (pv) pv.poseMode = i % 2 === 0 ? 'celebrate' : 'idle';
+  });
+  const starT = scene.board?.tiles?.[Math.min(scene.board.tiles.length - 1, 6)];
+  if (starT) scene.spawnConfetti3D?.({ x: starT.x, y: starT.y + 3.2, z: starT.z }, 22);
+}, 11000);
 
 // Auto-open Online Room tab & pre-fill code when arriving via ?join=XXXX invite link!
 (() => {

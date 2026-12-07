@@ -157,6 +157,123 @@ export const BONUS_HERO_UNLOCKS = [
   }
 ];
 
+export const DICE_SKINS = [
+  {
+    id: 'CLASSIC',
+    name: 'Cyber Neon',
+    icon: '💠',
+    rarity: 'CORE',
+    price: 0,
+    bg: '#0d142c',
+    border: '#00e5ff',
+    pip: '#ffffff',
+    edge: 0x00e5ff,
+    tagline: 'Standard tournament holo-die with electric cyan rim.'
+  },
+  {
+    id: 'GOLD_24K',
+    name: '24K Solid Gold',
+    icon: '👑',
+    rarity: 'EPIC',
+    price: 200,
+    bg: '#422006',
+    border: '#facc15',
+    pip: '#fef08a',
+    edge: 0xffe600,
+    tagline: 'Polished championship bullion die forged for high-rollers.'
+  },
+  {
+    id: 'MAGMA_CORE',
+    name: 'Molten Magma',
+    icon: '🌋',
+    rarity: 'EPIC',
+    price: 250,
+    bg: '#230905',
+    border: '#ff5500',
+    pip: '#ffdd55',
+    edge: 0xff5500,
+    tagline: 'Cracked obsidian casing glowing with incandescent magma pips.'
+  },
+  {
+    id: 'DIAMOND_ICE',
+    name: 'Diamond Frost',
+    icon: '💎',
+    rarity: 'LEGENDARY',
+    price: 300,
+    bg: '#082f49',
+    border: '#7dd3fc',
+    pip: '#f0f9ff',
+    edge: 0x38bdf8,
+    tagline: 'Sub-zero glacial crystal die radiating crisp ice shimmer.'
+  },
+  {
+    id: 'CYBER_HOLO',
+    name: 'Neon Synthwave',
+    icon: '🟣',
+    rarity: 'LEGENDARY',
+    price: 350,
+    bg: '#1e0b36',
+    border: '#ff00c8',
+    pip: '#00f5ff',
+    edge: 0xff00c8,
+    tagline: 'Ultraviolet arcade die pulsed with magenta & cyan plasma.'
+  },
+  {
+    id: 'HAUNTED_SKULL',
+    name: 'Phantom Emerald',
+    icon: '💀',
+    rarity: 'MYTHIC',
+    price: 400,
+    bg: '#120822',
+    border: '#4ade80',
+    pip: '#bbf7d0',
+    edge: 0x4ade80,
+    tagline: 'Cursed haunted-manor die steeped in spectral emerald mist.'
+  }
+];
+
+const DICE_SKIN_MAP = new Map(DICE_SKINS.map((d) => [d.id, d]));
+
+export function getDiceSkinMeta(skinId) {
+  return DICE_SKIN_MAP.get(skinId) || DICE_SKINS[0];
+}
+
+export function isDiceSkinUnlocked(profile, skinId) {
+  const meta = DICE_SKIN_MAP.get(skinId);
+  if (!meta || meta.price <= 0) return true;
+  return Array.isArray(profile?.unlockedDiceSkins) && profile.unlockedDiceSkins.includes(skinId);
+}
+
+export function purchaseDiceSkin(skinId) {
+  const meta = DICE_SKIN_MAP.get(skinId);
+  if (!meta) return { ok: false, reason: 'Unknown dice skin' };
+  const profile = loadProfile();
+  if (isDiceSkinUnlocked(profile, skinId)) {
+    profile.equippedDiceSkin = skinId;
+    saveProfile(profile);
+    return { ok: true, alreadyUnlocked: true, profile, skin: meta };
+  }
+  const balance = profile.chaosCoins || 0;
+  if (balance < meta.price) {
+    return { ok: false, reason: `Need ${meta.price - balance} more Chaos Coins`, profile, skin: meta };
+  }
+  profile.chaosCoins = balance - meta.price;
+  if (!Array.isArray(profile.unlockedDiceSkins)) profile.unlockedDiceSkins = ['CLASSIC'];
+  profile.unlockedDiceSkins.push(skinId);
+  profile.equippedDiceSkin = skinId;
+  saveProfile(profile);
+  return { ok: true, profile, skin: meta };
+}
+
+export function setEquippedDiceSkin(skinId) {
+  const profile = loadProfile();
+  if (isDiceSkinUnlocked(profile, skinId)) {
+    profile.equippedDiceSkin = skinId;
+    saveProfile(profile);
+  }
+  return profile;
+}
+
 const BONUS_HERO_MAP = new Map(BONUS_HERO_UNLOCKS.map((h) => [h.id, h]));
 
 export function isHeroUnlocked(profile, heroId) {
@@ -208,6 +325,8 @@ function defaultProfile() {
     chaosCoins: 150,
     coinsRetroGranted: true,
     unlockedHeroes: [],
+    unlockedDiceSkins: ['CLASSIC'],
+    equippedDiceSkin: 'CLASSIC',
     equippedAura: 'DEFAULT',
     arcadeBest: {},
     favoriteGames: [],

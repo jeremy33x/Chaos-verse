@@ -50,20 +50,35 @@ function createTileLabelTexture(text, hexColor, bgHex = '#0d1226') {
   return tex;
 }
 
-function createDiceFaceTexture(value, accentHex = '#00e5ff') {
+function createDiceFaceTexture(value, accentHex = '#00e5ff', skin = null) {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 256;
   const ctx = canvas.getContext('2d');
 
-  ctx.fillStyle = '#0d142c';
+  const bgHex = skin?.bg || '#0d142c';
+  const borderHex = skin?.border || accentHex;
+  const pipHex = skin?.pip || '#ffffff';
+
+  const grad = ctx.createRadialGradient(128, 128, 22, 128, 128, 165);
+  grad.addColorStop(0, bgHex);
+  grad.addColorStop(1, '#050814');
+  ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 256, 256);
 
-  ctx.strokeStyle = accentHex;
+  ctx.strokeStyle = borderHex;
   ctx.lineWidth = 16;
-  ctx.shadowColor = accentHex;
+  ctx.shadowColor = borderHex;
   ctx.shadowBlur = 20;
   ctx.strokeRect(14, 14, 228, 228);
+
+  // Subtle metallic corner accents
+  ctx.fillStyle = borderHex;
+  for (const [cx, cy] of [[28, 28], [228, 28], [28, 228], [228, 228]]) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   const pipMap = {
     1: [[0.5, 0.5]],
@@ -74,8 +89,8 @@ function createDiceFaceTexture(value, accentHex = '#00e5ff') {
     6: [[0.28, 0.24], [0.72, 0.24], [0.28, 0.5], [0.72, 0.5], [0.28, 0.76], [0.72, 0.76]]
   };
 
-  ctx.fillStyle = '#ffffff';
-  ctx.shadowColor = accentHex;
+  ctx.fillStyle = pipHex;
+  ctx.shadowColor = borderHex;
   ctx.shadowBlur = 22;
   (pipMap[value] || pipMap[1]).forEach(([px, py]) => {
     ctx.beginPath();
@@ -3573,6 +3588,8 @@ export class ChaosScene {
   }
 
   _initDiceMaterials() {
+    this._diceSkin = null;
+    this.diceEdgeColor = 0xffe600;
     this.diceMaterials = [1, 2, 3, 4, 5, 6].map(
       (n) => new THREE.MeshBasicMaterial({ map: createDiceFaceTexture(n, '#00e5ff') })
     );
@@ -3581,8 +3598,9 @@ export class ChaosScene {
       const m = new THREE.Mesh(new THREE.BoxGeometry(1.08, 1.08, 1.08), this.diceMaterials);
       const wire = new THREE.LineSegments(
         new THREE.EdgesGeometry(new THREE.BoxGeometry(1.14, 1.14, 1.14)),
-        new THREE.LineBasicMaterial({ color: 0xffe600 })
+        new THREE.LineBasicMaterial({ color: this.diceEdgeColor })
       );
+      wire.name = 'diceWire';
       m.add(wire);
       return m;
     };
@@ -3601,6 +3619,26 @@ export class ChaosScene {
     this.stepBadgeSprite = null;
     this.stepBadgePlayerIdx = null;
     this.stepBadgeLastVal = null;
+  }
+
+  setDiceSkin(skinSpec) {
+    if (!skinSpec || !this.diceMaterials) return;
+    this._diceSkin = skinSpec;
+    this.diceEdgeColor = skinSpec.edge || 0xffe600;
+    const oldMats = this.diceMaterials;
+    this.diceMaterials = [1, 2, 3, 4, 5, 6].map(
+      (n) => new THREE.MeshBasicMaterial({ map: createDiceFaceTexture(n, skinSpec.border || '#00e5ff', skinSpec) })
+    );
+    [this.readyDiceA, this.readyDiceB].forEach((m) => {
+      if (!m) return;
+      m.material = this.diceMaterials;
+      const wire = m.getObjectByName('diceWire');
+      if (wire?.material) wire.material.color.setHex(this.diceEdgeColor);
+    });
+    oldMats.forEach((m) => {
+      m.map?.dispose?.();
+      m.dispose?.();
+    });
   }
 
   setWaitingDice(playerIdx, show = true, isDual = false) {
@@ -3703,7 +3741,7 @@ export class ChaosScene {
       const cube = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1.25, 1.25), this.diceMaterials);
       const wire = new THREE.LineSegments(
         new THREE.EdgesGeometry(new THREE.BoxGeometry(1.29, 1.29, 1.29)),
-        new THREE.LineBasicMaterial({ color: count >= 3 ? 0x00ffea : count === 2 ? 0xffe600 : 0x00e5ff })
+        new THREE.LineBasicMaterial({ color: this._diceSkin && this._diceSkin.id !== 'CLASSIC' ? this.diceEdgeColor : count >= 3 ? 0x00ffea : count === 2 ? 0xffe600 : 0x00e5ff })
       );
       cube.add(wire);
       cube.position.set(anchor.x + offsetX, anchor.y + 3.2, anchor.z);
