@@ -332,6 +332,120 @@ export function getPBRTextures(kind, opts = {}) {
       ctx.stroke();
     });
     ctx.setLineDash([]);
+  } else if (kind === 'sand') {
+    // Warm sunlit tropical beach sand with wind-swept dune ripples & shell speckles
+    ctx.fillStyle = '#f3d48d';
+    ctx.fillRect(0, 0, 512, 512);
+    for (let y = 0; y < 512; y += 6) {
+      const wave = Math.sin((y / 512) * Math.PI * 12) * 14;
+      ctx.fillStyle = y % 12 === 0 ? 'rgba(255, 248, 220, 0.24)' : 'rgba(180, 128, 56, 0.16)';
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      for (let x = 0; x <= 512; x += 32) {
+        ctx.lineTo(x, y + Math.sin((x + wave) * 0.04) * 5);
+      }
+      ctx.lineTo(512, y + 6);
+      ctx.lineTo(0, y + 6);
+      ctx.closePath();
+      ctx.fill();
+
+      btx.fillStyle = y % 12 === 0 ? '#a8a8a8' : '#646464';
+      btx.fillRect(0, y, 512, 4);
+    }
+    addSurfaceGrain(ctx, 512, 512, 0.1, 4);
+    addSurfaceGrain(btx, 512, 512, 0.22, 4);
+  } else if (kind === 'marble') {
+    // Gleaming Sky Temple ivory marble slabs with delicate golden veining
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 22; i++) {
+      ctx.strokeStyle = i % 3 === 0 ? 'rgba(234, 179, 8, 0.22)' : 'rgba(148, 163, 184, 0.2)';
+      ctx.lineWidth = 1.5 + hash2(i, 9) * 3.5;
+      ctx.beginPath();
+      let vx = hash2(i, 1) * 512;
+      let vy = hash2(i, 2) * 512;
+      ctx.moveTo(vx, vy);
+      for (let s = 0; s < 6; s++) {
+        vx += (hash2(i * 10 + s, 3) - 0.35) * 90;
+        vy += (hash2(i * 10 + s, 4) - 0.35) * 90;
+        ctx.lineTo(vx, vy);
+      }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(202, 138, 4, 0.32)';
+    ctx.lineWidth = 4;
+    btx.strokeStyle = '#383838';
+    btx.lineWidth = 5;
+    for (let g = 0; g < 512; g += 128) {
+      ctx.strokeRect(g, 0, 128, 512);
+      ctx.strokeRect(0, g, 512, 128);
+      btx.strokeRect(g, 0, 128, 512);
+      btx.strokeRect(0, g, 512, 128);
+    }
+  } else if (kind === 'cobble') {
+    // Weathered Gothic Haunted Manor stone blocks with mossy grout
+    ctx.fillStyle = '#1f1830';
+    ctx.fillRect(0, 0, 512, 512);
+    btx.fillStyle = '#282828';
+    btx.fillRect(0, 0, 512, 512);
+    const rows = 8;
+    const rh = 512 / rows;
+    for (let r = 0; r < rows; r++) {
+      const off = (r % 2) * 44;
+      for (let c = -1; c < 7; c++) {
+        const x = c * 88 + off;
+        const y = r * rh;
+        const shade = Math.floor(42 + hash2(r, c + 5) * 26);
+        ctx.fillStyle = `rgb(${shade}, ${shade - 8}, ${shade + 22})`;
+        ctx.fillRect(x + 3, y + 3, 82, rh - 6);
+        btx.fillStyle = `rgb(${150 + (shade % 40)}, ${150 + (shade % 40)}, ${150 + (shade % 40)})`;
+        btx.fillRect(x + 4, y + 4, 80, rh - 8);
+      }
+    }
+    addSurfaceGrain(ctx, 512, 512, 0.09, 4);
+  } else if (kind === 'candy_glaze') {
+    // Glossy waffle-cone & pastel frosting with rainbow sprinkles!
+    ctx.fillStyle = '#fbcfe8';
+    ctx.fillRect(0, 0, 512, 512);
+    ctx.strokeStyle = 'rgba(244, 114, 182, 0.35)';
+    ctx.lineWidth = 6;
+    btx.strokeStyle = '#505050';
+    btx.lineWidth = 6;
+    for (let i = -512; i < 1024; i += 48) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 512, 512); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(i + 512, 0); ctx.lineTo(i, 512); ctx.stroke();
+      btx.beginPath(); btx.moveTo(i, 0); btx.lineTo(i + 512, 512); btx.stroke();
+      btx.beginPath(); btx.moveTo(i + 512, 0); btx.lineTo(i, 512); btx.stroke();
+    }
+    const sprCols = ['#ff2a54', '#00e5ff', '#ffe600', '#00ff9d', '#ffffff'];
+    for (let s = 0; s < 160; s++) {
+      const sx = hash2(s, 11) * 512;
+      const sy = hash2(s, 12) * 512;
+      const ang = hash2(s, 13) * Math.PI;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(ang);
+      ctx.fillStyle = sprCols[s % sprCols.length];
+      ctx.fillRect(-7, -2.5, 14, 5);
+      ctx.restore();
+    }
+  } else if (kind === 'cyber_panel') {
+    // Brushed sci-fi metal plates with crisp bevel seams & glowing micro-LEDs
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, 512, 512);
+    ctx.strokeStyle = 'rgba(0, 229, 255, 0.32)';
+    ctx.lineWidth = 3;
+    btx.strokeStyle = '#202020';
+    btx.lineWidth = 5;
+    for (let y = 0; y < 512; y += 128) {
+      for (let x = 0; x < 512; x += 128) {
+        ctx.fillStyle = (x + y) % 256 === 0 ? '#111d38' : '#0c152b';
+        ctx.fillRect(x + 3, y + 3, 122, 122);
+        ctx.strokeRect(x + 3, y + 3, 122, 122);
+        btx.strokeRect(x + 2, y + 2, 124, 124);
+      }
+    }
+    addSurfaceGrain(ctx, 512, 512, 0.05, 4);
   } else {
     // LEGO Party / Nintendo Toybox Glossy Beveled Tile Deck with Subtle Embossed Stud Rings!
     const cA = opts.colA || '#f1f5f9';

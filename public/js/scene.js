@@ -1110,6 +1110,16 @@ export class ChaosScene {
     if (!landmasses.length) return;
     const floorY = -4.2;
 
+    // Pre-fetch cached PBR Diffuse + Bump textures so every island, mountain, cliff & deck has rich surface detail!
+    const sandTex = biome === 'tropical' ? getPBRTextures('sand', { repeat: 2 }) : null;
+    const grassTex = biome === 'tropical' ? getPBRTextures('grass', { repeat: 2 }) : null;
+    const iceTex = biome === 'frost' ? getPBRTextures('ice', { repeat: 2 }) : null;
+    const volcTex = biome === 'volcano' ? getPBRTextures('volcano', { repeat: 2 }) : null;
+    const marbleTex = biome === 'sky' ? getPBRTextures('marble', { repeat: 2 }) : null;
+    const cobbleTex = biome === 'haunted' ? getPBRTextures('cobble', { repeat: 2 }) : null;
+    const candyTex = biome === 'candy' ? getPBRTextures('candy_glaze', { repeat: 2 }) : null;
+    const cyberTex = (biome === 'cyber' || biome === 'classic_v1') ? getPBRTextures('cyber_panel', { repeat: 2 }) : null;
+
     landmasses.forEach((lm, idx) => {
       const g = new THREE.Group();
       const topY = lm.y - 0.36;
@@ -1117,17 +1127,31 @@ export class ChaosScene {
       const r = lm.r || 6.8;
 
       if (lm.kind === 'island') {
-        // 🌴 Layered Tropical Beach Island (Warm Sand Bank + Lush Green Turf Plateau + Rock Ring)
+        // 🌴 Layered Tropical Beach Island (PBR Rippled Sand Bank + Sunlit Grass Turf Plateau + Foam Ring)
         const sand = new THREE.Mesh(
-          new THREE.CylinderGeometry(r * 0.96, r * 1.24, height, 14),
-          new THREE.MeshStandardMaterial({ color: 0xf4d58d, roughness: 0.72, metalness: 0.05 })
+          new THREE.CylinderGeometry(r * 0.96, r * 1.24, height, 16),
+          new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            map: sandTex?.map || null,
+            bumpMap: sandTex?.bumpMap || null,
+            bumpScale: 0.14,
+            roughness: 0.78,
+            metalness: 0.04
+          })
         );
         sand.position.set(lm.x, floorY + height / 2, lm.z);
         sand.receiveShadow = true;
 
         const grass = new THREE.Mesh(
-          new THREE.CylinderGeometry(r * 0.82, r * 0.92, 0.55, 14),
-          new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.52, metalness: 0.06 })
+          new THREE.CylinderGeometry(r * 0.82, r * 0.92, 0.55, 16),
+          new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            map: grassTex?.map || null,
+            bumpMap: grassTex?.bumpMap || null,
+            bumpScale: 0.12,
+            roughness: 0.56,
+            metalness: 0.04
+          })
         );
         grass.position.set(lm.x, topY - 0.08, lm.z);
         grass.receiveShadow = true;
@@ -1176,8 +1200,15 @@ export class ChaosScene {
         rockBase.receiveShadow = true;
 
         const snowCap = new THREE.Mesh(
-          new THREE.CylinderGeometry(r * 0.89, r * 0.96, 0.95, 7),
-          new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.32, metalness: 0.08, flatShading: true })
+          new THREE.CylinderGeometry(r * 0.89, r * 0.96, 0.95, 8),
+          new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            map: iceTex?.map || null,
+            bumpMap: iceTex?.bumpMap || null,
+            bumpScale: 0.1,
+            roughness: 0.28,
+            metalness: 0.1
+          })
         );
         snowCap.position.set(lm.x, topY - 0.32, lm.z);
         snowCap.receiveShadow = true;
@@ -1218,8 +1249,15 @@ export class ChaosScene {
       } else if (lm.kind === 'mesa') {
         // 🌋 Jagged Volcanic Basalt Fortress Mesa + Glowing Molten Lava Base Collar!
         const basalt = new THREE.Mesh(
-          new THREE.CylinderGeometry(r * 0.88, r * 1.28, height, 6),
-          new THREE.MeshStandardMaterial({ color: 0x261513, roughness: 0.85, metalness: 0.25, flatShading: true })
+          new THREE.CylinderGeometry(r * 0.88, r * 1.28, height, 8),
+          new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            map: volcTex?.map || null,
+            bumpMap: volcTex?.bumpMap || null,
+            bumpScale: 0.18,
+            roughness: 0.84,
+            metalness: 0.22
+          })
         );
         basalt.position.set(lm.x, floorY + height / 2, lm.z);
         basalt.receiveShadow = true;
@@ -1259,8 +1297,15 @@ export class ChaosScene {
         // ☁️ Fluffy Multi-Puff 3D Floating Cloud Island + Golden Marble Courtyard Disc!
         const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72, metalness: 0.02 });
         const slab = new THREE.Mesh(
-          new THREE.CylinderGeometry(r * 0.82, r * 0.76, 0.55, 20),
-          new THREE.MeshStandardMaterial({ color: 0xfef9c3, roughness: 0.28, metalness: 0.2 })
+          new THREE.CylinderGeometry(r * 0.82, r * 0.76, 0.55, 22),
+          new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            map: marbleTex?.map || null,
+            bumpMap: marbleTex?.bumpMap || null,
+            bumpScale: 0.08,
+            roughness: 0.24,
+            metalness: 0.18
+          })
         );
         slab.position.set(lm.x, topY - 0.12, lm.z);
         slab.receiveShadow = true;
@@ -1289,7 +1334,14 @@ export class ChaosScene {
         // 🎃 Gothic Cobblestone Manor Wing Plinth + Eerie Emerald Trim!
         const plinth = new THREE.Mesh(
           new THREE.CylinderGeometry(r * 0.9, r * 1.08, height, 4),
-          new THREE.MeshStandardMaterial({ color: 0x261c38, roughness: 0.8, metalness: 0.2, flatShading: true })
+          new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            map: cobbleTex?.map || null,
+            bumpMap: cobbleTex?.bumpMap || null,
+            bumpScale: 0.16,
+            roughness: 0.8,
+            metalness: 0.16
+          })
         );
         plinth.rotation.y = Math.PI / 4;
         plinth.position.set(lm.x, floorY + height / 2, lm.z);
@@ -1307,8 +1359,15 @@ export class ChaosScene {
         // 🍭 Layered Pastel Frosted Cake Island + Chunky White Icing Rim!
         const cakeCols = [0xff85c0, 0xfde047, 0x5eead4];
         const sponge = new THREE.Mesh(
-          new THREE.CylinderGeometry(r * 0.92, r * 0.98, Math.min(height, 4.4), 20),
-          new THREE.MeshStandardMaterial({ color: cakeCols[idx % cakeCols.length], roughness: 0.38, metalness: 0.05 })
+          new THREE.CylinderGeometry(r * 0.92, r * 0.98, Math.min(height, 4.4), 22),
+          new THREE.MeshStandardMaterial({
+            color: cakeCols[idx % cakeCols.length],
+            map: candyTex?.map || null,
+            bumpMap: candyTex?.bumpMap || null,
+            bumpScale: 0.09,
+            roughness: 0.34,
+            metalness: 0.06
+          })
         );
         const cakeH = Math.min(height, 4.4);
         sponge.position.set(lm.x, topY - cakeH / 2, lm.z);
@@ -1338,7 +1397,14 @@ export class ChaosScene {
         const roofW = r * 1.72;
         const bldg = new THREE.Mesh(
           new THREE.BoxGeometry(roofW, height, roofW),
-          new THREE.MeshStandardMaterial({ color: 0x0d1428, roughness: 0.32, metalness: 0.78 })
+          new THREE.MeshStandardMaterial({
+            color: 0xffffff,
+            map: cyberTex?.map || null,
+            bumpMap: cyberTex?.bumpMap || null,
+            bumpScale: 0.12,
+            roughness: 0.32,
+            metalness: 0.72
+          })
         );
         bldg.position.set(lm.x, floorY + height / 2, lm.z);
         bldg.receiveShadow = true;
@@ -1369,6 +1435,348 @@ export class ChaosScene {
 
       this.boardGroup.add(g);
     });
+
+    // Build Signature Animated Hero Diorama Landmark & Championship Start Archway!
+    this._buildBiomeHeroDiorama(biome);
+    this._buildStartArchway(biome);
+  }
+
+  _buildStartArchway(biome) {
+    const startTile = this.board?.tiles?.[0];
+    if (!startTile) return;
+    const arch = new THREE.Group();
+    arch.position.set(startTile.x, startTile.y + 0.15, startTile.z - 1.55);
+
+    const postColByBiome = {
+      tropical: 0x92400e,
+      frost: 0x7dd3fc,
+      volcano: 0x291512,
+      sky: 0xfef9c3,
+      haunted: 0x3b1d66,
+      candy: 0xff4da6,
+      cyber: 0x0f172a,
+      classic_v1: 0x1e293b
+    };
+    const accentByBiome = {
+      tropical: 0xffe600,
+      frost: 0x38bdf8,
+      volcano: 0xff6b00,
+      sky: 0xfacc15,
+      haunted: 0x4ade80,
+      candy: 0x5eead4,
+      cyber: 0x00e5ff,
+      classic_v1: 0xff2a54
+    };
+    const postMat = new THREE.MeshStandardMaterial({
+      color: postColByBiome[biome] || 0x1e293b,
+      roughness: 0.35,
+      metalness: biome === 'cyber' ? 0.8 : 0.25
+    });
+    const accMat = new THREE.MeshStandardMaterial({
+      color: accentByBiome[biome] || 0x00e5ff,
+      emissive: accentByBiome[biome] || 0x00e5ff,
+      emissiveIntensity: 0.75,
+      roughness: 0.2
+    });
+
+    // High-clearance twin championship pillars + arched top span
+    for (const s of [-1, 1]) {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 4.1, 10), postMat);
+      col.position.set(s * 2.15, 2.05, 0);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), accMat);
+      cap.position.set(s * 2.15, 4.2, 0);
+      arch.add(col, cap);
+    }
+    const span = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.13, 10, 28, Math.PI), accMat);
+    span.position.set(0, 3.85, 0);
+    arch.add(span);
+
+    // Festive Mario-Party Triangular Bunting Pennant Flags draped along the archway!
+    const flagCols = [0xff2a54, 0xffe600, 0x00e5ff, 0x00ff9d, 0xbd00ff];
+    const flagGeo = new THREE.ConeGeometry(0.22, 0.48, 3);
+    flagGeo.rotateX(Math.PI);
+    for (let f = 0; f < 7; f++) {
+      const u = (f + 0.5) / 7;
+      const a = Math.PI * (1 - u);
+      const flag = new THREE.Mesh(
+        flagGeo,
+        new THREE.MeshStandardMaterial({ color: flagCols[f % flagCols.length], roughness: 0.35 })
+      );
+      flag.position.set(Math.cos(a) * 2.02, 3.68 + Math.sin(a) * 1.98, 0);
+      arch.add(flag);
+    }
+    this.boardGroup.add(arch);
+  }
+
+  _buildBiomeHeroDiorama(biome) {
+    const wScale = this.board?.worldScale || 1.0;
+    const dist = 25.5 * (0.72 + wScale * 0.28);
+    const floorY = -4.2;
+
+    if (biome === 'tropical') {
+      // 🏴‍☠️ BOBBING 3D PIRATE GALLEON SHIP + CASCADING LAGOON WATERFALL CLIFF!
+      const ship = new THREE.Group();
+      const woodDark = new THREE.MeshStandardMaterial({ color: 0x5c3415, roughness: 0.72 });
+      const goldTrim = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.8, roughness: 0.2 });
+      const sailRed = new THREE.MeshStandardMaterial({ color: 0xff2a54, roughness: 0.55, side: THREE.DoubleSide });
+      const sailCream = new THREE.MeshStandardMaterial({ color: 0xfff8e7, roughness: 0.55, side: THREE.DoubleSide });
+
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.1, 7.6), woodDark);
+      hull.position.y = 1.0;
+      const bow = new THREE.Mesh(new THREE.ConeGeometry(1.75, 2.8, 4), woodDark);
+      bow.rotation.x = Math.PI / 2;
+      bow.rotation.y = Math.PI / 4;
+      bow.position.set(0, 1.1, 5.0);
+      const stern = new THREE.Mesh(new THREE.BoxGeometry(3.3, 1.5, 2.2), woodDark);
+      stern.position.set(0, 2.5, -2.6);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(3.45, 0.28, 7.8), goldTrim);
+      rail.position.y = 2.05;
+      ship.add(hull, bow, stern, rail);
+
+      // Twin masts with billowing curved sails + fluttering pirate pennant!
+      for (const [mz, mh, sw] of [[0.6, 8.2, 4.4], [-1.9, 6.2, 3.2]]) {
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, mh, 10), woodDark);
+        mast.position.set(0, 1.8 + mh / 2, mz);
+        const sailA = new THREE.Mesh(new THREE.BoxGeometry(sw, mh * 0.34, 0.16), sailCream);
+        sailA.position.set(0, 2.2 + mh * 0.62, mz + 0.32);
+        const sailB = new THREE.Mesh(new THREE.BoxGeometry(sw * 0.88, mh * 0.24, 0.16), sailRed);
+        sailB.position.set(0, 2.2 + mh * 0.32, mz + 0.38);
+        ship.add(mast, sailA, sailB);
+      }
+      ship.position.set(-dist * 0.72, floorY + 0.2, -dist * 0.68);
+      ship.rotation.y = 0.68;
+      this.boardGroup.add(ship);
+      this.ambientProps.push({ mesh: ship, kind: 'float', baseY: floorY + 0.2, amp: 0.42, speed: 1.4, phase: 0.4 });
+      this.ambientProps.push({ mesh: ship, kind: 'sway', amp: 0.055, speed: 1.1, phase: 1.2 });
+
+      // 💧 Shimmering Cascading Tropical Waterfall Bluff on opposite side!
+      const wf = new THREE.Group();
+      const cliff = new THREE.Mesh(
+        new THREE.CylinderGeometry(4.2, 6.2, 11.5, 10),
+        new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.88, flatShading: true })
+      );
+      cliff.position.y = 5.75;
+      const capGrass = new THREE.Mesh(
+        new THREE.CylinderGeometry(4.4, 4.5, 1.1, 10),
+        new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.55 })
+      );
+      capGrass.position.y = 11.5;
+      const stream = new THREE.Mesh(
+        new THREE.BoxGeometry(2.1, 11.2, 0.55),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.84 })
+      );
+      stream.position.set(0, 5.6, 4.35);
+      const splash = new THREE.Mesh(
+        new THREE.TorusGeometry(1.75, 0.42, 8, 20),
+        new THREE.MeshBasicMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.82 })
+      );
+      splash.rotation.x = Math.PI / 2;
+      splash.position.set(0, 0.35, 4.6);
+      wf.add(cliff, capGrass, stream, splash);
+      wf.position.set(dist * 0.78, floorY, -dist * 0.64);
+      wf.rotation.y = -0.72;
+      this.boardGroup.add(wf);
+      this.ambientProps.push({ mesh: splash, kind: 'float', baseY: 0.35, amp: 0.25, speed: 5.5, phase: 0 });
+    } else if (biome === 'frost') {
+      // 🏰 GLACIAL ICE-PALACE CITADEL with Translucent Crystal Spires & Rotating Aurora Star!
+      const pal = new THREE.Group();
+      const iceCrystal = new THREE.MeshPhysicalMaterial({
+        color: 0xbae6fd,
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.38,
+        roughness: 0.12,
+        metalness: 0.2,
+        clearcoat: 1.0,
+        transparent: true,
+        opacity: 0.9
+      });
+      const winGold = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+      const keep = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 4.1, 9.5, 8), iceCrystal);
+      keep.position.y = 4.75;
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(3.4, 6.2, 8), iceCrystal);
+      spire.position.y = 12.6;
+      const win = new THREE.Mesh(new THREE.BoxGeometry(1.6, 3.2, 6.6), winGold);
+      win.position.y = 5.2;
+      pal.add(keep, spire, win);
+      for (let k = 0; k < 4; k++) {
+        const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+        const tw = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, 7.6, 6), iceCrystal);
+        tw.position.set(Math.cos(a) * 3.8, 3.8, Math.sin(a) * 3.8);
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(1.35, 3.2, 6), iceCrystal);
+        roof.position.set(Math.cos(a) * 3.8, 9.2, Math.sin(a) * 3.8);
+        pal.add(tw, roof);
+      }
+      const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(1.3, 0), winGold);
+      beacon.position.y = 16.4;
+      pal.add(beacon);
+      pal.position.set(0, floorY, -dist * 0.96);
+      this.boardGroup.add(pal);
+      this.ambientProps.push({ mesh: beacon, kind: 'spinFloat', baseY: 16.4, amp: 0.45, speed: 2.2, phase: 0 });
+    } else if (biome === 'volcano') {
+      // 🌋 COLOSSAL ERUPTING MAGMA-CASCADE VOLCANO PEAK!
+      const peak = new THREE.Group();
+      const obsMat = new THREE.MeshStandardMaterial({ color: 0x1c0d0b, roughness: 0.92, flatShading: true });
+      const lavaMat = new THREE.MeshBasicMaterial({ color: 0xff5500 });
+      const mt = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 9.8, 16.5, 9), obsMat);
+      mt.position.y = 8.25;
+      const craterGlow = new THREE.Mesh(new THREE.SphereGeometry(3.2, 14, 10), new THREE.MeshBasicMaterial({ color: 0xffaa00 }));
+      craterGlow.position.y = 15.8;
+      peak.add(mt, craterGlow);
+      for (let r = 0; r < 3; r++) {
+        const a = -0.55 + r * 0.55;
+        const river = new THREE.Mesh(new THREE.BoxGeometry(1.25, 16.8, 0.5), lavaMat);
+        river.position.set(Math.sin(a) * 6.5, 8.2, Math.cos(a) * 6.5);
+        river.rotation.y = a;
+        river.rotation.x = -0.34;
+        peak.add(river);
+      }
+      peak.position.set(0, floorY, -dist * 1.02);
+      this.boardGroup.add(peak);
+      this.ambientProps.push({ mesh: craterGlow, kind: 'float', baseY: 15.8, amp: 0.55, speed: 3.2, phase: 0 });
+    } else if (biome === 'sky') {
+      // 🏛️ FLOATING GOLDEN PARTHENON SANCTUARY + CELESTIAL ASTROLABE!
+      const tem = new THREE.Group();
+      const marb = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25, metalness: 0.12 });
+      const gold = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.45, metalness: 0.82, roughness: 0.18 });
+      const base = new THREE.Mesh(new THREE.BoxGeometry(10.5, 1.2, 7.2), marb);
+      base.position.y = 0.6;
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(6.6, 3.2, 4), gold);
+      roof.rotation.y = Math.PI / 4;
+      roof.scale.set(1.25, 1, 0.85);
+      roof.position.y = 8.4;
+      tem.add(base, roof);
+      for (let i = 0; i < 8; i++) {
+        const x = -4.2 + (i % 4) * 2.8;
+        const z = i < 4 ? 2.6 : -2.6;
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 5.8, 12), marb);
+        col.position.set(x, 4.1, z);
+        tem.add(col);
+      }
+      const astro = new THREE.Group();
+      astro.position.set(0, 12.2, 0);
+      const r1 = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.14, 8, 32), gold);
+      const r2 = new THREE.Mesh(new THREE.TorusGeometry(1.9, 0.12, 8, 28), gold);
+      r2.rotation.x = Math.PI / 2;
+      astro.add(r1, r2);
+      tem.add(astro);
+      tem.position.set(0, 2.5, -dist * 0.96);
+      this.boardGroup.add(tem);
+      this.ambientProps.push({ mesh: astro, kind: 'spin', speed: 0.9, phase: 0 });
+      this.ambientProps.push({ mesh: tem, kind: 'float', baseY: 2.5, amp: 0.65, speed: 0.85, phase: 0 });
+    } else if (biome === 'haunted') {
+      // 🕰️ TOWERING GOTHIC HAUNTED CLOCKTOWER MANOR!
+      const manor = new THREE.Group();
+      const stone = new THREE.MeshStandardMaterial({ color: 0x1e132e, roughness: 0.85 });
+      const glowAmber = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+      const glowGreen = new THREE.MeshBasicMaterial({ color: 0x4ade80 });
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(5.6, 14.5, 5.6), stone);
+      tower.position.y = 7.25;
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(4.4, 7.2, 4), stone);
+      spire.rotation.y = Math.PI / 4;
+      spire.position.y = 18.1;
+      const clockDisc = new THREE.Mesh(new THREE.CircleGeometry(1.9, 20), glowAmber);
+      clockDisc.position.set(0, 11.2, 2.86);
+      const clockHand = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.5, 0.14), stone);
+      clockHand.position.set(0, 11.2, 2.94);
+      manor.add(tower, spire, clockDisc, clockHand);
+      for (const sx of [-4.4, 4.4]) {
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(3.8, 7.8, 4.4), stone);
+        wing.position.set(sx, 3.9, 0);
+        const wWin = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.2, 4.55), glowGreen);
+        wWin.position.set(sx, 4.4, 0);
+        manor.add(wing, wWin);
+      }
+      manor.position.set(0, floorY, -dist * 0.98);
+      this.boardGroup.add(manor);
+      this.ambientProps.push({ mesh: clockHand, kind: 'spin', speed: 0.6, phase: 0 });
+    } else if (biome === 'candy') {
+      // 🎡 GIANT SPINNING CARNIVAL FERRIS-WHEEL CANDY MILL!
+      const ferris = new THREE.Group();
+      const standMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 });
+      const rimMat = new THREE.MeshStandardMaterial({ color: 0xff4da6, emissive: 0xff4da6, emissiveIntensity: 0.55, roughness: 0.2 });
+      for (const s of [-1, 1]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.48, 11.5, 10), standMat);
+        leg.position.set(s * 3.4, 5.2, 0);
+        leg.rotation.z = s * 0.28;
+        ferris.add(leg);
+      }
+      const wheel = new THREE.Group();
+      wheel.position.set(0, 10.2, 0);
+      const outer = new THREE.Mesh(new THREE.TorusGeometry(6.2, 0.28, 10, 36), rimMat);
+      const inner = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.18, 8, 28), new THREE.MeshBasicMaterial({ color: 0xffe600 }));
+      wheel.add(outer, inner);
+      const carCols = [0x00e5ff, 0xffe600, 0x5eead4, 0xff4da6];
+      for (let g = 0; g < 8; g++) {
+        const a = (g / 8) * Math.PI * 2;
+        const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.16, 12.2, 0.16), standMat);
+        spoke.rotation.z = a;
+        const pod = new THREE.Mesh(new THREE.SphereGeometry(0.92, 12, 10), new THREE.MeshStandardMaterial({ color: carCols[g % carCols.length], roughness: 0.22 }));
+        pod.position.set(Math.cos(a) * 6.2, Math.sin(a) * 6.2, 0);
+        wheel.add(spoke, pod);
+      }
+      ferris.add(wheel);
+      ferris.position.set(0, floorY, -dist * 0.96);
+      this.boardGroup.add(ferris);
+      this.ambientProps.push({ mesh: wheel, kind: 'spinZ', speed: 0.45, phase: 0 });
+    } else {
+      // 🌃 CYBER METRO / CLASSIC V1: TOWERING HOLOGRAPHIC SKYSCRAPER BILLBOARDS + SEARCHLIGHTS!
+      const makeBillTex = (line1, line2, accent) => {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#070b1a';
+        ctx.fillRect(0, 0, 512, 256);
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 14;
+        ctx.strokeRect(10, 10, 492, 236);
+        ctx.font = '900 56px "Russo One", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = accent;
+        ctx.fillText(line1, 256, 112);
+        ctx.font = '700 34px "Chakra Petch", sans-serif';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(line2, 256, 182);
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        return tex;
+      };
+      const specs = [
+        { x: -dist * 0.65, z: -dist * 0.78, rot: 0.48, l1: 'CHAOS VERSE', l2: 'LIVE 3D ARENA', acc: '#00e5ff' },
+        { x: dist * 0.65, z: -dist * 0.78, rot: -0.48, l1: 'STAR HUNT', l2: '2X OVERDRIVE', acc: '#ff00c8' }
+      ];
+      specs.forEach((sp, i) => {
+        const grp = new THREE.Group();
+        const tower = new THREE.Mesh(
+          new THREE.BoxGeometry(5.2, 18.0, 5.2),
+          new THREE.MeshStandardMaterial({ color: 0x090f24, metalness: 0.85, roughness: 0.25 })
+        );
+        tower.position.y = 9.0;
+        const screen = new THREE.Mesh(
+          new THREE.PlaneGeometry(8.8, 4.4),
+          new THREE.MeshBasicMaterial({ map: makeBillTex(sp.l1, sp.l2, sp.acc) })
+        );
+        screen.position.set(0, 13.5, 2.72);
+        const beam = new THREE.Mesh(
+          new THREE.ConeGeometry(2.8, 18, 16, 1, true),
+          new THREE.MeshBasicMaterial({
+            color: sp.acc,
+            transparent: true,
+            opacity: 0.11,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending
+          })
+        );
+        beam.position.set(0, 24.5, 0);
+        beam.rotation.x = Math.PI;
+        grp.add(tower, screen, beam);
+        grp.position.set(sp.x, floorY, sp.z);
+        grp.rotation.y = sp.rot;
+        this.boardGroup.add(grp);
+        this.ambientProps.push({ mesh: beam, kind: 'sway', amp: 0.28, speed: 0.9, phase: i * 1.7 });
+      });
+    }
   }
 
   // Drops biome-styled bridge stilts / marble columns / lava struts / neon pylons under elevated roads!
@@ -7723,6 +8131,8 @@ export class ChaosScene {
           ap.mesh.position.y = ap.baseY + Math.sin(elapsed * ap.speed + ap.phase) * ap.amp;
         } else if (ap.kind === 'spin') {
           ap.mesh.rotation.y = elapsed * ap.speed + ap.phase;
+        } else if (ap.kind === 'spinZ') {
+          ap.mesh.rotation.z = elapsed * ap.speed + ap.phase;
         } else if (ap.kind === 'spinFloat') {
           ap.mesh.rotation.y = elapsed * ap.speed + ap.phase;
           ap.mesh.position.y = ap.baseY + Math.sin(elapsed * ap.speed + ap.phase) * ap.amp;
