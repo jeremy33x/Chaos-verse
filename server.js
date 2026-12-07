@@ -629,7 +629,7 @@ io.on('connection', (socket) => {
 
   // ==================== STANDARD ONLINE ROOMS ====================
   const VALID_HATS = ['NONE', 'CROWN', 'COWBOY', 'PARTY', 'PIRATE', 'SHADES', 'VIKING', 'TOPHAT', 'WIZARD', 'HALO', 'SAMURAI', 'HEADPHONES'];
-  const VALID_SHAPES = ['valkyrie', 'sentinel', 'striker', 'phantom', 'classic_cube', 'titan', 'astro'];
+  const VALID_SHAPES = ['valkyrie', 'sentinel', 'striker', 'phantom', 'classic_cube', 'titan', 'astro', 'jester'];
   const DEFAULT_SLOT_HATS = ['CROWN', 'SHADES', 'COWBOY', 'TOPHAT'];
 
   const reclaimOnlineSeat = (room, token, cleanName, cb) => {

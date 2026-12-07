@@ -1198,6 +1198,30 @@ class SoundEngine {
     }
   }
 
+  achievementUnlock() {
+    // Iconic radiant Xbox-style Achievement Unlocked two-part chime!
+    if (this.muted) return;
+    // Warm resonant low-mid "bloop" pop
+    this._tone(392.0, 0.14, 'sine', 0.13, 0, 523.25);
+    this._tone(587.33, 0.12, 'triangle', 0.08, 0.04, 783.99);
+    // Sparkling glassy major-9th bell shimmer cascade
+    [523.25, 659.25, 783.99, 987.77, 1174.66, 1567.98].forEach((f, i) => {
+      this._tone(f, 0.42, 'sine', 0.095, 0.11 + i * 0.042);
+      this._tone(f * 2, 0.24, 'triangle', 0.032, 0.13 + i * 0.042);
+    });
+  }
+
+  fireworkBurst() {
+    // Festive distant stadium firework mortar pop + glittering crackle
+    if (this.muted) return;
+    this._tone(165, 0.18, 'sine', 0.11, 0, 46);
+    this._tone(92, 0.22, 'triangle', 0.08, 0.01, 34);
+    const sparkles = [1480, 1975, 2489, 2960, 2217];
+    sparkles.forEach((f, i) => {
+      this._tone(f * (0.94 + Math.random() * 0.12), 0.09, 'sine', 0.042, 0.05 + i * 0.032, f * 0.72);
+    });
+  }
+
   victory() {
     this.crowdCheer(1.15);
     this.crowdApplause(1.5);

@@ -1707,6 +1707,31 @@ export class GameEngine {
       this.scene.setWaitingDice?.(this.turnIndex, true, true);
       this.ui.log(`🚀 HYPER-TURBO: ${player.name} gained +4⚡ & armed Triple Rocket (3d6)!`, player.hex);
       this.ui.renderState(this.getSnapshot());
+    } else if (player.shape === 'jester') {
+      // 🃏 WILD JACKPOT: +5⚡, free random Tactical Item (+6⚡ if full) & swipe 2⚡ from the #1 rival leader!
+      this._addFlux(player, 5, player.tileId);
+      this.scene.spawnFluxOrbs?.(player.tileId, 8);
+      this.scene.spawnConfetti3D?.(player.tileId, 34);
+      let lootNote = '';
+      if (player.items.length < MAX_ITEMS) {
+        const drop = this._pickRandomDropItem();
+        player.items.push(drop.id);
+        lootNote = `drew ${drop.icon} ${drop.name}`;
+      } else {
+        this._addFlux(player, 6, player.tileId);
+        lootNote = '+6⚡ pack-overflow';
+      }
+      const rivals = this.players.filter((other) => other.id !== player.id && !this._areTeammates(player, other));
+      rivals.sort((a, b) => b.stars - a.stars || b.flux - a.flux);
+      const leader = rivals[0];
+      let swiped = 0;
+      if (leader) {
+        swiped = this._addFlux(leader, -2, leader.tileId);
+        if (swiped > 0) this._addFlux(player, swiped, player.tileId);
+      }
+      const swipeNote = leader && swiped > 0 ? ` & swiped ${swiped}⚡ from ${leader.name}` : '';
+      this.ui.log(`🃏 WILD JACKPOT: ${player.name} gained +5⚡, ${lootNote}${swipeNote}!`, player.hex);
+      this.ui.renderState(this.getSnapshot());
     } else {
       // DIMENSIONAL BLINK: Teleport 2 tiles behind the Chaos Star!
       let targetTile = 0;
@@ -2947,6 +2972,12 @@ export class GameEngine {
 
       case 'LUCKY': {
         player.stats.luckySpins = (player.stats.luckySpins || 0) + 1;
+        if (player.shape === 'jester') {
+          this._addFlux(player, 3, tile.id);
+          this._chargeUlt(player, 10);
+          this.scene.spawnFloatingText?.(tile.id, '🃏 +3⚡ WILDCARD!', '#ffe600', player.id);
+          this.ui.log(`🃏 WILDCARD LUCK: ${player.name} earned +3⚡ & +10% Ult on Lucky Space!`, player.hex);
+        }
         const prizes = [
           { id: 'FLUX', label: `+${8 * mult}⚡ LUCKY WINDFALL!` },
           { id: 'ITEM', label: '🎁 FREE TACTICAL ITEM!' },
@@ -3143,6 +3174,11 @@ export class GameEngine {
         if (player.shape === 'classic_cube') {
           this._addFlux(player, 2, tile.id);
           this.ui.log(`🧊 RETRO CORE: ${player.name} gained +2⚡ from Chaos Space!`, player.hex);
+        } else if (player.shape === 'jester') {
+          this._addFlux(player, 3, tile.id);
+          this._chargeUlt(player, 10);
+          this.scene.spawnFloatingText?.(tile.id, '🃏 +3⚡ WILDCARD!', '#ffe600', player.id);
+          this.ui.log(`🃏 WILDCARD LUCK: ${player.name} earned +3⚡ & +10% Ult on Chaos Space!`, player.hex);
         }
         if (this.board.quirks?.doubleChaosBonus) {
           const ghostBonus = this.worldState?.hauntedTime === 'MIDNIGHT' ? 5 : 3;

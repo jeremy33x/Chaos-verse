@@ -4,7 +4,7 @@ import { clearSavedMatch, GameEngine, loadSavedMatch } from './gameEngine.js';
 import { ArcadeMinigameController, MINIGAME_ROSTER, MULTI_ROUND_GAMES } from './minigames.js';
 import { TacticalMinimap } from './minimap.js';
 import { drawQRToCanvas } from './qrcode.js';
-import { ACHIEVEMENTS, COSMETIC_AURAS, getMedalForScore, getRankTitle, loadProfile, recordPartyCupResult, setEquippedAura, toggleFavoriteGame } from './profile.js';
+import { ACHIEVEMENTS, COSMETIC_AURAS, computeGamerscore, getMedalForScore, getRankTitle, loadProfile, recordPartyCupResult, setEquippedAura, toggleFavoriteGame } from './profile.js';
 import { HOST_PERSONAS, sfx } from './audio.js';
 import { gamepad } from './gamepad.js';
 import { buildVictoryScorecardPayload, shareOrDownloadScorecard } from './scorecard.js';
@@ -243,13 +243,80 @@ function refreshLobbyHeroesOnly(showcaseIdx = null) {
   }
 }
 
-// ==================== CAREER PROFILE UI ====================
+// ==================== CAREER PROFILE UI & XBOX ACHIEVEMENT TOASTS ====================
+const _achToastQueue = [];
+let _achToastShowing = false;
+
+function _pumpAchievementToastQueue() {
+  if (_achToastShowing || _achToastQueue.length === 0) return;
+  const rack = $('achievement-toast-rack');
+  if (!rack) {
+    _achToastQueue.length = 0;
+    return;
+  }
+  _achToastShowing = true;
+  const item = _achToastQueue.shift();
+  const el = document.createElement('div');
+  el.className = `ach-toast${item.isAura ? ' is-aura' : ''}`;
+  el.innerHTML = `
+    <div class="ach-medallion">${item.icon || '🏆'}</div>
+    <div class="ach-body">
+      <div class="ach-kicker">${item.isAura ? '✨ COSMETIC AURA UNLOCKED' : '🏆 ACHIEVEMENT UNLOCKED'}</div>
+      <div class="ach-title-row">
+        <span class="ach-title">${item.title}</span>
+        ${item.gs ? `<span class="ach-gs-pill">+${item.gs}G</span>` : ''}
+      </div>
+      <div class="ach-desc">${item.desc || ''}</div>
+    </div>
+  `;
+  rack.appendChild(el);
+  sfx.achievementUnlock?.();
+  vibrateTouch([24, 30, 40]);
+
+  setTimeout(() => {
+    el.classList.add('leaving');
+    setTimeout(() => {
+      el.remove();
+      _achToastShowing = false;
+      _pumpAchievementToastQueue();
+    }, 390);
+  }, 3600);
+}
+
+function queueAchievementToasts({ achievements = [], auras = [] } = {}) {
+  (achievements || []).forEach((a) => {
+    _achToastQueue.push({
+      isAura: false,
+      icon: a.icon || '🏆',
+      title: a.title,
+      gs: a.gs || 50,
+      desc: a.desc || ''
+    });
+  });
+  (auras || []).forEach((aura) => {
+    _achToastQueue.push({
+      isAura: true,
+      icon: aura.icon || '✨',
+      title: aura.name,
+      gs: 0,
+      desc: aura.unlockText || 'Equip in Career Profile!'
+    });
+  });
+  _pumpAchievementToastQueue();
+}
+
+window.addEventListener('cv:achievements', (e) => {
+  renderCareerUI();
+  queueAchievementToasts(e.detail || {});
+});
+
 function renderCareerUI() {
   profile = loadProfile();
   const title = getRankTitle(profile.level);
-  $('btn-open-career').textContent = `🏆 LVL ${profile.level} · TROPHIES`;
+  const gs = computeGamerscore(profile);
+  $('btn-open-career').textContent = `🏆 LVL ${profile.level} · ${gs.earned}G`;
 
-  $('career-rank-title').textContent = `LVL ${profile.level} · ${title.toUpperCase()}`;
+  $('career-rank-title').textContent = `LVL ${profile.level} · ${title.toUpperCase()} · ${gs.earned}/${gs.total}G`;
   const xpInLevel = profile.xp % 150;
   $('career-xp-label').textContent = `${xpInLevel} / 150 XP to Level ${profile.level + 1} (${profile.xp} Total XP)`;
   $('career-xp-fill').style.width = `${Math.round((xpInLevel / 150) * 100)}%`;
@@ -293,12 +360,12 @@ function renderCareerUI() {
   });
 
   const earnedSet = new Set(profile.unlockedAchievements || []);
-  $('career-trophy-count').textContent = `${earnedSet.size}/${ACHIEVEMENTS.length}`;
+  $('career-trophy-count').textContent = `${earnedSet.size}/${ACHIEVEMENTS.length} · ${gs.earned}/${gs.total}G`;
   $('career-trophy-grid').innerHTML = ACHIEVEMENTS.map((a) => {
     const earned = earnedSet.has(a.id);
     return `
       <div class="trophy-chip ${earned ? 'earned' : 'locked'}">
-        <div style="font-weight:900; color:${earned ? 'var(--gold)' : '#fff'}">${earned ? a.icon : '🔒'} ${a.title}</div>
+        <div style="font-weight:900; color:${earned ? 'var(--gold)' : '#fff'}">${earned ? a.icon : '🔒'} ${a.title} <span class="trophy-gs-badge">${a.gs || 50}G</span></div>
         <div style="color:var(--muted); font-size:10px;">${a.desc}</div>
       </div>`;
   }).join('');
@@ -728,6 +795,7 @@ const uiCallbacks = {
       rollBtn.disabled = true;
       rollBtn.textContent = PHASE_LABELS[state.phase] || '...';
     }
+    updateConsolePromptBar?.();
   },
 
   showShopModal(player, canControl, discount = 0, stock = null, econ = null) {
@@ -1387,6 +1455,9 @@ const uiCallbacks = {
       if (careerResult.newAchievements && careerResult.newAchievements.length > 0) {
         msg += ` · 🏆 Trophy: ${careerResult.newAchievements.map((a) => `${a.icon} ${a.title}`).join(', ')}!`;
       }
+      if ((careerResult.newAchievements?.length || 0) > 0 || (careerResult.newlyUnlocked?.length || 0) > 0) {
+        queueAchievementToasts({ achievements: careerResult.newAchievements, auras: careerResult.newlyUnlocked });
+      }
       xpBanner.textContent = msg;
       xpBanner.classList.remove('hidden');
     } else {
@@ -1547,6 +1618,7 @@ const uiCallbacks = {
     sfx.victoryFanfare?.();
     vibrateTouch([50, 35, 85]);
     $('victory-modal').classList.remove('hidden');
+    updateConsolePromptBar?.();
   }
 };
 
@@ -1831,8 +1903,9 @@ const switchGuideTab = (tab) => {
 $('btn-guide-tiles')?.addEventListener('click', () => { sfx.click(); switchGuideTab('tiles'); });
 $('btn-guide-controls')?.addEventListener('click', () => { sfx.click(); switchGuideTab('controls'); });
 
-function enterGameUI(roomCode = null) {
+function enterGameUI(roomCode = null, wipeLabel = null, wipeAccent = null) {
   scene.clearHeroTurntable3D?.();
+  closePauseMenu?.(true);
   $('title-screen')?.classList.add('hidden');
   $('lobby-screen').classList.add('hidden');
   $('career-modal').classList.add('hidden');
@@ -1846,10 +1919,17 @@ function enterGameUI(roomCode = null) {
     $('hud-room-badge').classList.add('hidden');
     $('ingame-chat-row').classList.add('hidden');
   }
+  const boardMeta = BOARD_LIST.find((b) => b.id === selectedBoardId);
+  uiCallbacks.playTransitionWipe(
+    wipeLabel || `🌍 ${boardMeta?.name || 'ENTERING CHAOS VERSE'}!`,
+    wipeAccent || boardMeta?.accent || '#00e5ff'
+  );
+  updateConsolePromptBar?.();
 }
 
 function returnToLobby({ keepOnlineRoom = false, roomSnapshot = null } = {}) {
   sfx.click();
+  closePauseMenu?.(true);
   cancelPartyCup();
   engine.abortMatch();
   minigameUI.hide();
@@ -1900,6 +1980,7 @@ function returnToLobby({ keepOnlineRoom = false, roomSnapshot = null } = {}) {
     refreshLobbyPreview(selectedBoardId, selectedBoardSize);
   }
   broadcastTvStateToPhones(engine.getSnapshot());
+  updateConsolePromptBar?.();
 }
 
 // ==================== LOBBY & CAREER EVENTS ====================
@@ -2037,6 +2118,10 @@ $('btn-hud-settings')?.addEventListener('click', openSettingsModal);
 $('btn-close-settings')?.addEventListener('click', () => {
   sfx.click();
   $('settings-modal')?.classList.add('hidden');
+  if (reopenPauseAfterSubmodal) {
+    reopenPauseAfterSubmodal = false;
+    openPauseMenu(true);
+  }
 });
 $('set-music-vol')?.addEventListener('input', (e) => {
   appSettings.musicVol = Number(e.target.value);
@@ -2124,6 +2209,7 @@ function enterLobbyFromTitle(tabName = 'local', openCareer = false) {
     titleWelcomeSpoken = true;
     uiCallbacks.hostSpeak('WELCOME TO CHAOS VERSE! Pick a world or jump straight into 80 3D mini-games!', 'hype', 4200, 'welcome');
   }
+  updateConsolePromptBar?.();
 }
 
 $('btn-title-local')?.addEventListener('click', () => enterLobbyFromTitle('local'));
@@ -2134,6 +2220,7 @@ $('btn-back-title')?.addEventListener('click', () => {
   sfx.click();
   $('lobby-screen')?.classList.add('hidden');
   $('title-screen')?.classList.remove('hidden');
+  updateConsolePromptBar?.();
 });
 
 $('tab-local').addEventListener('click', () => switchLobbyTab('local'));
@@ -2164,9 +2251,11 @@ function launchPracticeMinigame(gameId) {
       refreshLobbyPreview(selectedBoardId, selectedBoardSize);
       renderArcadeRoster();
       broadcastTvStateToPhones(engine.getSnapshot());
+      updateConsolePromptBar();
     },
     getBoard(selectedBoardId, selectedBoardSize).biome
   );
+  updateConsolePromptBar();
 }
 
 let activeArcadeCategory = 'ALL';
@@ -2610,6 +2699,9 @@ function finishPartyCup() {
     const achTxt = cupCareer.newAchievements?.length
       ? ` · 🏆 TROPHY: ${cupCareer.newAchievements.map((a) => `${a.icon} ${a.title}`).join(', ')}`
       : '';
+    if ((cupCareer.newAchievements?.length || 0) > 0 || (cupCareer.newlyUnlocked?.length || 0) > 0) {
+      queueAchievementToasts({ achievements: cupCareer.newAchievements, auras: cupCareer.newlyUnlocked });
+    }
     xpEl.textContent = `+${cupCareer.xpGained} XP · LVL ${cupCareer.profile.level} ${getRankTitle(cupCareer.profile.level).toUpperCase()}${auraTxt}${achTxt}`;
     xpEl.classList.remove('hidden');
   }
@@ -2681,6 +2773,7 @@ function finishPartyCup() {
   }
 
   $('victory-modal').classList.remove('hidden');
+  updateConsolePromptBar?.();
   broadcastTvStateToPhones(engine.getSnapshot());
 }
 
@@ -3682,7 +3775,205 @@ $('btn-legend-toggle').addEventListener('click', () => {
   $('legend-panel').classList.toggle('hidden');
 });
 
-$('btn-exit-lobby').addEventListener('click', () => returnToLobby());
+// ==================== XBOX CONSOLE PAUSE MENU & DYNAMIC PROMPT BAR ====================
+let pauseMenuOpen = false;
+let pauseExitConfirmArmed = false;
+let reopenPauseAfterSubmodal = false;
+let gpPauseIdx = 0;
+let consoleInputMode = 'keyboard'; // 'xbox' | 'keyboard'
+
+function _getVisiblePauseButtons() {
+  return Array.from(document.querySelectorAll('#pause-action-list .pause-action-btn')).filter(
+    (b) => !b.classList.contains('hidden')
+  );
+}
+
+function _resetPauseExitConfirm() {
+  pauseExitConfirmArmed = false;
+  const exitBtn = $('btn-pause-exit');
+  if (exitBtn) {
+    exitBtn.classList.remove('confirm-armed');
+    exitBtn.textContent = minigameUI.active && minigameUI.practiceMode ? '🚪 Exit Practice' : '🚪 Exit to Lobby';
+  }
+}
+
+function openPauseMenu(silent = false) {
+  const inMatch = engine.phase !== 'IDLE';
+  const inPractice = Boolean(minigameUI.active && minigameUI.practiceMode);
+  if (!inMatch && !inPractice) return;
+  if (!$('victory-modal')?.classList.contains('hidden')) return;
+
+  pauseMenuOpen = true;
+  _resetPauseExitConfirm();
+  if (!silent) sfx.click();
+
+  const isOnline = engine.mode === 'online' || Boolean(activeCup?.online);
+  if (!isOnline && minigameUI.active) {
+    minigameUI.setPaused(true);
+  }
+  sfx.setDucking?.(true);
+
+  const badge = $('pause-mode-badge');
+  const sub = $('pause-context-sub');
+  const onlineNote = $('pause-online-note');
+  const restartBtn = $('btn-pause-restart');
+
+  if (inPractice) {
+    if (badge) badge.textContent = 'ARCADE PRACTICE';
+    if (sub) sub.textContent = `${minigameUI.gameMeta?.icon || '🎮'} ${minigameUI.gameMeta?.name || 'Mini-Game'}`;
+    if (onlineNote) onlineNote.classList.add('hidden');
+    if (restartBtn) {
+      restartBtn.classList.remove('hidden');
+      restartBtn.textContent = '🔄 Replay Mini-Game';
+    }
+  } else {
+    const bName = engine.board?.name || 'Chaos Verse';
+    if (badge) badge.textContent = isOnline ? `ONLINE ROOM · ${currentRoom?.code || 'LIVE'}` : engine.teamMode ? '2v2 TEAM PARTY' : 'LOCAL PARTY MATCH';
+    if (sub) sub.textContent = `Round ${engine.round || 1} / ${engine.maxRounds || 10} · ${bName}`;
+    if (onlineNote) onlineNote.classList.toggle('hidden', !isOnline);
+    if (restartBtn) {
+      restartBtn.classList.toggle('hidden', isOnline || Boolean(activeCup));
+      restartBtn.textContent = '🔄 Restart Match';
+    }
+  }
+
+  $('pause-modal')?.classList.remove('hidden');
+  gpPauseIdx = 0;
+  const vis = _getVisiblePauseButtons();
+  vis.forEach((b, i) => b.classList.toggle('gp-focus', consoleInputMode === 'xbox' && i === 0));
+  updateConsolePromptBar();
+}
+
+function closePauseMenu(silent = false) {
+  if (!pauseMenuOpen && $('pause-modal')?.classList.contains('hidden')) return;
+  pauseMenuOpen = false;
+  _resetPauseExitConfirm();
+  $('pause-modal')?.classList.add('hidden');
+  if (minigameUI.active) minigameUI.setPaused(false);
+  sfx.setDucking?.(false);
+  if (!silent) sfx.click();
+  updateConsolePromptBar();
+}
+
+function togglePauseMenu() {
+  if (pauseMenuOpen) closePauseMenu();
+  else openPauseMenu();
+}
+
+$('btn-pause-menu')?.addEventListener('click', () => togglePauseMenu());
+$('btn-mg-pause')?.addEventListener('click', () => togglePauseMenu());
+$('btn-pause-resume')?.addEventListener('click', () => closePauseMenu());
+$('btn-pause-settings')?.addEventListener('click', () => {
+  reopenPauseAfterSubmodal = true;
+  $('pause-modal')?.classList.add('hidden');
+  pauseMenuOpen = false;
+  openSettingsModal();
+});
+$('btn-pause-guide')?.addEventListener('click', () => {
+  sfx.click();
+  closePauseMenu(true);
+  $('legend-panel')?.classList.remove('hidden');
+  switchGuideTab('controls');
+});
+$('btn-pause-restart')?.addEventListener('click', () => {
+  const inPractice = Boolean(minigameUI.active && minigameUI.practiceMode);
+  closePauseMenu(true);
+  if (inPractice) {
+    minigameUI.replayPractice();
+    return;
+  }
+  if (!lastLocalMatchConfig) return returnToLobby();
+  sfx.diceLand(6);
+  enterGameUI(null);
+  engine.startMatch({
+    players: lastLocalMatchConfig.players,
+    boardId: lastLocalMatchConfig.boardId,
+    boardSize: lastLocalMatchConfig.boardSize || 'standard',
+    maxRounds: lastLocalMatchConfig.maxRounds,
+    showdownInterval: lastLocalMatchConfig.showdownInterval,
+    aiDifficulty: lastLocalMatchConfig.aiDifficulty || 'pro',
+    teamMode: Boolean(lastLocalMatchConfig.teamMode),
+    mutators: lastLocalMatchConfig.mutators || {},
+    mode: 'local',
+    seed: Date.now()
+  });
+});
+$('btn-pause-exit')?.addEventListener('click', () => {
+  if (!pauseExitConfirmArmed) {
+    pauseExitConfirmArmed = true;
+    sfx.click();
+    const exitBtn = $('btn-pause-exit');
+    if (exitBtn) {
+      exitBtn.classList.add('confirm-armed');
+      exitBtn.textContent = '⚠️ Click Again to Confirm Exit';
+    }
+    return;
+  }
+  const inPractice = Boolean(minigameUI.active && minigameUI.practiceMode);
+  closePauseMenu(true);
+  if (inPractice) minigameUI.exitPractice();
+  else returnToLobby();
+});
+
+function updateConsolePromptBar() {
+  const bar = $('console-prompt-bar');
+  if (!bar) return;
+  const isXbox = consoleInputMode === 'xbox' || gamepad.connected;
+  const g = (cls, txt) => `<span class="cp-glyph ${cls}">${txt}</span>`;
+  const k = (txt) => `<span class="cp-glyph cp-key">${txt}</span>`;
+
+  let items = [];
+  if (pauseMenuOpen) {
+    items = isXbox
+      ? [[g('cp-a', 'A'), 'Select'], [g('cp-b', 'B'), 'Resume']]
+      : [[k('ESC'), 'Resume']];
+  } else if (!$('title-screen')?.classList.contains('hidden')) {
+    items = isXbox
+      ? [[g('cp-a', 'A'), 'Local Party'], [g('cp-x', 'X'), 'Arcade'], [g('cp-y', 'Y'), 'Online']]
+      : [[k('CLICK'), 'Pick Mode'], [k('M'), 'Mute']];
+  } else if (!$('victory-modal')?.classList.contains('hidden')) {
+    items = isXbox
+      ? [[g('cp-a', 'A'), 'Play Again'], [g('cp-y', 'Y'), 'Next World'], [g('cp-x', 'X'), 'Share PNG'], [g('cp-b', 'B'), 'Lobby']]
+      : [[k('CLICK'), 'Play Again / Share PNG']];
+  } else if (minigameUI.active) {
+    items = isXbox
+      ? [[g('cp-a', 'A'), 'Action'], [g('cp-key', '≡'), 'Pause']]
+      : [[k('WASD'), 'Move'], [k('SPACE'), 'Action'], [k('ESC'), 'Pause']];
+  } else if (engine.phase === 'IDLE') {
+    items = isXbox
+      ? [[g('cp-key', '≡'), 'Launch'], [g('cp-key', 'LB/RB'), 'World'], [g('cp-x', 'X'), '2v2'], [g('cp-y', 'Y'), 'Rounds']]
+      : [[k('CLICK'), 'Configure & Launch']];
+  } else if (engine.phase === 'WAIT_BRANCH' && engine.canLocalControl()) {
+    items = isXbox
+      ? [[g('cp-key', 'D-PAD'), 'Choose Path'], [g('cp-key', '≡'), 'Pause']]
+      : [[k('1–4'), 'Choose Path'], [k('ESC'), 'Pause']];
+  } else if (engine.phase === 'WAIT_ROLL' && engine.canLocalControl()) {
+    const active = engine.getActivePlayer();
+    if (isXbox) {
+      items = [
+        [g('cp-a', 'A'), 'Roll Dice'],
+        ...(active?.items?.length ? [[g('cp-x', 'X'), 'Use Item']] : []),
+        ...(active?.ultCharge >= 100 ? [[g('cp-y', 'Y'), 'Ultimate!']] : [[g('cp-y', 'Y'), 'Camera']]),
+        [g('cp-key', '≡'), 'Pause']
+      ];
+    } else {
+      items = [
+        [k('SPACE'), 'Roll'],
+        ...(active?.ultCharge >= 100 ? [[k('U'), 'Ultimate!']] : []),
+        [k('E'), 'Emote'],
+        [k('C'), 'Cam'],
+        [k('ESC'), 'Pause']
+      ];
+    }
+  } else {
+    items = isXbox
+      ? [[g('cp-key', 'VIEW'), 'Camera'], [g('cp-key', '≡'), 'Pause']]
+      : [[k('C'), 'Camera'], [k('E'), 'Emote'], [k('ESC'), 'Pause']];
+  }
+
+  bar.innerHTML = items.map(([glyph, label]) => `<span class="cp-item">${glyph}<span>${label}</span></span>`).join('');
+  bar.classList.remove('hidden');
+}
 $('btn-share-scorecard')?.addEventListener('click', async () => {
   if (!lastVictoryScorecard) return;
   const btn = $('btn-share-scorecard');
@@ -3796,14 +4087,48 @@ $('btn-play-again').addEventListener('click', () => {
 // ==================== KEYBOARD SHORTCUTS ====================
 window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT') return;
+  if (consoleInputMode !== 'keyboard' && !gamepad.connected) {
+    consoleInputMode = 'keyboard';
+    updateConsolePromptBar();
+  }
+
+  // ESC closes open overlays cleanly, or toggles the Xbox Pause Menu during gameplay / practice!
+  if (e.key === 'Escape') {
+    if (!$('emote-popover')?.classList.contains('hidden')) {
+      $('emote-popover').classList.add('hidden');
+      return;
+    }
+    if (!$('settings-modal')?.classList.contains('hidden')) {
+      $('btn-close-settings')?.click();
+      return;
+    }
+    if (!$('career-modal')?.classList.contains('hidden')) {
+      $('btn-close-career')?.click();
+      return;
+    }
+    if (!$('legend-panel')?.classList.contains('hidden')) {
+      $('legend-panel').classList.add('hidden');
+      return;
+    }
+    if (!$('qr-modal')?.classList.contains('hidden')) {
+      $('qr-modal').classList.add('hidden');
+      return;
+    }
+    if (pauseMenuOpen) {
+      closePauseMenu();
+      return;
+    }
+    if (engine.phase !== 'IDLE' || (minigameUI.active && minigameUI.practiceMode)) {
+      openPauseMenu();
+      return;
+    }
+  }
+
+  if (pauseMenuOpen) return;
 
   const emotePop = $('emote-popover');
   const emotePopOpen = emotePop && !emotePop.classList.contains('hidden');
   if (emotePopOpen) {
-    if (e.key === 'Escape') {
-      emotePop.classList.add('hidden');
-      return;
-    }
     const idx = Number(e.key) - 1;
     if (idx >= 0 && idx < EMOTE_HOTKEYS.length && e.key >= '1' && e.key <= '8') {
       e.preventDefault();
@@ -3871,13 +4196,40 @@ gamepad.onEvent((evt) => {
         : '🎮 XBOX CONTROLLER CONNECTED'
       : '8 Worlds · 80 3D Mini-Games · FFA, 2v2 & 1v3';
     if (evt.connected) {
+      consoleInputMode = 'xbox';
       uiCallbacks.showBanner(count > 1 ? `🎮 ${count} CONTROLLERS CONNECTED!` : '🎮 CONTROLLER CONNECTED!', '#00ff9d');
+    } else {
+      consoleInputMode = 'keyboard';
     }
+    updateConsolePromptBar();
     return;
   }
 
   if (evt.type !== 'press') return;
+  if (consoleInputMode !== 'xbox') {
+    consoleInputMode = 'xbox';
+    updateConsolePromptBar();
+  }
   sfx.unlock();
+
+  // Xbox Console Pause Menu Navigation (D-Pad/Stick Up/Down, A Confirm, B/MENU Resume)
+  if (pauseMenuOpen) {
+    const btns = _getVisiblePauseButtons();
+    if (evt.button === 'B' || evt.button === 'MENU') {
+      closePauseMenu();
+    } else if (['UP', 'LB'].includes(evt.button) && btns.length) {
+      sfx.click();
+      gpPauseIdx = (gpPauseIdx - 1 + btns.length) % btns.length;
+      btns.forEach((b, i) => b.classList.toggle('gp-focus', i === gpPauseIdx));
+    } else if (['DOWN', 'RB'].includes(evt.button) && btns.length) {
+      sfx.click();
+      gpPauseIdx = (gpPauseIdx + 1) % btns.length;
+      btns.forEach((b, i) => b.classList.toggle('gp-focus', i === gpPauseIdx));
+    } else if (evt.button === 'A' && btns.length) {
+      btns[gpPauseIdx % btns.length]?.click();
+    }
+    return;
+  }
 
   // Cinematic Console Title Screen quick-enter on Xbox Gamepad!
   if (!$('title-screen')?.classList.contains('hidden')) {
@@ -3893,14 +4245,18 @@ gamepad.onEvent((evt) => {
     return;
   }
 
-  // Practice Arcade Replay / Next Random / Back on Xbox
+  // Practice Arcade Pause / Replay / Next Random / Back on Xbox
   if (minigameUI.active && minigameUI.practiceMode) {
-    if (evt.button === 'B') minigameUI.exitPractice();
+    if (evt.button === 'MENU' && !minigameUI.practiceEnded) openPauseMenu();
+    else if (evt.button === 'B' && minigameUI.practiceEnded) minigameUI.exitPractice();
     else if (evt.button === 'Y' && minigameUI.practiceEnded) minigameUI.nextRandomPractice();
-    else if (evt.button === 'MENU' || (evt.button === 'A' && minigameUI.practiceEnded)) minigameUI.replayPractice();
+    else if ((evt.button === 'A' || evt.button === 'MENU') && minigameUI.practiceEnded) minigameUI.replayPractice();
     return;
   }
-  if (minigameUI.active) return;
+  if (minigameUI.active) {
+    if (evt.button === 'MENU') openPauseMenu();
+    return;
+  }
 
   // Interactive Rival Target Picker Modal (D-Pad/Stick browse, A confirm, B cancel)
   if (!$('target-modal')?.classList.contains('hidden')) {
@@ -3997,8 +4353,8 @@ gamepad.onEvent((evt) => {
     $('btn-cam-toggle').click();
     return;
   }
-  if (evt.button === 'MENU' && engine.isHost) {
-    $('btn-speed-toggle').click();
+  if (evt.button === 'MENU') {
+    togglePauseMenu();
     return;
   }
 
@@ -4697,6 +5053,7 @@ renderArcadeRoster();
 renderLocalSetup();
 renderLegend();
 refreshLobbyPreview(selectedBoardId);
+updateConsolePromptBar();
 
 // Auto-open Online Room tab & pre-fill code when arriving via ?join=XXXX invite link!
 (() => {

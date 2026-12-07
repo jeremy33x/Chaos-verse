@@ -31,7 +31,7 @@
         <h1 class="title-logo">CHAOS VERSE</h1>
         <div class="title-sub-pills">
           <span>🌍 8 3D WORLDS</span>
-          <span>🤖 7 HEROES</span>
+          <span>🤖 8 HEROES</span>
           <span>🎮 80 MINI-GAMES</span>
           <span>📱 QR PHONES &amp; XBOX PAD</span>
         </div>
@@ -406,7 +406,7 @@
             <button class="icon-btn" id="btn-hud-fullscreen" title="Toggle Fullscreen">⛶</button>
             <button class="icon-btn" id="btn-hud-settings" title="Audio, Briefing &amp; Graphics Settings">⚙️</button>
             <button class="icon-btn" id="btn-legend-toggle" title="Tile &amp; Item Guide">? Guide</button>
-            <button class="icon-btn" id="btn-exit-lobby" title="Return to Lobby">✕ Lobby</button>
+            <button class="icon-btn pause-hud-btn" id="btn-pause-menu" title="Pause Menu (ESC / Xbox MENU)">⏸ Pause</button>
           </div>
         </div>
 
@@ -779,7 +779,10 @@
           <div class="mg-3d-sub" id="mg-subtitle">Move + SPACE / Xbox A / Phone Action to ram rivals off the shrinking 3D island!</div>
         </div>
 
-        <div class="mg-3d-timer-pill" id="mg-timer">12.0s</div>
+        <div class="mg-3d-timer-group">
+          <div class="mg-3d-timer-pill" id="mg-timer">12.0s</div>
+          <button class="icon-btn mg-pause-btn interactive" id="btn-mg-pause" title="Pause Game (ESC / Xbox MENU)">⏸</button>
+        </div>
 
         <div class="mg-3d-scores" id="mg-live-scores"></div>
       </div>
@@ -982,6 +985,36 @@
         </div>
       </div>
     </div>
+
+    <!-- ==================== XBOX CONSOLE PAUSE MENU ==================== -->
+    <div id="pause-modal" class="modal-backdrop interactive hidden" style="z-index: 230;">
+      <div class="modal-box pause-blade-box">
+        <div class="pause-blade-header">
+          <div class="pause-blade-badge" id="pause-mode-badge">LOCAL PARTY MATCH</div>
+          <h2 class="pause-blade-title">⏸ GAME PAUSED</h2>
+          <p class="pause-blade-sub" id="pause-context-sub">Round 1 / 10 · Neon Nexus</p>
+        </div>
+        <div class="pause-online-note hidden" id="pause-online-note">
+          🌐 Online Room stays live in the background while menu is open.
+        </div>
+        <div class="pause-action-list" id="pause-action-list">
+          <button class="btn-primary pause-action-btn" id="btn-pause-resume">▶ Resume Game</button>
+          <button class="btn-secondary pause-action-btn" id="btn-pause-settings">⚙️ Settings &amp; MXC Hosts</button>
+          <button class="btn-secondary pause-action-btn" id="btn-pause-guide">📖 Tile, Item &amp; Controls Guide</button>
+          <button class="btn-secondary pause-action-btn" id="btn-pause-restart" style="border-color:var(--gold); color:var(--gold);">🔄 Restart Match</button>
+          <button class="btn-secondary pause-action-btn pause-danger-btn" id="btn-pause-exit">🚪 Exit to Lobby</button>
+        </div>
+        <div class="pause-blade-footer" id="pause-blade-footer">
+          Press <strong>ESC</strong> or <strong>Xbox MENU / (B)</strong> to resume
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== XBOX ACHIEVEMENT UNLOCKED TOAST RACK ==================== -->
+    <div id="achievement-toast-rack" class="achievement-toast-rack" aria-live="polite"></div>
+
+    <!-- ==================== DYNAMIC CONSOLE BUTTON-PROMPT BAR ==================== -->
+    <div id="console-prompt-bar" class="console-prompt-bar hidden" aria-hidden="true"></div>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>

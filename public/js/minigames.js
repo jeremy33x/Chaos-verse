@@ -84,6 +84,7 @@ export class ArcadeMinigameController {
     this.scene = scene;
 
     this.active = false;
+    this.paused = false;
     this.practiceMode = false;
     this.biome = 'tropical';
     this.gameMeta = null;
@@ -1835,7 +1836,7 @@ export class ArcadeMinigameController {
     }
 
     this.scene.onMinigameTick = (rawDt, elapsed) => {
-      if (!this.active) return;
+      if (!this.active || this.paused) return;
       const dt = Math.min(0.05, Math.max(0.001, Number.isFinite(rawDt) ? rawDt : 0.016));
       if (this._hitStopTimer > 0) {
         this._hitStopTimer = Math.max(0, this._hitStopTimer - dt);
@@ -2345,6 +2346,11 @@ export class ArcadeMinigameController {
     const p0Score = Math.max(0, Math.min(100, Math.round(scoreMap.get(p0.id) ?? 50)));
     const rec = recordArcadeHighScore(this.gameMeta.id, p0Score);
     const medal = getMedalForScore(p0Score);
+    if (typeof window !== 'undefined' && (rec.newAchievements?.length > 0 || rec.newlyUnlocked?.length > 0)) {
+      window.dispatchEvent(new CustomEvent('cv:achievements', {
+        detail: { achievements: rec.newAchievements || [], auras: rec.newlyUnlocked || [] }
+      }));
+    }
 
     if (this.practiceMode) {
       this.practiceEnded = true;
@@ -2417,6 +2423,10 @@ export class ArcadeMinigameController {
         .join('');
   }
 
+  setPaused(flag) {
+    this.paused = Boolean(flag);
+  }
+
   hide(restorePlayers = null) {
     if (this._roundBreakTimer) {
       clearTimeout(this._roundBreakTimer);
@@ -2424,6 +2434,7 @@ export class ArcadeMinigameController {
     }
     this._disposeLiveJumbotron();
     this.active = false;
+    this.paused = false;
     this.practiceMode = false;
     this.totalRounds = 1;
     this.currentRound = 1;

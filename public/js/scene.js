@@ -7,6 +7,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { getBoard, TILE_TYPES } from './boardData.js';
 import { gamepad } from './gamepad.js';
+import { sfx } from './audio.js';
 import { getPBRTextures } from './minigameTextures.js';
 import { createGem3D, createCoin3D, createHeroHat3D } from './minigameModels.js';
 
@@ -3447,6 +3448,36 @@ export class ChaosScene {
           glowTip.position.set(s * 0.44, -0.1, -0.44);
           wingGroup.add(jet, glowTip);
         }
+      } else if (player.shape === 'jester') {
+        // 🃏 CHAOS-JESTER: Twin Curved Neon Jester Horns with Golden Bells + 4 Orbiting Collar Gems!
+        const bellMat = new THREE.MeshStandardMaterial({
+          color: 0xffe600,
+          emissive: 0xffaa00,
+          emissiveIntensity: 0.85,
+          metalness: 0.72,
+          roughness: 0.18
+        });
+        const hornGeo = new THREE.ConeGeometry(0.14, 0.56, 5);
+        const bellGeo = new THREE.SphereGeometry(0.11, 10, 8);
+        for (const s of [-1, 1]) {
+          const horn = new THREE.Mesh(hornGeo, accentMat);
+          horn.position.set(s * 0.28, 0.94, 0.02);
+          horn.rotation.z = -s * 0.58;
+          horn.rotation.x = 0.14;
+          chassis.add(horn);
+
+          const bell = new THREE.Mesh(bellGeo, bellMat);
+          bell.position.set(s * 0.44, 1.16, 0.06);
+          chassis.add(bell);
+        }
+        const gemGeo = new THREE.OctahedronGeometry(0.12, 0);
+        for (let k = 0; k < 4; k++) {
+          const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+          const gem = new THREE.Mesh(gemGeo, k % 2 === 0 ? accentMat : bellMat);
+          gem.scale.set(0.85, 1.35, 0.85);
+          gem.position.set(Math.cos(a) * 0.58, 0.16, Math.sin(a) * 0.58);
+          wingGroup.add(gem);
+        }
       } else {
         const bladeGeo = new THREE.OctahedronGeometry(0.22, 0);
         for (let k = 0; k < 3; k++) {
@@ -4578,14 +4609,46 @@ export class ChaosScene {
     // 3D Host Pip swoops onto the Championship Podium stage cheering alongside the Champion!
     this.showHostPipAt(new THREE.Vector3(-2.1, 4.5, -2.0), 'win', true);
 
-    let fwTimer = 0.2;
-    const fwColors = [0xffe600, 0x00e5ff, 0xff2a54, 0x00ff9d, 0xbd00ff];
+    // Twin Sweeping Stadium Spotlight Cones framing the Championship Podium!
+    const spotCones = [];
+    const champColor = standings[0]?.color || 0xffe600;
+    const spotGeo = new THREE.ConeGeometry(3.4, 13.5, 20, 1, true);
+    spotGeo.translate(0, -6.75, 0);
+    for (const s of [-1, 1]) {
+      const coneMat = new THREE.MeshBasicMaterial({
+        color: s < 0 ? champColor : 0x00e5ff,
+        transparent: true,
+        opacity: 0.12,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      const cone = new THREE.Mesh(spotGeo, coneMat);
+      cone.position.set(s * 7.8, 11.8, -3.4);
+      this.minigameGroup.add(cone);
+      spotCones.push({ mesh: cone, side: s });
+    }
+
+    // Immediate Opening Confetti Cannon Burst over the Champion!
+    this.spawnConfetti3D({ x: 0, y: 6.4, z: -0.4 }, 64);
+
+    let fwTimer = 0.28;
+    let confettiTimer = 1.15;
+    const activeRockets = [];
+    const rocketGeo = new THREE.SphereGeometry(0.18, 8, 8);
+    const fwColors = [0xffe600, 0x00e5ff, 0xff2a54, 0x00ff9d, 0xbd00ff, 0xff9f1c];
     this.onMinigameTick = (dt, elapsed) => {
       trophyGrp.rotation.y = elapsed * 0.9;
       trophyGrp.position.y = 1.4 + Math.sin(elapsed * 2.2) * 0.25;
-      // Gentle celebratory camera sway + Champion victory jumps + 3D Fireworks!
+      // Gentle celebratory camera sway + Champion victory jumps + Rising 3D Fireworks + Confetti Rain!
       this.minigameCamera.pos.x = Math.sin(elapsed * 0.45) * 3.8;
       this.minigameCamera.pos.y = 6.2 + Math.sin(elapsed * 0.7) * 0.45;
+
+      // Sweeping spotlight beams across the stage
+      spotCones.forEach((sc, idx) => {
+        sc.mesh.rotation.z = sc.side * (0.46 + Math.sin(elapsed * 1.15 + idx * 1.4) * 0.22);
+        sc.mesh.rotation.x = 0.22 + Math.cos(elapsed * 0.9 + idx) * 0.1;
+      });
 
       podiumTargets.forEach((t) => {
         if (t.rankIdx === 0) {
@@ -4597,14 +4660,61 @@ export class ChaosScene {
         }
       });
 
+      // Launch rising 3D Firework Mortar Rockets from behind the stage!
       fwTimer -= dt;
       if (fwTimer <= 0) {
-        fwTimer = 0.78;
-        const fx = (Math.random() - 0.5) * 14;
-        const fy = 5.5 + Math.random() * 4.5;
-        const fz = -4.5 - Math.random() * 4;
+        fwTimer = 0.62 + Math.random() * 0.45;
         const col = fwColors[Math.floor(Math.random() * fwColors.length)];
-        this.spawn3DBurst({ x: fx, y: fy, z: fz }, col, 26);
+        const sx = (Math.random() - 0.5) * 14.5;
+        const sz = -4.2 - Math.random() * 4.8;
+        const rocket = new THREE.Mesh(rocketGeo, new THREE.MeshBasicMaterial({ color: col }));
+        rocket.position.set(sx, 0.3, sz);
+        this.minigameGroup.add(rocket);
+        activeRockets.push({
+          mesh: rocket,
+          vx: (Math.random() - 0.5) * 1.6,
+          vy: 11.5 + Math.random() * 4.0,
+          targetY: 6.4 + Math.random() * 4.2,
+          color: col,
+          trailTimer: 0
+        });
+      }
+
+      // Advance rising firework rockets & detonate dual-ring starbursts at apex!
+      for (let i = activeRockets.length - 1; i >= 0; i--) {
+        const r = activeRockets[i];
+        r.mesh.position.x += r.vx * dt;
+        r.mesh.position.y += r.vy * dt;
+        r.vy = Math.max(4.0, r.vy - 4.2 * dt);
+        r.trailTimer -= dt;
+        if (r.trailTimer <= 0) {
+          r.trailTimer = 0.055;
+          this.spawn3DBurst(
+            { x: r.mesh.position.x, y: r.mesh.position.y - 0.25, z: r.mesh.position.z },
+            0xffe600,
+            4
+          );
+        }
+        if (r.mesh.position.y >= r.targetY) {
+          const bx = r.mesh.position.x;
+          const by = r.mesh.position.y;
+          const bz = r.mesh.position.z;
+          this.spawn3DBurst({ x: bx, y: by, z: bz }, r.color, 34);
+          const secondCol = fwColors[(fwColors.indexOf(r.color) + 2) % fwColors.length];
+          this.spawn3DBurst({ x: bx, y: by, z: bz }, secondCol, 18);
+          this.spawn3DShockwave({ x: bx, y: by, z: bz }, `#${r.color.toString(16).padStart(6, '0')}`);
+          sfx.fireworkBurst?.();
+          this.minigameGroup.remove(r.mesh);
+          r.mesh.material?.dispose?.();
+          activeRockets.splice(i, 1);
+        }
+      }
+
+      // Continuous tumbling 3D foil ribbon confetti rain over the podium!
+      confettiTimer -= dt;
+      if (confettiTimer <= 0) {
+        confettiTimer = 1.45;
+        this.spawnConfetti3D({ x: (Math.random() - 0.5) * 6.5, y: 7.8, z: (Math.random() - 0.5) * 2.4 }, 28);
       }
     };
   }

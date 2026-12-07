@@ -186,6 +186,15 @@ export const CHASSIS_OPTIONS = [
     ultName: 'HYPER-TURBO',
     ultIcon: '🚀',
     ultDesc: 'Instant +4⚡ Flux & arms Triple Rocket (3d6 · 3–18 spaces) right now!'
+  },
+  {
+    id: 'jester',
+    label: '🃏 Chaos-Jester',
+    passiveName: 'Wildcard Luck',
+    passiveDesc: 'Earns +3⚡ & +10% Ult whenever landing on Chaos Event or Lucky spaces.',
+    ultName: 'WILD JACKPOT',
+    ultIcon: '🃏',
+    ultDesc: 'Gain +5⚡, draw a free Tactical Item (+6⚡ if full) & swipe 2⚡ from the #1 leader!'
   }
 ];
 

@@ -80,23 +80,35 @@ export function getRankTitle(level) {
 }
 
 export const ACHIEVEMENTS = [
-  { id: 'FIRST_MATCH', icon: '🌟', title: 'First Steps', desc: 'Complete your first match', check: (p) => p.matchesPlayed >= 1 },
-  { id: 'FIRST_WIN', icon: '👑', title: 'First Crown', desc: 'Win a match in Chaos Verse', check: (p) => p.wins >= 1 },
-  { id: 'HAT_TRICK', icon: '🏆', title: 'Hat Trick', desc: 'Win 3 matches', check: (p) => p.wins >= 3 },
-  { id: 'STAR_HOARDER', icon: '⭐', title: 'Star Collector', desc: 'Claim 10 career Chaos Stars', check: (p) => p.totalStars >= 10 },
-  { id: 'FLUX_TYCOON', icon: '⚡', title: 'Flux Tycoon', desc: 'Harvest 250+ career Flux', check: (p) => p.totalFlux >= 250 },
-  { id: 'VAULT_CRACKER', icon: '🏦', title: 'Vault Cracker', desc: 'Crack a 3D Vault Bank Jackpot', check: (p) => (p.vaultsCracked || 0) >= 1 },
-  { id: 'LUCKY_CLOVER', icon: '🍀', title: 'Four-Leaf Legend', desc: 'Spin 3 career Lucky Spaces', check: (p) => (p.luckySpins || 0) >= 3 },
-  { id: 'CUP_CHAMP', icon: '🥇', title: 'Party Cup Champion', desc: 'Win any 5-Game Party Cup', check: (p) => (p.cupsWon || 0) >= 1 },
-  { id: 'BOSS_SLAYER', icon: '👹', title: 'Special Cup Conqueror', desc: 'Win a 1v3 Boss Cup or 2v2 Co-Op Cup', check: (p) => (p.specialCupsWon || 0) >= 1 },
-  { id: 'TEAM_PLAYER', icon: '🤝', title: 'Dynamic Duo', desc: 'Win a 2v2 Team Battle match', check: (p) => (p.teamWins || 0) >= 1 },
-  { id: 'GOLD_ONE', icon: '🎯', title: 'Arcade Gold', desc: 'Earn a Gold Medal (90+) in any Arcade game', check: (p) => Object.values(p.arcadeBest || {}).some((s) => s >= 90) },
-  { id: 'GOLD_FOUR', icon: '🎮', title: 'Arcade Ace', desc: 'Earn Gold Medals in 4 different Arcade games', check: (p) => Object.values(p.arcadeBest || {}).filter((s) => s >= 90).length >= 4 },
-  { id: 'GOLD_TEN', icon: '🔥', title: 'Arcade Virtuoso', desc: 'Earn Gold Medals in 10 different Arcade games', check: (p) => Object.values(p.arcadeBest || {}).filter((s) => s >= 90).length >= 10 },
-  { id: 'WORLD_HOPPER', icon: '🗺️', title: 'World Traveler', desc: 'Play on 3 different worlds', check: (p) => (p.worldsPlayed || []).length >= 3 },
-  { id: 'ALL_WORLDS', icon: '🌍', title: 'Multiverse Explorer', desc: 'Play across all 8 worlds', check: (p) => (p.worldsPlayed || []).length >= 8 },
-  { id: 'LVL_FIVE', icon: '💎', title: 'Level 5 Legend', desc: 'Reach Pilot Level 5', check: (p) => p.level >= 5 }
+  { id: 'FIRST_MATCH', gs: 25, icon: '🌟', title: 'First Steps', desc: 'Complete your first match', check: (p) => p.matchesPlayed >= 1 },
+  { id: 'FIRST_WIN', gs: 50, icon: '👑', title: 'First Crown', desc: 'Win a match in Chaos Verse', check: (p) => p.wins >= 1 },
+  { id: 'HAT_TRICK', gs: 75, icon: '🏆', title: 'Hat Trick', desc: 'Win 3 matches', check: (p) => p.wins >= 3 },
+  { id: 'STAR_HOARDER', gs: 75, icon: '⭐', title: 'Star Collector', desc: 'Claim 10 career Chaos Stars', check: (p) => p.totalStars >= 10 },
+  { id: 'FLUX_TYCOON', gs: 50, icon: '⚡', title: 'Flux Tycoon', desc: 'Harvest 250+ career Flux', check: (p) => p.totalFlux >= 250 },
+  { id: 'VAULT_CRACKER', gs: 50, icon: '🏦', title: 'Vault Cracker', desc: 'Crack a 3D Vault Bank Jackpot', check: (p) => (p.vaultsCracked || 0) >= 1 },
+  { id: 'LUCKY_CLOVER', gs: 40, icon: '🍀', title: 'Four-Leaf Legend', desc: 'Spin 3 career Lucky Spaces', check: (p) => (p.luckySpins || 0) >= 3 },
+  { id: 'CUP_CHAMP', gs: 60, icon: '🥇', title: 'Party Cup Champion', desc: 'Win any 5-Game Party Cup', check: (p) => (p.cupsWon || 0) >= 1 },
+  { id: 'BOSS_SLAYER', gs: 75, icon: '👹', title: 'Special Cup Conqueror', desc: 'Win a 1v3 Boss Cup or 2v2 Co-Op Cup', check: (p) => (p.specialCupsWon || 0) >= 1 },
+  { id: 'TEAM_PLAYER', gs: 50, icon: '🤝', title: 'Dynamic Duo', desc: 'Win a 2v2 Team Battle match', check: (p) => (p.teamWins || 0) >= 1 },
+  { id: 'GOLD_ONE', gs: 40, icon: '🎯', title: 'Arcade Gold', desc: 'Earn a Gold Medal (90+) in any Arcade game', check: (p) => Object.values(p.arcadeBest || {}).some((s) => s >= 90) },
+  { id: 'GOLD_FOUR', gs: 60, icon: '🎮', title: 'Arcade Ace', desc: 'Earn Gold Medals in 4 different Arcade games', check: (p) => Object.values(p.arcadeBest || {}).filter((s) => s >= 90).length >= 4 },
+  { id: 'GOLD_TEN', gs: 100, icon: '🔥', title: 'Arcade Virtuoso', desc: 'Earn Gold Medals in 10 different Arcade games', check: (p) => Object.values(p.arcadeBest || {}).filter((s) => s >= 90).length >= 10 },
+  { id: 'WORLD_HOPPER', gs: 50, icon: '🗺️', title: 'World Traveler', desc: 'Play on 3 different worlds', check: (p) => (p.worldsPlayed || []).length >= 3 },
+  { id: 'ALL_WORLDS', gs: 100, icon: '🌍', title: 'Multiverse Explorer', desc: 'Play across all 8 worlds', check: (p) => (p.worldsPlayed || []).length >= 8 },
+  { id: 'LVL_FIVE', gs: 100, icon: '💎', title: 'Level 5 Legend', desc: 'Reach Pilot Level 5', check: (p) => p.level >= 5 }
 ];
+
+export function computeGamerscore(profile) {
+  const earnedSet = new Set(profile?.unlockedAchievements || []);
+  let earned = 0;
+  let total = 0;
+  ACHIEVEMENTS.forEach((a) => {
+    const pts = a.gs || 50;
+    total += pts;
+    if (earnedSet.has(a.id)) earned += pts;
+  });
+  return { earned, total };
+}
 
 function defaultProfile() {
   return {

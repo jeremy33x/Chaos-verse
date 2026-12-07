@@ -2700,31 +2700,53 @@ body.cutscene-active .host-broadcast-bar {
 .scene-wipe-overlay {
   position: fixed;
   inset: 0;
-  z-index: 95;
+  z-index: 215;
   pointer-events: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(125deg, rgba(11, 16, 36, 0.96) 0%, rgba(45, 16, 86, 0.96) 50%, rgba(11, 16, 36, 0.96) 100%);
-  animation: sceneWipeAnim 0.82s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  overflow: hidden;
+  background: linear-gradient(125deg, rgba(7, 11, 28, 0.97) 0%, rgba(42, 14, 88, 0.97) 48%, rgba(8, 28, 56, 0.97) 100%);
+  animation: sceneWipeAnim 0.84s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.scene-wipe-overlay::before {
+  content: '';
+  position: absolute;
+  inset: -20%;
+  background: linear-gradient(115deg, transparent 42%, rgba(0, 229, 255, 0.22) 48%, rgba(255, 230, 0, 0.28) 51%, transparent 57%);
+  animation: sceneWipeSweep 0.84s ease-out forwards;
 }
 @keyframes sceneWipeAnim {
-  0% { opacity: 0; transform: scale(1.08); }
-  28% { opacity: 1; transform: scale(1); }
-  74% { opacity: 1; transform: scale(1); }
-  100% { opacity: 0; transform: scale(0.96); }
+  0% { opacity: 0; clip-path: polygon(0 0, 0 0, -18% 100%, -18% 100%); }
+  26% { opacity: 1; clip-path: polygon(0 0, 118% 0, 100% 100%, 0 100%); }
+  72% { opacity: 1; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); }
+  100% { opacity: 0; clip-path: polygon(18% 0, 118% 0, 100% 100%, 100% 100%); }
+}
+@keyframes sceneWipeSweep {
+  0% { transform: translateX(-65%); }
+  100% { transform: translateX(65%); }
 }
 .scene-wipe-banner {
-  padding: 16px 34px;
+  position: relative;
+  z-index: 1;
+  padding: 16px 36px;
   border-radius: 999px;
   font-size: clamp(22px, 3.6vw, 38px);
   font-weight: 900;
   letter-spacing: 2px;
   color: #fff;
-  background: rgba(255, 230, 0, 0.16);
+  background: rgba(10, 16, 36, 0.84);
   border: 2.5px solid var(--gold);
-  box-shadow: 0 0 42px rgba(255, 230, 0, 0.5);
+  box-shadow: 0 0 42px rgba(255, 230, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.25);
   text-transform: uppercase;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.7);
+  animation: sceneWipeBannerPop 0.84s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes sceneWipeBannerPop {
+  0% { transform: scale(0.84) skewX(-6deg); opacity: 0; }
+  28% { transform: scale(1.04) skewX(-3deg); opacity: 1; }
+  74% { transform: scale(1) skewX(0deg); opacity: 1; }
+  100% { transform: scale(1.06); opacity: 0; }
 }
 
 .settings-row {
@@ -3353,4 +3375,337 @@ body.cutscene-active .host-broadcast-bar {
 .room-vis-pill:disabled {
   cursor: default;
   opacity: 0.85;
+}
+
+/* ==================== XBOX CONSOLE PAUSE MENU ==================== */
+.pause-hud-btn {
+  border-color: rgba(0, 229, 255, 0.55) !important;
+  color: #e0f7ff !important;
+}
+
+.mg-3d-timer-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mg-pause-btn {
+  padding: 8px 11px;
+  font-size: 14px;
+  border-radius: 12px;
+  border-color: rgba(0, 229, 255, 0.55);
+  background: rgba(8, 13, 30, 0.85);
+}
+
+.pause-blade-box {
+  max-width: 410px !important;
+  border-color: rgba(0, 229, 255, 0.65) !important;
+  background: linear-gradient(165deg, rgba(10, 16, 38, 0.96) 0%, rgba(18, 22, 52, 0.96) 100%) !important;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.78), 0 0 40px rgba(0, 229, 255, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+  text-align: center;
+}
+
+.pause-blade-header {
+  margin-bottom: 14px;
+}
+
+.pause-blade-badge {
+  display: inline-block;
+  padding: 3px 11px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--cyan);
+  background: rgba(0, 229, 255, 0.14);
+  border: 1px solid rgba(0, 229, 255, 0.45);
+  margin-bottom: 6px;
+}
+
+.pause-blade-title {
+  margin: 0;
+  font-size: 26px;
+  letter-spacing: 1.4px;
+  color: #fff;
+  text-shadow: 0 0 22px rgba(0, 229, 255, 0.45);
+}
+
+.pause-blade-sub {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.pause-online-note {
+  margin: 0 0 12px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(0, 229, 255, 0.4);
+  background: rgba(0, 229, 255, 0.1);
+  color: var(--cyan);
+  font-size: 11.5px;
+  font-weight: 800;
+}
+
+.pause-action-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.pause-action-btn {
+  width: 100%;
+  justify-content: center;
+  padding: 12px 16px;
+  font-size: 13.5px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+}
+
+.pause-action-btn.gp-focus {
+  outline: 2.5px solid var(--gold);
+  box-shadow: 0 0 22px rgba(255, 230, 0, 0.45);
+  transform: scale(1.02);
+}
+
+.pause-danger-btn {
+  border-color: rgba(255, 42, 84, 0.55) !important;
+  color: #ff7b97 !important;
+}
+
+.pause-danger-btn.confirm-armed {
+  background: linear-gradient(135deg, #ff2a54, #be123c) !important;
+  border-color: #fff !important;
+  color: #fff !important;
+  box-shadow: 0 0 26px rgba(255, 42, 84, 0.6);
+}
+
+.pause-blade-footer {
+  margin-top: 13px;
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+/* ==================== XBOX ACHIEVEMENT UNLOCKED TOAST ==================== */
+.achievement-toast-rack {
+  position: fixed;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 260;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: min(92vw, 440px);
+}
+
+.ach-toast {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  width: 100%;
+  padding: 11px 18px 11px 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(10, 18, 34, 0.96) 0%, rgba(16, 34, 42, 0.96) 100%);
+  border: 2px solid #00ff9d;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.72), 0 0 34px rgba(0, 255, 157, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  animation: achToastSlideIn 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.ach-toast.is-aura {
+  border-color: var(--gold);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.72), 0 0 34px rgba(255, 230, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.ach-toast.leaving {
+  animation: achToastSlideOut 0.38s ease-in forwards;
+}
+
+@keyframes achToastSlideIn {
+  0% { opacity: 0; transform: translateY(-38px) scale(0.86); }
+  65% { opacity: 1; transform: translateY(4px) scale(1.03); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes achToastSlideOut {
+  0% { opacity: 1; transform: translateY(0) scale(1); }
+  100% { opacity: 0; transform: translateY(-28px) scale(0.92); }
+}
+
+.ach-medallion {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  background: radial-gradient(circle at 30% 30%, #00ff9d, #0f766e 68%, #064e3b 100%);
+  border: 2px solid #ecfdf5;
+  box-shadow: 0 0 20px rgba(0, 255, 157, 0.65);
+  animation: achMedallionSpin 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ach-toast.is-aura .ach-medallion {
+  background: radial-gradient(circle at 30% 30%, #ffe600, #d97706 68%, #78350f 100%);
+  border-color: #fefce8;
+  box-shadow: 0 0 20px rgba(255, 230, 0, 0.7);
+}
+
+@keyframes achMedallionSpin {
+  0% { transform: scale(0.4) rotate(-180deg); }
+  70% { transform: scale(1.12) rotate(12deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+.ach-body {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.ach-kicker {
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: #00ff9d;
+}
+
+.ach-toast.is-aura .ach-kicker {
+  color: var(--gold);
+}
+
+.ach-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.ach-title {
+  font-size: 14.5px;
+  font-weight: 900;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ach-gs-pill {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 900;
+  color: #05131f;
+  background: linear-gradient(135deg, #ffe600, #00ff9d);
+  box-shadow: 0 0 10px rgba(0, 255, 157, 0.45);
+}
+
+.ach-desc {
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 600;
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.trophy-gs-badge {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 900;
+  color: var(--gold);
+  background: rgba(255, 230, 0, 0.14);
+  border: 1px solid rgba(255, 230, 0, 0.4);
+}
+
+/* ==================== DYNAMIC CONSOLE BUTTON-PROMPT BAR ==================== */
+.console-prompt-bar {
+  position: fixed;
+  right: 16px;
+  bottom: 12px;
+  z-index: 88;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: rgba(8, 12, 28, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+.cp-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #e2e8f0;
+  letter-spacing: 0.3px;
+}
+
+.cp-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 1;
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.cp-glyph.cp-a {
+  background: linear-gradient(145deg, #22c55e, #15803d);
+  border: 1px solid #86efac;
+}
+
+.cp-glyph.cp-b {
+  background: linear-gradient(145deg, #ef4444, #b91c1c);
+  border: 1px solid #fca5a5;
+}
+
+.cp-glyph.cp-x {
+  background: linear-gradient(145deg, #3b82f6, #1d4ed8);
+  border: 1px solid #93c5fd;
+}
+
+.cp-glyph.cp-y {
+  background: linear-gradient(145deg, #facc15, #ca8a04);
+  color: #0b1024;
+  border: 1px solid #fef08a;
+}
+
+.cp-glyph.cp-key {
+  border-radius: 5px;
+  background: linear-gradient(180deg, #334155, #1e293b);
+  border: 1px solid rgba(148, 163, 184, 0.55);
+  color: #f8fafc;
+}
+
+@media (max-width: 780px) {
+  .console-prompt-bar {
+    display: none !important;
+  }
 }
