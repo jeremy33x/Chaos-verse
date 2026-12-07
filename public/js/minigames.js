@@ -64,6 +64,36 @@ export const MULTI_ROUND_GAMES = new Set([
   'LASER_TAG_ARENA'
 ]);
 
+// Flagship open-arena action/brawler/sports mini-games that receive Breakable 3D Power-Up Crates!
+const CRATE_ELIGIBLE_GAMES = new Set([
+  'BUMPER_BRAWL',
+  'BOXING_RING',
+  'SUMO_BLADE',
+  'LASER_TAG_ARENA',
+  'BOMB_TAG',
+  'KING_OF_HILL',
+  'SNOWBALL_SUMMIT',
+  'TANK_ARENA',
+  'DODGEBALL_BLITZ',
+  'MECH_SOCCER',
+  'CYBER_HOCKEY',
+  'TREASURE_RUSH',
+  'TURF_TRAIL',
+  'HAZARD_GAUNTLET',
+  'SAFE_ZONE_SHUFFLE',
+  'GHOST_FLASHLIGHT',
+  'HAMMER_SWING',
+  'CRATE_SMASH',
+  'MAGNET_HEIST',
+  'UFO_ABDUCTION',
+  'SHEEP_HERDER',
+  'DISCO_FREEZE',
+  'VOLCANO_JUMP',
+  'BOSS_MECH_STOMP',
+  'BOSS_UFO_BEAM',
+  'BOSS_TURRET_BLITZ'
+]);
+
 const ALL_GAMES = {
   ...GAMES_GROUP_A,
   ...GAMES_GROUP_B,
@@ -118,10 +148,21 @@ export class ArcadeMinigameController {
     this._stadiumSparks = [];
     this._playerRings = new Map();
     this._playerTags = new Map();
+    this._pilotPhysState = new Map();
+    this._activeActors = new Map();
+    this._arenaCrates = [];
+    this._crateSpawnTimer = 2.8;
+    this._slowMoTimer = 0;
+    this._slowMoCooldown = 0;
+    this._slowMoFocus = null;
     this._urgentMode = false;
     this._feverShown = false;
     this._lastUrgentSec = 99;
     this._hitStopTimer = 0;
+    this.allPilots?.forEach((p) => {
+      const pv = this.scene?.playerVisuals?.[p.id];
+      if (pv?.chassis) pv.chassis.rotation.set(0, 0, 0);
+    });
     this.multiRoundEnabled = false;
     this.totalRounds = 1;
     this.currentRound = 1;
@@ -1513,10 +1554,21 @@ export class ArcadeMinigameController {
     this._stadiumSparks = [];
     this._playerRings = new Map();
     this._playerTags = new Map();
+    this._pilotPhysState = new Map();
+    this._activeActors = new Map();
+    this._arenaCrates = [];
+    this._crateSpawnTimer = 2.8;
+    this._slowMoTimer = 0;
+    this._slowMoCooldown = 0;
+    this._slowMoFocus = null;
     this._urgentMode = false;
     this._feverShown = false;
     this._lastUrgentSec = 99;
     this._hitStopTimer = 0;
+    this.allPilots?.forEach((p) => {
+      const pv = this.scene?.playerVisuals?.[p.id];
+      if (pv?.chassis) pv.chassis.rotation.set(0, 0, 0);
+    });
     this.remoteInputs.forEach((r) => {
       r.dx = 0; r.dy = 0; r.actionHeld = false; r.dashPressed = false;
     });
@@ -1940,36 +1992,261 @@ export class ArcadeMinigameController {
         return;
       }
       const roundSpeedMult = this.totalRounds > 1 ? (this.currentRound >= 3 ? 1.22 : this.currentRound === 2 ? 1.12 : 1.0) : 1.0;
-      const simDt = Math.min(0.05, dt * roundSpeedMult);
+      if (this._slowMoCooldown > 0) this._slowMoCooldown = Math.max(0, this._slowMoCooldown - dt);
+      let timeScale = 1.0;
+      if (this._slowMoTimer > 0) {
+        this._slowMoTimer = Math.max(0, this._slowMoTimer - dt);
+        timeScale = 0.28;
+      }
+      const simDt = Math.min(0.05, dt * roundSpeedMult * timeScale);
       tickFn(simDt, elapsed);
 
-      // Subtle Dynamic Mario Party Action Camera (gentle centroid tracking on non-scrolling arenas!)
+      // Breakable 3D Arena Power-Up Crates (spawn & animate in flagship open-arena games!)
+      if (CRATE_ELIGIBLE_GAMES.has(this.gameMeta?.id) && this.scene?.minigameGroup) {
+        this._tickArenaCrates(simDt, elapsed);
+      }
+
+      // Dynamic Action Camera + Dramatic Slow-Motion KO Impact Zoom!
       const isChaseCam = ['HOVER_RACE', 'BOULDER_RUN', 'BRIDGE_BALANCE', 'LAVA_CLIMB', 'BRICK_TOWER'].includes(this.gameMeta?.id);
       if (!isChaseCam && targetCamPos && this.scene.minigameCamera && this.allPilots.length > 0) {
-        let sumX = 0;
-        let sumZ = 0;
-        let cnt = 0;
-        for (const p of this.allPilots) {
-          const pv = this.scene.playerVisuals?.[p.id];
-          if (pv && pv.group.visible && pv.group.position.y > -2) {
-            sumX += pv.group.position.x;
-            sumZ += pv.group.position.z;
-            cnt++;
+        if (this._slowMoTimer > 0 && this._slowMoFocus) {
+          // Pull 26% closer toward the KO blast point during slow-motion!
+          const zx = THREE.MathUtils.lerp(targetCamPos.x, this._slowMoFocus.x, 0.26);
+          const zy = targetCamPos.y * 0.84;
+          const zz = THREE.MathUtils.lerp(targetCamPos.z, this._slowMoFocus.z + 4.5, 0.26);
+          this.scene.minigameCamera.pos.x = THREE.MathUtils.lerp(this.scene.minigameCamera.pos.x, zx, Math.min(1, dt * 8.5));
+          this.scene.minigameCamera.pos.y = THREE.MathUtils.lerp(this.scene.minigameCamera.pos.y, zy, Math.min(1, dt * 8.5));
+          this.scene.minigameCamera.pos.z = THREE.MathUtils.lerp(this.scene.minigameCamera.pos.z, zz, Math.min(1, dt * 8.5));
+        } else {
+          let sumX = 0;
+          let sumZ = 0;
+          let cnt = 0;
+          for (const p of this.allPilots) {
+            const pv = this.scene.playerVisuals?.[p.id];
+            if (pv && pv.group.visible && pv.group.position.y > -2) {
+              sumX += pv.group.position.x;
+              sumZ += pv.group.position.z;
+              cnt++;
+            }
           }
-        }
-        if (cnt > 0) {
-          const cx = THREE.MathUtils.clamp((sumX / cnt) * 0.22, -1.8, 1.8);
-          const cz = THREE.MathUtils.clamp((sumZ / cnt) * 0.14, -1.2, 1.2);
-          this.scene.minigameCamera.pos.x = THREE.MathUtils.lerp(this.scene.minigameCamera.pos.x, targetCamPos.x + cx, Math.min(1, dt * 3.2));
-          this.scene.minigameCamera.pos.z = THREE.MathUtils.lerp(this.scene.minigameCamera.pos.z, targetCamPos.z + cz, Math.min(1, dt * 3.2));
+          if (cnt > 0) {
+            const cx = THREE.MathUtils.clamp((sumX / cnt) * 0.22, -1.8, 1.8);
+            const cz = THREE.MathUtils.clamp((sumZ / cnt) * 0.14, -1.2, 1.2);
+            this.scene.minigameCamera.pos.x = THREE.MathUtils.lerp(this.scene.minigameCamera.pos.x, targetCamPos.x + cx, Math.min(1, dt * 3.2));
+            this.scene.minigameCamera.pos.y = THREE.MathUtils.lerp(this.scene.minigameCamera.pos.y, targetCamPos.y, Math.min(1, dt * 4.0));
+            this.scene.minigameCamera.pos.z = THREE.MathUtils.lerp(this.scene.minigameCamera.pos.z, targetCamPos.z + cz, Math.min(1, dt * 3.2));
+          }
         }
       }
     };
   }
 
+  _triggerSlowMoKO(x, y, z) {
+    if (this._slowMoCooldown > 0) return;
+    this._slowMoTimer = 0.36;
+    this._slowMoCooldown = 1.85;
+    this._slowMoFocus = { x, y, z };
+    this._hitStopTimer = Math.max(this._hitStopTimer, 0.055);
+    this.scene?.spawn3DShockwave?.({ x, y: Math.max(0.2, y), z }, '#ffe600');
+  }
+
+  _spawnArenaCrate() {
+    if (!this.scene?.minigameGroup) return;
+    const kinds = [
+      { id: 'blast', color: 0xff2a54, hex: '#ff2a54', label: '💣 SHOCKWAVE BLAST!' },
+      { id: 'speed', color: 0x00e5ff, hex: '#00e5ff', label: '⚡ TURBO OVERDRIVE!' },
+      { id: 'bonus', color: 0xffe600, hex: '#ffe600', label: '⭐ +10 CRATE JACKPOT!' },
+      { id: 'shield', color: 0x00ff9d, hex: '#00ff9d', label: '🛡️ TITAN FORCEFIELD!' }
+    ];
+    const kind = kinds[Math.floor(Math.random() * kinds.length)];
+    const angle = Math.random() * Math.PI * 2;
+    const rad = 2.6 + Math.random() * 4.2;
+    const x = Math.cos(angle) * rad;
+    const z = Math.sin(angle) * rad;
+
+    const grp = new THREE.Group();
+    const box = new THREE.Mesh(
+      new THREE.BoxGeometry(1.18, 1.18, 1.18),
+      new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.48, metalness: 0.25 })
+    );
+    box.position.y = 0.62;
+    const trim = new THREE.Mesh(
+      new THREE.BoxGeometry(1.26, 0.22, 1.26),
+      new THREE.MeshStandardMaterial({ color: kind.color, emissive: kind.color, emissiveIntensity: 0.85, roughness: 0.2 })
+    );
+    trim.position.y = 0.62;
+    const beacon = new THREE.Mesh(
+      new THREE.TorusGeometry(0.95, 0.065, 8, 24),
+      new THREE.MeshBasicMaterial({ color: kind.color, transparent: true, opacity: 0.78 })
+    );
+    beacon.rotation.x = Math.PI / 2;
+    beacon.position.y = 0.08;
+    grp.add(box, trim, beacon);
+    grp.position.set(x, 7.5, z);
+    this.scene.minigameGroup.add(grp);
+    this._arenaCrates.push({ grp, box, trim, beacon, x, z, y: 7.5, landed: false, kind, age: 0 });
+  }
+
+  _tickArenaCrates(dt, elapsed) {
+    this._crateSpawnTimer -= dt;
+    if (this._crateSpawnTimer <= 0 && this._arenaCrates.length < 2) {
+      this._crateSpawnTimer = 4.6 + Math.random() * 2.2;
+      this._spawnArenaCrate();
+    }
+    for (let i = this._arenaCrates.length - 1; i >= 0; i--) {
+      const c = this._arenaCrates[i];
+      c.age += dt;
+      if (!c.landed) {
+        c.y = Math.max(0.15, c.y - dt * 16.5);
+        c.grp.position.y = c.y;
+        if (c.y <= 0.16) {
+          c.landed = true;
+          this._spawnDustPuff(c.x, 0.18, c.z);
+          sfx.diceTick?.();
+        }
+      } else {
+        c.box.rotation.y = elapsed * 1.4;
+        c.trim.rotation.y = elapsed * 1.4;
+        c.grp.position.y = 0.15 + Math.sin(elapsed * 4.2 + i) * 0.12;
+        c.beacon.scale.setScalar(1 + Math.sin(elapsed * 5.5) * 0.1);
+      }
+
+      // Check hero smash collisions against all active tracked actors!
+      let smashedBy = null;
+      if (c.landed) {
+        for (const [, actor] of this._activeActors) {
+          if (actor.alive === false) continue;
+          const d = Math.hypot((actor.x || 0) - c.x, (actor.z || 0) - c.z);
+          if (d < 1.55) {
+            smashedBy = actor;
+            break;
+          }
+        }
+      }
+
+      if (smashedBy || c.age > 11.5) {
+        this.scene?.minigameGroup?.remove(c.grp);
+        c.grp.traverse((o) => {
+          o.geometry?.dispose?.();
+          if (o.material) {
+            if (Array.isArray(o.material)) o.material.forEach((m) => m.dispose?.());
+            else o.material.dispose?.();
+          }
+        });
+        this._arenaCrates.splice(i, 1);
+
+        if (smashedBy) {
+          this._spawnImpactDebris(c.x, 0.75, c.z, 0xd97706, 8);
+          this._spawnImpactDebris(c.x, 0.75, c.z, c.kind.color, 6);
+          this.scene?.spawn3DBurst?.({ x: c.x, y: 0.9, z: c.z }, c.kind.color, 26);
+          this.scene?.spawn3DShockwave?.({ x: c.x, y: 0.25, z: c.z }, c.kind.hex);
+          this._hitStopTimer = Math.max(this._hitStopTimer, 0.036);
+          this.scene?.triggerShake?.(0.32, 0.22);
+          sfx.diceLand?.(6);
+          sfx.boost?.();
+          this._spawnPopup(c.x, 2.2, c.z, c.kind.label, c.kind.hex);
+
+          const pState = this._pilotPhysState.get(smashedBy.pilot.id);
+          if (c.kind.id === 'speed') {
+            if (pState) pState.speedBuff = 4.5;
+          } else if (c.kind.id === 'shield') {
+            if (pState) pState.shieldBuff = 5.0;
+          } else if (c.kind.id === 'bonus') {
+            if (typeof smashedBy.score === 'number') smashedBy.score += 10;
+            sfx.coin?.();
+          } else if (c.kind.id === 'blast') {
+            // Massive radial shockwave blasting all nearby rivals outward with Fall Guys tumble!
+            for (const [otherId, other] of this._activeActors) {
+              if (otherId === smashedBy.pilot.id || other.alive === false) continue;
+              const dx = (other.x || 0) - c.x;
+              const dz = (other.z || 0) - c.z;
+              const dist = Math.max(0.4, Math.hypot(dx, dz));
+              if (dist < 7.5) {
+                const force = (1 - dist / 8.0) * 18.5;
+                if (typeof other.vx === 'number') other.vx += (dx / dist) * force;
+                if (typeof other.vz === 'number') other.vz += (dz / dist) * force;
+                const os = this._pilotPhysState.get(otherId);
+                if (os) {
+                  os.tumbleX = 11.5;
+                  os.tumbleZ = (Math.random() - 0.5) * 12;
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
   _syncMech3D(r, dt, yBase = 0.2, opts = null) {
     const pv = this.scene.playerVisuals[r.pilot.id];
     if (!pv) return;
+    this._activeActors.set(r.pilot.id, r);
+
+    // Track per-pilot physics state for Fall Guys knockback tumbles, KO explosions & Crate Power-Ups!
+    let ps = this._pilotPhysState.get(r.pilot.id);
+    if (!ps) {
+      ps = { prevVx: 0, prevVz: 0, wasAlive: r.alive !== false, tumbleX: 0, tumbleZ: 0, speedBuff: 0, shieldBuff: 0 };
+      this._pilotPhysState.set(r.pilot.id, ps);
+    }
+
+    // Apply active Crate Power-Up buffs!
+    if (ps.speedBuff > 0) {
+      ps.speedBuff = Math.max(0, ps.speedBuff - dt);
+      if (typeof r.vx === 'number' && typeof r.vz === 'number') {
+        const sNow = Math.hypot(r.vx, r.vz);
+        if (sNow > 0.5 && sNow < 17) {
+          r.vx *= 1 + Math.min(0.28, dt * 3.8);
+          r.vz *= 1 + Math.min(0.28, dt * 3.8);
+        }
+      }
+      if (Math.random() < 0.35) this.scene?.spawn3DBurst?.({ x: r.x, y: yBase + 0.5, z: r.z }, 0x00e5ff, 2);
+    }
+    if (ps.shieldBuff > 0) {
+      ps.shieldBuff = Math.max(0, ps.shieldBuff - dt);
+      if (pv.shield) pv.shield.visible = true;
+    } else if (pv.shield && this.scene?.minigameActive) {
+      pv.shield.visible = false;
+    }
+
+    // Detect sharp knockback impulse or hit -> trigger real 3D Fall Guys tumble spin & impact sparks!
+    const dv = Math.hypot((r.vx || 0) - ps.prevVx, (r.vz || 0) - ps.prevVz);
+    const isHitNow = Boolean(opts?.hit || (r.stun && r.stun > 0));
+    if ((dv > 10.5 || isHitNow) && ps.shieldBuff <= 0 && r.alive !== false) {
+      if (Math.abs(ps.tumbleX) < 3.5) {
+        ps.tumbleX = (r.vz >= 0 ? 1 : -1) * Math.min(13.5, 6.5 + dv * 0.45);
+        ps.tumbleZ = -(r.vx >= 0 ? 1 : -1) * Math.min(11.0, 5.0 + dv * 0.35);
+        this._spawnImpactDebris(r.x, yBase + 0.7, r.z, r.pilot.color, 5);
+      }
+    }
+
+    // Detect Dramatic Elimination / KO -> Starburst + Flying Shards + Crowd Gasp + Slow-Mo Zoom Camera!
+    if (ps.wasAlive && r.alive === false) {
+      ps.wasAlive = false;
+      this.scene?.spawn3DBurst?.({ x: r.x, y: Math.max(0.6, yBase + 0.8), z: r.z }, r.pilot.color, 34);
+      this._spawnImpactDebris(r.x, Math.max(0.6, yBase + 0.8), r.z, 0xffe600, 10);
+      this._spawnPopup(r.x, Math.max(1.8, yBase + 2.1), r.z, `💥 ${r.pilot.name} K.O.!`, '#ff2a54');
+      sfx.crowdGasp?.(0.95);
+      this._triggerSlowMoKO(r.x, Math.max(0.5, yBase), r.z);
+    } else if (r.alive !== false) {
+      ps.wasAlive = true;
+    }
+    ps.prevVx = r.vx || 0;
+    ps.prevVz = r.vz || 0;
+
+    // Integrate & elastically damp 3D knockback tumble on hero chassis!
+    if (pv.chassis) {
+      if (Math.abs(ps.tumbleX) > 0.15 || Math.abs(ps.tumbleZ) > 0.15) {
+        pv.chassis.rotation.x += ps.tumbleX * dt;
+        pv.chassis.rotation.z += ps.tumbleZ * dt;
+        const damp = Math.exp(-dt * 5.2);
+        ps.tumbleX *= damp;
+        ps.tumbleZ *= damp;
+      } else {
+        pv.chassis.rotation.x = THREE.MathUtils.lerp(pv.chassis.rotation.x, 0, Math.min(1, dt * 12));
+        pv.chassis.rotation.z = THREE.MathUtils.lerp(pv.chassis.rotation.z, 0, Math.min(1, dt * 12));
+      }
+    }
     // Invulnerability flicker blink
     const invuln = opts?.invuln ?? r.invuln ?? 0;
     pv.group.visible = invuln > 0 ? Math.floor(invuln * 16) % 2 === 0 : true;
@@ -2454,8 +2731,15 @@ export class ArcadeMinigameController {
       if (pv) {
         pv.group.scale.set(1, 1, 1);
         pv.group.visible = true;
+        if (pv.chassis) pv.chassis.rotation.set(0, 0, 0);
+        if (pv.shield) pv.shield.visible = false;
       }
     });
+    this._arenaCrates = [];
+    this._slowMoTimer = 0;
+    this._slowMoFocus = null;
+    this._pilotPhysState?.clear?.();
+    this._activeActors?.clear?.();
     if (this.scene?.minigameActive) {
       this.scene.exitMinigameStage(restorePlayers);
     }
