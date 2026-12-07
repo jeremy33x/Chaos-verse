@@ -1,5 +1,5 @@
 // Auto-generated MXC-style 3-Host Booth Registry (Vic Vandal, Kenny Chaos & Guy LeDouche)
-// 3 Distinct Accents & Personalities: Vic (British Anchor), Kenny (American Degenerate), Guy (European Field Creep)
+// 3 Distinct Accents & Personalities: Vic (British Anchor), Kenny (American Degenerate), Guy (MXC Field Reporter)
 
 export const HOST_PERSONAS = {
   vic: { id: 'vic', name: 'VIC VANDAL', role: 'BRITISH BOOTH ANCHOR', icon: '🎙️', hex: '#ffe600' },
@@ -62,7 +62,7 @@ export const HOST_QUIP_LIST = [
     "host": "guy",
     "category": "welcome",
     "mood": "hype",
-    "text": "Ooh la la, Guy LeDouche here! Welcome, my gorgeous little disasters. Tonight, we get very, very naughty."
+    "text": "Hey hey! Guy LeDouche here on the floor! Welcome, my fearless little disasters. Tonight, we get very, very wild!"
   },
   {
     "id": "showtime_vic",
@@ -195,7 +195,7 @@ export const HOST_QUIP_LIST = [
     "host": "guy",
     "category": "photo_finish",
     "mood": "win",
-    "text": "Ooh la la! That finish was tighter than Guy's leather trousers after taco night!"
+    "text": "Oh! Guy like! That finish was tighter than my jumpsuit after taco night!"
   },
   {
     "id": "mg_winner_vic",
@@ -216,7 +216,7 @@ export const HOST_QUIP_LIST = [
     "host": "guy",
     "category": "mg_winner",
     "mood": "win",
-    "text": "Magnifique! Such dominance! Guy wants to give the winner a very long, very awkward hug."
+    "text": "Spectacular! Such dominance! Guy wants to give the winner a very long, very awkward hug!"
   },
   {
     "id": "series_champ_vic",

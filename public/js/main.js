@@ -2475,7 +2475,7 @@ const applySettings = () => {
     trio: 'All 3 (Vic, Kenny & Guy)',
     vic: 'Vic Vandal (Deadpan British Snob)',
     kenny: 'Kenny Chaos (Raunchy American)',
-    guy: 'Guy LeDouche (Sleazy Euro Creep)',
+    guy: 'Guy LeDouche (MXC Field Reporter)',
     off: 'Muted / Off'
   };
   if ($('set-host-mode-val')) $('set-host-mode-val').textContent = hostModeLabels[hMode] || hostModeLabels.trio;
