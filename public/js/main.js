@@ -2896,7 +2896,7 @@ $('ws-showdown-picker')?.querySelectorAll('.round-btn').forEach((btn) => {
     localShowdownEvery = Number(btn.dataset.iv) || 2;
     $('local-showdown-picker')?.querySelectorAll('.round-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.every) === localShowdownEvery));
     $('ws-showdown-picker')?.querySelectorAll('.round-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.iv) === localShowdownEvery));
-    updateLocalRulesSummary?.();
+    syncWorldStageUI?.();
   });
 });
 $('btn-ws-career')?.addEventListener('click', () => {
@@ -4600,7 +4600,7 @@ function openPauseMenu(silent = false) {
   _resetPauseExitConfirm();
   if (!silent) sfx.click();
 
-  const isOnline = engine.mode === 'online' || Boolean(activeCup?.online);
+  const isOnline = engine.mode === 'online' || Boolean(activePartyCup?.online);
   if (!isOnline && minigameUI.active) {
     minigameUI.setPaused(true);
   }
@@ -4625,7 +4625,7 @@ function openPauseMenu(silent = false) {
     if (sub) sub.textContent = `Round ${engine.round || 1} / ${engine.maxRounds || 10} · ${bName}`;
     if (onlineNote) onlineNote.classList.toggle('hidden', !isOnline);
     if (restartBtn) {
-      restartBtn.classList.toggle('hidden', isOnline || Boolean(activeCup));
+      restartBtn.classList.toggle('hidden', isOnline || Boolean(activePartyCup));
       restartBtn.textContent = '🔄 Restart Match';
     }
   }
@@ -4656,6 +4656,9 @@ function togglePauseMenu() {
 $('btn-pause-menu')?.addEventListener('click', () => togglePauseMenu());
 $('btn-mg-pause')?.addEventListener('click', () => togglePauseMenu());
 $('btn-pause-resume')?.addEventListener('click', () => closePauseMenu());
+$('pause-modal')?.addEventListener('click', (e) => {
+  if (e.target === $('pause-modal')) closePauseMenu();
+});
 $('btn-pause-settings')?.addEventListener('click', () => {
   reopenPauseAfterSubmodal = true;
   $('pause-modal')?.classList.add('hidden');

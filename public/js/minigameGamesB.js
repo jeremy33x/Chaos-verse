@@ -99,6 +99,7 @@ export const GAMES_GROUP_B = {
     let dir = 1;
     let nextReverse = 6.5;
     let reverseWarned = false;
+    let reverseBannerTimer = 0;
     let clearCounter = 0;
 
     const syncStart = () => {
@@ -112,6 +113,12 @@ export const GAMES_GROUP_B = {
     ctrl._startWith3DCountdown((dt) => {
       if (!ctrl.active) return;
       elapsed += dt;
+      if (reverseBannerTimer > 0) {
+        reverseBannerTimer -= dt;
+        if (reverseBannerTimer <= 0 && !reverseWarned) {
+          ctrl.dom.signalBanner?.classList.add('hidden');
+        }
+      }
 
       // 0.85s Yellow Spark Pre-Reverse Warning before reversing direction!
       if (!reverseWarned && elapsed >= nextReverse - 0.85) {
@@ -139,7 +146,7 @@ export const GAMES_GROUP_B = {
           ctrl.dom.signalBanner.style.color = '#00ff9d';
           ctrl.dom.signalBanner.style.borderColor = '#00ff9d';
           ctrl.dom.signalBanner.textContent = dir > 0 ? '⚡ REVERSED ↻!' : '⚡ REVERSED ↺!';
-          setTimeout(() => ctrl.dom.signalBanner?.classList.add('hidden'), 1000);
+          reverseBannerTimer = 1.0;
         }
       }
 
