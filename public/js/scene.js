@@ -551,15 +551,27 @@ export class ChaosScene {
   _initPostProcessing() {
     this.useBloom = false;
     try {
-      this.composer = new EffectComposer(this.renderer);
-      this.composer.addPass(new RenderPass(this.scene, this.camera));
       const isMobile = window.innerWidth < 860 || /Android|iPhone|iPad/i.test(navigator.userAgent);
-      const scale = isMobile ? 0.6 : 1;
+      const pr = this.renderer.getPixelRatio();
+      const rt = new THREE.WebGLRenderTarget(
+        Math.max(1, Math.floor(window.innerWidth * pr)),
+        Math.max(1, Math.floor(window.innerHeight * pr)),
+        {
+          type: THREE.HalfFloatType,
+          samples: isMobile ? 0 : 4
+        }
+      );
+      this.composer = new EffectComposer(this.renderer, rt);
+      this.composer.setPixelRatio(pr);
+      this.composer.setSize(window.innerWidth, window.innerHeight);
+      this.composer.addPass(new RenderPass(this.scene, this.camera));
+      const scale = isMobile ? 0.5 : 0.75;
+      // High HDR threshold (> 1.1) ensures ONLY genuinely glowing stars/neon/lava bloom — zero milky fog over terrain or sky!
       this.bloomPass = new UnrealBloomPass(
         new THREE.Vector2(Math.floor(window.innerWidth * scale), Math.floor(window.innerHeight * scale)),
-        isMobile ? 0.52 : 0.62,
-        0.45,
-        0.34
+        0.16,
+        0.24,
+        1.35
       );
       this.composer.addPass(this.bloomPass);
       this.composer.addPass(new OutputPass());
@@ -2091,11 +2103,12 @@ export class ChaosScene {
     this.orbitalRing.scale.setScalar(wScale);
     if (this.starField) this.starField.visible = !theme.daylight;
     if (this.bloomPass) {
-      // High threshold on daylight worlds prevents bright sand/snow/water/sky from blowing out into white haze!
-      this.bloomPass.threshold = theme.daylight ? 0.92 : 0.48;
-      this.bloomPass.strength = theme.daylight ? 0.14 : (theme.bloomStrength ?? 0.42);
+      // HDR-selective bloom (>1.12 dark / >1.45 daylight) prevents hazy white/dim fog veil while keeping stars & neon crisp!
+      this.bloomPass.threshold = theme.daylight ? 1.45 : 1.12;
+      this.bloomPass.strength = theme.daylight ? 0.14 : Math.min(0.26, (theme.bloomStrength ?? 0.34) * 0.65);
+      this.bloomPass.radius = theme.daylight ? 0.22 : 0.26;
     }
-    this.renderer.toneMappingExposure = theme.daylight ? 0.96 : 1.1;
+    this.renderer.toneMappingExposure = theme.daylight ? 1.04 : 1.12;
 
     this.floorUniforms.uFloorMode.value = theme.floorMode ?? 5;
     this.floorUniforms.uFadeMax.value = 92.0 * wScale;
@@ -4728,12 +4741,20 @@ export class ChaosScene {
 
   setQualityMode(mode = 'ultra') {
     const perf = mode === 'perf';
+    const isMobile = window.innerWidth < 860 || /Android|iPhone|iPad/i.test(navigator.userAgent);
+    const pr = perf ? 1 : Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
     if (this.renderer) {
-      this.renderer.setPixelRatio(perf ? 1 : Math.min(window.devicePixelRatio || 1, 2));
+      this.renderer.setPixelRatio(pr);
+    }
+    if (this.composer) {
+      this.composer.setPixelRatio(pr);
+      this.composer.setSize(window.innerWidth, window.innerHeight);
     }
     if (this.bloomPass) {
       this.bloomPass.enabled = !perf;
     }
+    // Performance mode bypasses EffectComposer completely for direct hardware-MSAA speed; Ultra uses HDR 4x MSAA selective bloom!
+    this.useBloom = !perf && Boolean(this.composer);
   }
 
   updateBankJackpot(amount = 6) {

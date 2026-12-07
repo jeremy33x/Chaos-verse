@@ -651,6 +651,7 @@ io.on('connection', (socket) => {
       slot: reserved.slot,
       auraId: reserved.auraId || 'DEFAULT',
       hat: reserved.hat || DEFAULT_SLOT_HATS[reserved.slot] || 'NONE',
+      shape: reserved.shape || VALID_SHAPES[reserved.slot] || 'valkyrie',
       token: cleanToken
     });
     if (!room.members.some((m) => m.socketId === room.hostId)) {
@@ -1039,6 +1040,7 @@ io.on('connection', (socket) => {
         name: leaving.name,
         auraId: leaving.auraId,
         hat: leaving.hat,
+        shape: leaving.shape,
         disconnectedAt: Date.now()
       });
     } else if (explicitLeave && leaving?.token) {

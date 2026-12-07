@@ -2835,7 +2835,7 @@ function openMutatorsModal() {
     });
   }
   $('ws-showdown-picker')?.querySelectorAll('.round-btn').forEach((btn) => {
-    btn.classList.toggle('active', Number(btn.dataset.iv) === localShowdownInterval);
+    btn.classList.toggle('active', Number(btn.dataset.iv) === localShowdownEvery);
   });
   $('mutators-modal')?.classList.remove('hidden');
 }
@@ -2893,9 +2893,10 @@ $('btn-close-mutators')?.addEventListener('click', () => {
 $('ws-showdown-picker')?.querySelectorAll('.round-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     sfx.click();
-    localShowdownInterval = Number(btn.dataset.iv) || 2;
-    $('local-showdown-picker')?.querySelectorAll('.round-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.iv) === localShowdownInterval));
-    $('ws-showdown-picker')?.querySelectorAll('.round-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.iv) === localShowdownInterval));
+    localShowdownEvery = Number(btn.dataset.iv) || 2;
+    $('local-showdown-picker')?.querySelectorAll('.round-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.every) === localShowdownEvery));
+    $('ws-showdown-picker')?.querySelectorAll('.round-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.iv) === localShowdownEvery));
+    updateLocalRulesSummary?.();
   });
 });
 $('btn-ws-career')?.addEventListener('click', () => {
@@ -2905,7 +2906,7 @@ $('btn-ws-career')?.addEventListener('click', () => {
 });
 $('btn-ws-settings')?.addEventListener('click', () => openSettingsModal());
 $('btn-ws-qr')?.addEventListener('click', () => $('btn-open-qr')?.click());
-$('btn-ws-resume')?.addEventListener('click', () => $('btn-resume-match')?.click());
+$('btn-ws-resume')?.addEventListener('click', () => $('btn-resume-saved')?.click());
 $('btn-ws-next-stage')?.addEventListener('click', () => enterHeroStage());
 
 $('btn-hs-back-worlds')?.addEventListener('click', () => {
@@ -2979,8 +2980,15 @@ $('tab-arcade').addEventListener('click', () => switchLobbyTab('arcade'));
 
 function launchPracticeMinigame(gameId) {
   scene.clearHeroTurntable3D?.();
+  scene.exitHeroSelectStage3D?.();
   sfx.click();
   sfx.setMusicMode('showdown');
+  $('title-screen')?.classList.add('hidden');
+  $('world-stage-overlay')?.classList.add('hidden');
+  $('hero-stage-overlay')?.classList.add('hidden');
+  $('mutators-modal')?.classList.add('hidden');
+  $('hero-vault-modal')?.classList.add('hidden');
+  $('session-board-modal')?.classList.add('hidden');
   $('qr-modal')?.classList.add('hidden');
   $('lobby-screen').classList.add('hidden');
   const roster = localConfig.map((p, idx) => ({
@@ -3188,6 +3196,14 @@ async function startPartyCup(count = 5, theme = 'ALL') {
   lastVictoryWasCup = false;
   sfx.bonus();
   sfx.setMusicMode('showdown');
+  scene.clearHeroTurntable3D?.();
+  scene.exitHeroSelectStage3D?.();
+  $('title-screen')?.classList.add('hidden');
+  $('world-stage-overlay')?.classList.add('hidden');
+  $('hero-stage-overlay')?.classList.add('hidden');
+  $('mutators-modal')?.classList.add('hidden');
+  $('hero-vault-modal')?.classList.add('hidden');
+  $('session-board-modal')?.classList.add('hidden');
   $('qr-modal')?.classList.add('hidden');
   $('victory-modal')?.classList.add('hidden');
   $('victory-online-wait')?.classList.add('hidden');
@@ -3239,6 +3255,14 @@ function startOnlinePartyCup({ code, hostId, boardId, theme = 'ALL', gameIds = [
   lastVictoryWasCup = false;
   sfx.bonus();
   sfx.setMusicMode('showdown');
+  scene.clearHeroTurntable3D?.();
+  scene.exitHeroSelectStage3D?.();
+  $('title-screen')?.classList.add('hidden');
+  $('world-stage-overlay')?.classList.add('hidden');
+  $('hero-stage-overlay')?.classList.add('hidden');
+  $('mutators-modal')?.classList.add('hidden');
+  $('hero-vault-modal')?.classList.add('hidden');
+  $('session-board-modal')?.classList.add('hidden');
   $('qr-modal')?.classList.add('hidden');
   $('victory-modal')?.classList.add('hidden');
   $('victory-online-wait')?.classList.add('hidden');
@@ -4923,8 +4947,13 @@ window.addEventListener('keydown', (e) => {
 
   if (pauseMenuOpen) return;
 
+  const hasBlockingOverlayModal = () =>
+    ['mutators-modal', 'hero-vault-modal', 'career-modal', 'settings-modal', 'session-board-modal', 'qr-modal', 'legend-panel'].some(
+      (id) => $(id) && !$(id).classList.contains('hidden')
+    );
+
   // Title Screen Keyboard Navigation (Arrow Left/Right + Enter/Space)
-  if (!$('title-screen')?.classList.contains('hidden') && $('career-modal')?.classList.contains('hidden')) {
+  if (!$('title-screen')?.classList.contains('hidden') && !hasBlockingOverlayModal()) {
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { e.preventDefault(); focusTitleButton(gpTitleIdx - 1, true); return; }
     if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { e.preventDefault(); focusTitleButton(gpTitleIdx + 1, true); return; }
     if (e.key === 'Enter' || e.key === ' ') {
@@ -4935,12 +4964,12 @@ window.addEventListener('keydown', (e) => {
   }
 
   // Full-Screen World Carousel & 4-Pedestal Hero Select Keyboard Controls
-  if (!$('world-stage-overlay')?.classList.contains('hidden') && $('mutators-modal')?.classList.contains('hidden')) {
+  if (!$('world-stage-overlay')?.classList.contains('hidden') && !hasBlockingOverlayModal()) {
     if (e.key === 'ArrowLeft') { e.preventDefault(); stepWorldCarousel(-1); return; }
     if (e.key === 'ArrowRight') { e.preventDefault(); stepWorldCarousel(1); return; }
     if (e.key === 'Enter') { e.preventDefault(); enterHeroStage(); return; }
   }
-  if (!$('hero-stage-overlay')?.classList.contains('hidden')) {
+  if (!$('hero-stage-overlay')?.classList.contains('hidden') && !hasBlockingOverlayModal()) {
     if (e.key === 'ArrowLeft') { e.preventDefault(); cycleFighterHero(focusedHeroSlot, -1); return; }
     if (e.key === 'ArrowRight') { e.preventDefault(); cycleFighterHero(focusedHeroSlot, 1); return; }
     if (e.key === 'Enter') { e.preventDefault(); $('btn-hs-launch')?.click(); return; }
@@ -5051,12 +5080,29 @@ gamepad.onEvent((evt) => {
     return;
   }
 
-  // Cinematic Console Title Screen navigation & shortcuts on Xbox Gamepad!
-  if (!$('title-screen')?.classList.contains('hidden')) {
-    if (!$('career-modal')?.classList.contains('hidden')) {
-      if (evt.button === 'B') $('btn-close-career')?.click();
+  // Top-level overlay modals always intercept Xbox B (close) and prevent leaking into menus behind them!
+  const overlayCloseMap = [
+    ['mutators-modal', 'btn-close-mutators'],
+    ['hero-vault-modal', 'btn-close-hero-vault'],
+    ['session-board-modal', 'btn-close-session'],
+    ['settings-modal', 'btn-close-settings'],
+    ['career-modal', 'btn-close-career'],
+    ['qr-modal', 'btn-close-qr'],
+    ['legend-panel', 'btn-close-legend']
+  ];
+  for (const [modalId, closeBtnId] of overlayCloseMap) {
+    const modalEl = $(modalId);
+    if (modalEl && !modalEl.classList.contains('hidden')) {
+      if (evt.button === 'B') {
+        if ($(closeBtnId)) $(closeBtnId).click();
+        else modalEl.classList.add('hidden');
+      }
       return;
     }
+  }
+
+  // Cinematic Console Title Screen navigation & shortcuts on Xbox Gamepad!
+  if (!$('title-screen')?.classList.contains('hidden')) {
     if (evt.button === 'LEFT' || evt.button === 'LB') focusTitleButton(gpTitleIdx - 1, true);
     else if (evt.button === 'RIGHT' || evt.button === 'RB') focusTitleButton(gpTitleIdx + 1, true);
     else if (evt.button === 'A') $(TITLE_MENU_IDS[gpTitleIdx])?.click();
@@ -5068,10 +5114,6 @@ gamepad.onEvent((evt) => {
 
   // Stage 1: Full-Screen 3D World Carousel Gamepad Controls!
   if (!$('world-stage-overlay')?.classList.contains('hidden')) {
-    if (!$('mutators-modal')?.classList.contains('hidden')) {
-      if (evt.button === 'B' || evt.button === 'A') $('btn-close-mutators')?.click();
-      return;
-    }
     if (evt.button === 'LEFT' || evt.button === 'LB') stepWorldCarousel(-1);
     else if (evt.button === 'RIGHT' || evt.button === 'RB') stepWorldCarousel(1);
     else if (evt.button === 'LT' || evt.button === 'RT') $('btn-ws-size')?.click();
@@ -5755,6 +5797,10 @@ if (socket) {
           sfx.coin();
           renderLocalSetup();
           refreshLobbyHeroesOnly(cmd.slot);
+          if (!$('hero-stage-overlay')?.classList.contains('hidden')) {
+            renderFighterTray();
+            scene.updateHeroSelectStage3D?.(localConfig, cmd.slot, focusedHeroSlot);
+          }
           broadcastTvStateToPhones(engine.getSnapshot());
         }
         return;
@@ -5767,6 +5813,10 @@ if (socket) {
           sfx.coin();
           renderLocalSetup();
           refreshLobbyHeroesOnly(cmd.slot);
+          if (!$('hero-stage-overlay')?.classList.contains('hidden')) {
+            renderFighterTray();
+            scene.updateHeroSelectStage3D?.(localConfig, cmd.slot, focusedHeroSlot);
+          }
           broadcastTvStateToPhones(engine.getSnapshot());
         }
         return;
@@ -5778,6 +5828,10 @@ if (socket) {
           sfx.coin();
           renderLocalSetup();
           refreshLobbyHeroesOnly(cmd.slot);
+          if (!$('hero-stage-overlay')?.classList.contains('hidden')) {
+            renderFighterTray();
+            scene.updateHeroSelectStage3D?.(localConfig, cmd.slot, focusedHeroSlot);
+          }
           broadcastTvStateToPhones(engine.getSnapshot());
         }
         return;
@@ -5791,11 +5845,14 @@ if (socket) {
           sfx.click();
           renderBoardPickers();
           refreshLobbyPreview(selectedBoardId, selectedBoardSize, previewBoardSeed);
+          syncWorldStageUI();
           broadcastTvStateToPhones(engine.getSnapshot());
         } else if (cmd.action === 'LOBBY_RANDOM_WORLD') {
           $('btn-random-world')?.click();
+          syncWorldStageUI();
         } else if (cmd.action === 'LOBBY_REROLL_MAP') {
           $('btn-reroll-map')?.click();
+          syncWorldStageUI();
           broadcastTvStateToPhones(engine.getSnapshot());
         } else if (cmd.action === 'LOBBY_SET_SIZE' && BOARD_SIZES[cmd.boardSize]) {
           selectedBoardSize = cmd.boardSize;
@@ -5803,22 +5860,26 @@ if (socket) {
           sfx.click();
           renderBoardPickers();
           refreshLobbyPreview(selectedBoardId, selectedBoardSize);
+          syncWorldStageUI();
           broadcastTvStateToPhones(engine.getSnapshot());
         } else if (cmd.action === 'LOBBY_SET_ROUNDS' && [5, 10, 15].includes(Number(cmd.maxRounds))) {
           localMaxRounds = Number(cmd.maxRounds);
           $('local-round-picker')?.querySelectorAll('.round-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.rounds) === localMaxRounds));
           sfx.click();
+          syncWorldStageUI();
           broadcastTvStateToPhones(engine.getSnapshot());
         } else if (cmd.action === 'LOBBY_SET_TEAM') {
           localTeamMode = Boolean(cmd.teamMode);
           $('local-mode-picker')?.querySelectorAll('.round-btn').forEach((b) => b.classList.toggle('active', (b.dataset.team === '1') === localTeamMode));
           sfx.click();
           renderLocalSetup();
+          syncWorldStageUI();
           broadcastTvStateToPhones(engine.getSnapshot());
         } else if (cmd.action === 'LOBBY_TOGGLE_MUTATOR' && cmd.mutatorId in localMutators) {
           localMutators[cmd.mutatorId] = !localMutators[cmd.mutatorId];
           sfx.click();
           renderMutatorPicker();
+          syncWorldStageUI();
           broadcastTvStateToPhones(engine.getSnapshot());
         } else if (cmd.action === 'LOBBY_START') {
           $('qr-modal').classList.add('hidden');
@@ -5927,11 +5988,31 @@ refreshLobbyPreview(selectedBoardId);
 syncAfterDarkUI();
 updateConsolePromptBar();
 
+// Backdrop click-to-close on all overlay modals so clicking outside any dialog closes it cleanly
+[
+  ['career-modal', 'btn-close-career'],
+  ['settings-modal', 'btn-close-settings'],
+  ['hero-vault-modal', 'btn-close-hero-vault'],
+  ['session-board-modal', 'btn-close-session'],
+  ['mutators-modal', 'btn-close-mutators'],
+  ['qr-modal', 'btn-close-qr']
+].forEach(([modalId, closeBtnId]) => {
+  const modal = $(modalId);
+  if (!modal) return;
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) {
+      if ($(closeBtnId)) $(closeBtnId).click();
+      else modal.classList.add('hidden');
+    }
+  });
+});
+
 // 🎬 Live Arcade Attract Mode on Title Screen: cycles scenic 3D worlds & celebrating heroes until player enters!
 let _attractIdx = 0;
 setInterval(() => {
-  if (engine.phase !== 'IDLE') return;
+  if (document.hidden || engine.phase !== 'IDLE') return;
   if ($('title-screen')?.classList.contains('hidden')) return;
+  if (!$('career-modal')?.classList.contains('hidden')) return;
   if (minigameUI.active) return;
   _attractIdx = (_attractIdx + 1) % BOARD_LIST.length;
   const nextBoard = BOARD_LIST[_attractIdx];
