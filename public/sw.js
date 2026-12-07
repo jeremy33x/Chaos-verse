@@ -1,7 +1,7 @@
 // Chaos Verse — Lightweight Network-First PWA Service Worker
 // Enables Android/Desktop "Install App" while always fetching fresh Render deploys when online.
 
-const CACHE_NAME = 'chaos-verse-pwa-v1';
+const CACHE_NAME = 'chaos-verse-pwa-v2';
 const CORE_ASSETS = [
   '/',
   '/index.html',

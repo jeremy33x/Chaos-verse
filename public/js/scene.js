@@ -129,7 +129,7 @@ function createNameplateTexture(name, hexColor) {
   ctx.strokeStyle = hexColor || '#00e5ff';
   ctx.stroke();
 
-  ctx.font = '900 30px "Segoe UI", system-ui, sans-serif';
+  ctx.font = '900 29px "Russo One", "Chakra Petch", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#ffffff';
@@ -190,84 +190,120 @@ const CYBER_FLOOR_FRAG = `
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
   }
 
+  float fbm(vec2 p) {
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+      v += a * noise(p);
+      p = p * 2.04 + vec2(17.1, 31.7);
+      a *= 0.5;
+    }
+    return v;
+  }
+
   void main() {
     float dist = length(vWorldPos.xz);
     float fade = smoothstep(uFadeMax, 12.0, dist);
     vec2 p = vWorldPos.xz;
 
     if (uFloorMode < 0.5) {
-      // 0: TROPICAL TURQUOISE OCEAN WAVES
-      float w1 = sin(p.x * 0.24 + uTime * 1.4) * cos(p.y * 0.22 - uTime * 1.1);
-      float w2 = noise(p * 0.14 + vec2(uTime * 0.35, -uTime * 0.25));
-      float foam = smoothstep(0.68, 0.92, w2 + w1 * 0.22);
-      vec3 col = mix(uBaseColor, uWaveColor, foam * 0.72 + 0.15);
-      col = mix(col, vec3(1.0, 0.96, 0.8), smoothstep(0.84, 0.98, foam) * 0.45);
-      gl_FragColor = vec4(col, 0.94 * fade);
-      return;
-    }
-
-    if (uFloorMode < 1.5) {
-      // 1: FROST GLISTENING ALPINE SNOW & ICE CRACKS
-      float n = noise(p * 0.12);
-      float glint = pow(noise(p * 0.65 + uTime * 0.15), 5.0);
-      vec3 col = mix(uBaseColor, uWaveColor, smoothstep(0.35, 0.75, n) * 0.45);
-      col += vec3(0.4) * glint;
-      gl_FragColor = vec4(col, 0.95 * fade);
-      return;
-    }
-
-    if (uFloorMode < 2.5) {
-      // 2: VOLCANO BUBBLING MOLTEN LAVA
-      float n1 = noise(p * 0.13 + vec2(uTime * 0.25, uTime * 0.18));
-      float n2 = noise(p * 0.26 - vec2(uTime * 0.3, -uTime * 0.2));
-      float magma = smoothstep(0.35, 0.78, n1 * 0.6 + n2 * 0.4);
-      vec3 crust = vec3(0.14, 0.04, 0.02);
-      vec3 col = mix(crust, mix(uBaseColor, uWaveColor, magma), smoothstep(0.25, 0.7, magma));
+      // 0: AAA TROPICAL TURQUOISE OCEAN — Caustics, Reef Shallows, Foam & Sun Glint!
+      float t = uTime;
+      vec2 uv1 = p * 0.12 + vec2(t * 0.28, -t * 0.19);
+      vec2 uv2 = p * 0.23 - vec2(t * 0.21, t * 0.27);
+      float swell = fbm(uv1);
+      float caustics = pow(1.0 - abs(sin(p.x * 0.42 + swell * 4.2 + t * 1.5) * cos(p.y * 0.38 - swell * 3.8 - t * 1.2)), 4.0);
+      float foam = smoothstep(0.62, 0.90, fbm(uv2 + swell * 0.8));
+      float reefZone = smoothstep(44.0, 12.0, dist);
+      vec3 deepSea = uBaseColor * vec3(0.45, 0.68, 1.05);
+      vec3 shallowReef = mix(uBaseColor, uWaveColor, 0.55);
+      vec3 col = mix(deepSea, shallowReef, reefZone);
+      col += uWaveColor * caustics * (0.28 + reefZone * 0.24);
+      col = mix(col, vec3(0.96, 0.99, 1.0), foam * 0.52);
+      // Sparkling golden tropical sun reflection path
+      float glint = pow(max(0.0, sin(p.x * 0.7 + t * 2.4) * cos(p.y * 0.65 - t * 1.9) * swell), 6.0);
+      col += vec3(1.0, 0.96, 0.78) * glint * 1.15;
       gl_FragColor = vec4(col, 0.96 * fade);
       return;
     }
 
+    if (uFloorMode < 1.5) {
+      // 1: AAA FROST ALPINE GLACIER — Wind Drifts, Ice Facets & Diamond Sparkles
+      float drift = fbm(p * 0.09 + vec2(uTime * 0.08, -uTime * 0.04));
+      float facet = noise(p * 0.34);
+      float glint = pow(noise(p * 0.95 + vec2(uTime * 0.22, -uTime * 0.18)), 7.0);
+      vec3 col = mix(uBaseColor, uWaveColor, smoothstep(0.32, 0.78, drift) * 0.58);
+      col = mix(col, vec3(0.75, 0.92, 1.0), smoothstep(0.65, 0.9, facet) * 0.28);
+      col += vec3(0.85, 0.95, 1.0) * glint * 1.6;
+      gl_FragColor = vec4(col, 0.96 * fade);
+      return;
+    }
+
+    if (uFloorMode < 2.5) {
+      // 2: AAA VOLCANO CALDERA — Domain-Warped Molten Magma Rivers & Cooled Basalt Crust
+      vec2 warp = vec2(fbm(p * 0.10 + uTime * 0.14), fbm(p * 0.10 - uTime * 0.11 + vec2(5.2, 1.3)));
+      float flow = fbm(p * 0.14 + warp * 2.1 + vec2(uTime * 0.18, -uTime * 0.12));
+      float crack = smoothstep(0.42, 0.76, flow);
+      float whiteHot = smoothstep(0.70, 0.90, flow);
+      vec3 basalt = vec3(0.09, 0.03, 0.025);
+      vec3 lavaMid = mix(uBaseColor, uWaveColor, crack);
+      vec3 col = mix(basalt, lavaMid, crack);
+      col += vec3(1.0, 0.94, 0.55) * whiteHot * (0.9 + 0.25 * sin(uTime * 3.8 + flow * 6.0));
+      gl_FragColor = vec4(col, 0.98 * fade);
+      return;
+    }
+
     if (uFloorMode < 3.5) {
-      // 3: SKY TEMPLE GOLDEN SUNLIT CLOUD SEA
-      float c1 = noise(p * 0.075 + vec2(uTime * 0.14, uTime * 0.08));
-      float c2 = noise(p * 0.16 - vec2(uTime * 0.1, 0.0));
-      float cloud = smoothstep(0.25, 0.82, c1 * 0.65 + c2 * 0.35);
+      // 3: AAA SKY TEMPLE — Volumetric Golden-Hour Cumulus Cloud Sea
+      float c1 = fbm(p * 0.055 + vec2(uTime * 0.09, uTime * 0.05));
+      float c2 = fbm(p * 0.13 - vec2(uTime * 0.06, -uTime * 0.04));
+      float cloud = smoothstep(0.28, 0.80, c1 * 0.65 + c2 * 0.35);
+      float rim = smoothstep(0.55, 0.85, c1) * (1.0 - smoothstep(0.75, 0.95, c2));
       vec3 col = mix(uWaveColor, uBaseColor, cloud);
-      gl_FragColor = vec4(col, (0.45 + cloud * 0.5) * fade);
+      col += vec3(1.0, 0.95, 0.74) * rim * 0.42;
+      gl_FragColor = vec4(col, (0.52 + cloud * 0.46) * fade);
       return;
     }
 
     if (uFloorMode < 4.5) {
-      // 4: HAUNTED MOONLIT MARSH MIST
-      float m1 = noise(p * 0.1 + vec2(uTime * 0.2, -uTime * 0.15));
-      float m2 = noise(p * 0.22 - vec2(uTime * 0.15, uTime * 0.18));
-      float swirl = smoothstep(0.3, 0.82, m1 * 0.6 + m2 * 0.4);
-      vec3 col = mix(uBaseColor, uWaveColor, swirl * 0.52);
-      gl_FragColor = vec4(col, 0.88 * fade);
+      // 4: AAA HAUNTED MANOR — Swirling Bioluminescent Swamp Mist & Phantom Wisps
+      vec2 w = vec2(fbm(p * 0.09 + uTime * 0.12), fbm(p * 0.09 - uTime * 0.1));
+      float swirl = fbm(p * 0.12 + w * 1.6);
+      float wisp = smoothstep(0.62, 0.88, swirl);
+      vec3 col = mix(uBaseColor, uWaveColor, smoothstep(0.32, 0.78, swirl) * 0.68);
+      col += vec3(0.32, 0.95, 0.72) * wisp * 0.25;
+      gl_FragColor = vec4(col, 0.92 * fade);
       return;
     }
 
     if (uFloorMode > 5.5) {
-      // 6: SUGAR RUSH KINGDOM PEPPERMINT CANDY SWIRL FLOOR
+      // 6: AAA SUGAR RUSH KINGDOM — Glossy Swirled Candy Glaze & Sugar Sparkles
       float a = atan(p.y, p.x);
       float spiral = sin(a * 6.0 + dist * 0.24 - uTime * 1.1) * 0.5 + 0.5;
-      float stripe = smoothstep(0.38, 0.62, spiral);
-      vec3 col = mix(uBaseColor, uWaveColor, stripe * 0.72);
-      gl_FragColor = vec4(col, 0.94 * fade);
+      float stripe = smoothstep(0.36, 0.64, spiral);
+      float sugar = pow(noise(p * 0.85 + uTime * 0.15), 6.0);
+      vec3 col = mix(uBaseColor, uWaveColor, stripe * 0.78);
+      col += vec3(1.0, 0.95, 1.0) * sugar * 0.95;
+      gl_FragColor = vec4(col, 0.96 * fade);
       return;
     }
 
-    // 5: CYBER METRO SYNTHWAVE NEON GRID
+    // 5: AAA CYBER METRO — Dual-Scale Anti-Aliased Synthwave Grid & Wet Neon Reflections
     vec2 coord = p * 0.36;
     vec2 grid = abs(fract(coord - 0.5) - 0.5) / fwidth(coord);
     float line = 1.0 - min(min(grid.x, grid.y), 1.0);
-    float pulse = 0.5 + 0.5 * sin(dist * 0.45 - uTime * (2.6 + uOverdrive * 2.2));
+    vec2 majorCoord = p * 0.09;
+    vec2 majorGrid = abs(fract(majorCoord - 0.5) - 0.5) / fwidth(majorCoord);
+    float majorLine = 1.0 - min(min(majorGrid.x, majorGrid.y), 1.0);
+    float pulse = 0.5 + 0.5 * sin(dist * 0.42 - uTime * (2.6 + uOverdrive * 2.2));
     pulse = pow(pulse, 4.0);
+    float sheen = fbm(p * 0.08 + vec2(uTime * 0.1, 0.0)) * 0.18;
     vec3 baseCol = mix(uBaseColor, vec3(1.0, 0.14, 0.45), uOverdrive);
     vec3 waveCol = mix(uWaveColor, vec3(1.0, 0.88, 0.0), uOverdrive);
-    vec3 col = mix(baseCol, waveCol, pulse * 0.85);
-    float alpha = (line * 0.44 + pulse * line * 0.55) * fade;
-    gl_FragColor = vec4(col, alpha);
+    vec3 col = mix(baseCol, waveCol, clamp(pulse * 0.8 + majorLine * 0.45, 0.0, 1.0));
+    col += waveCol * sheen;
+    float alpha = (line * 0.42 + majorLine * 0.48 + pulse * line * 0.5 + sheen * 0.5) * fade;
+    gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.96));
   }
 `;
 
@@ -310,13 +346,74 @@ const SKY_DOME_FRAG = `
   uniform vec3 uZenithColor;
   uniform vec3 uHorizonColor;
   uniform vec3 uGroundColor;
+  uniform float uTime;
+  uniform float uSkyMode;
   varying vec3 vLocalPos;
 
+  float skyHash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+  }
+  float skyNoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(skyHash(i), skyHash(i + vec2(1.0, 0.0)), f.x),
+      mix(skyHash(i + vec2(0.0, 1.0)), skyHash(i + vec2(1.0, 1.0)), f.x),
+      f.y
+    );
+  }
+  float skyFbm(vec2 p) {
+    float v = 0.0;
+    float a = 0.5;
+    for (int i = 0; i < 4; i++) {
+      v += a * skyNoise(p);
+      p = p * 2.05 + vec2(9.2, 13.7);
+      a *= 0.5;
+    }
+    return v;
+  }
+
   void main() {
-    float h = vLocalPos.y;
+    vec3 dir = normalize(vLocalPos);
+    float h = dir.y;
     vec3 col = h >= 0.0
-      ? mix(uHorizonColor, uZenithColor, pow(clamp(h, 0.0, 1.0), 0.55))
+      ? mix(uHorizonColor, uZenithColor, pow(clamp(h, 0.0, 1.0), 0.52))
       : mix(uHorizonColor, uGroundColor, pow(clamp(-h, 0.0, 1.0), 0.7));
+
+    // Atmospheric horizon Rayleigh glow band
+    float horizonBand = exp(-abs(h) * 7.5);
+    col += uHorizonColor * horizonBand * 0.16;
+
+    // Volumetric drifting cloud strata on daylight worlds (Tropical, Sky, Candy, Frost)
+    if (h > 0.03 && (uSkyMode < 1.5 || (uSkyMode > 2.5 && uSkyMode < 3.5) || uSkyMode > 5.5)) {
+      vec2 cloudUv = dir.xz / (h + 0.24) * 1.45 + vec2(uTime * 0.018, uTime * 0.009);
+      float c = skyFbm(cloudUv);
+      float cloudMask = smoothstep(0.48, 0.80, c) * smoothstep(0.03, 0.22, h) * smoothstep(0.95, 0.32, h);
+      vec3 cloudCol = mix(vec3(1.0, 0.99, 0.96), uHorizonColor * 1.15, 0.22);
+      col = mix(col, cloudCol, cloudMask * 0.52);
+    }
+
+    // Animated Aurora Borealis curtains on Frost Peak (1) & Haunted Manor (4)
+    if (h > 0.08 && (abs(uSkyMode - 1.0) < 0.4 || abs(uSkyMode - 4.0) < 0.4)) {
+      float wave = sin(dir.x * 5.5 + uTime * 0.45 + skyNoise(dir.xz * 3.0) * 2.4);
+      float ribbon = exp(-abs(h - 0.34 - wave * 0.08) * 14.0);
+      float shimmer = 0.6 + 0.4 * sin(dir.z * 9.0 - uTime * 1.3);
+      vec3 aurCol = abs(uSkyMode - 1.0) < 0.4
+        ? mix(vec3(0.0, 1.0, 0.72), vec3(0.25, 0.65, 1.0), 0.5 + 0.5 * wave)
+        : mix(vec3(0.68, 0.22, 1.0), vec3(0.0, 0.95, 0.65), 0.5 + 0.5 * wave);
+      col += aurCol * ribbon * shimmer * 0.46;
+    }
+
+    // Radiant Solar Corona Glow in upper-left sky
+    vec3 sunDir = normalize(vec3(-0.55, 0.42, -0.72));
+    float sunDot = max(0.0, dot(dir, sunDir));
+    float halo = pow(sunDot, 10.0) * 0.34 + pow(sunDot, 96.0) * 0.75;
+    vec3 sunTint = (abs(uSkyMode - 2.0) < 0.4) ? vec3(1.0, 0.38, 0.12)
+      : (abs(uSkyMode - 5.0) < 0.4) ? vec3(0.95, 0.18, 0.78)
+      : vec3(1.0, 0.95, 0.78);
+    col += sunTint * halo;
+
     gl_FragColor = vec4(col, 1.0);
   }
 `;
@@ -495,11 +592,13 @@ export class ChaosScene {
   }
 
   _initEnvironment() {
-    // Atmospheric Gradient Sky Dome (horizon-to-zenith lighting per biome)
+    // Atmospheric Gradient Sky Dome (horizon-to-zenith lighting + volumetric clouds + aurora per biome)
     this.skyUniforms = {
       uZenithColor: { value: new THREE.Color(0x0284c7) },
       uHorizonColor: { value: new THREE.Color(0xbae6fd) },
-      uGroundColor: { value: new THREE.Color(0x0369a1) }
+      uGroundColor: { value: new THREE.Color(0x0369a1) },
+      uTime: { value: 0 },
+      uSkyMode: { value: 0 }
     };
     const skyDome = new THREE.Mesh(
       new THREE.SphereGeometry(220, 32, 20),
@@ -923,6 +1022,84 @@ export class ChaosScene {
       celGrp.add(body, cRing);
       this.sceneryGroup.add(celGrp);
       this.ambientProps.push({ mesh: cRing, kind: 'spin', speed: 0.35, phase: 0 });
+    }
+
+    // Living AAA World Ambience: Soaring Flapping Birds, Neon Sky-Traffic & Orbiting Lanterns/Wisps!
+    if (biome === 'tropical' || biome === 'sky' || biome === 'frost' || biome === 'candy') {
+      const birdCol = biome === 'candy' ? 0xfda4af : biome === 'sky' ? 0xfef08a : 0xffffff;
+      const wingMat = new THREE.MeshStandardMaterial({ color: birdCol, roughness: 0.45, metalness: 0.1 });
+      const wingGeo = new THREE.BoxGeometry(0.92, 0.06, 0.34);
+      const bodyGeo = new THREE.ConeGeometry(0.16, 0.72, 6);
+      bodyGeo.rotateX(Math.PI / 2);
+      for (let b = 0; b < 10; b++) {
+        const bird = new THREE.Group();
+        const body = new THREE.Mesh(bodyGeo, wingMat);
+        const wL = new THREE.Mesh(wingGeo, wingMat);
+        wL.position.set(-0.46, 0, 0);
+        const wR = new THREE.Mesh(wingGeo, wingMat);
+        wR.position.set(0.46, 0, 0);
+        bird.add(body, wL, wR);
+        const radius = 19 + (b % 4) * 5.2;
+        const baseY = 9.5 + (b % 3) * 3.4;
+        const phase = (b / 10) * Math.PI * 2;
+        bird.position.set(Math.cos(phase) * radius, baseY, Math.sin(phase) * radius);
+        this.sceneryGroup.add(bird);
+        this.ambientProps.push({
+          mesh: bird,
+          wingL: wL,
+          wingR: wR,
+          kind: 'orbitFlap',
+          radius,
+          baseY,
+          amp: 0.9 + (b % 3) * 0.45,
+          speed: (b % 2 === 0 ? 1 : -1) * (0.22 + (b % 3) * 0.06),
+          phase
+        });
+      }
+    } else if (biome === 'cyber' || biome === 'classic_v1') {
+      const carGeo = new THREE.BoxGeometry(0.45, 0.24, 1.55);
+      const trailGeo = new THREE.BoxGeometry(0.18, 0.12, 3.2);
+      for (let c = 0; c < 12; c++) {
+        const col = c % 2 === 0 ? 0x00e5ff : 0xff00c8;
+        const carGrp = new THREE.Group();
+        const hull = new THREE.Mesh(carGeo, new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.85, roughness: 0.2 }));
+        const trail = new THREE.Mesh(trailGeo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.72 }));
+        trail.position.z = -2.1;
+        carGrp.add(hull, trail);
+        const radius = 24 + (c % 3) * 6.5;
+        const baseY = 5.0 + (c % 4) * 3.2;
+        const phase = (c / 12) * Math.PI * 2;
+        this.sceneryGroup.add(carGrp);
+        this.ambientProps.push({
+          mesh: carGrp,
+          kind: 'orbitCruise',
+          radius,
+          baseY,
+          amp: 0.35,
+          speed: (c % 2 === 0 ? 1 : -1) * (0.36 + (c % 3) * 0.11),
+          phase
+        });
+      }
+    } else {
+      // Volcano / Haunted: Orbiting Glowing Magma Sprites / Phantom Wisps
+      const wispGeo = new THREE.OctahedronGeometry(0.32, 0);
+      for (let w = 0; w < 10; w++) {
+        const col = biome === 'volcano' ? (w % 2 === 0 ? 0xff7b00 : 0xffe600) : (w % 2 === 0 ? 0x4ade80 : 0xc084fc);
+        const orb = new THREE.Mesh(wispGeo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85 }));
+        const radius = 16 + (w % 4) * 5.0;
+        const baseY = 4.2 + (w % 3) * 2.8;
+        const phase = (w / 10) * Math.PI * 2;
+        this.sceneryGroup.add(orb);
+        this.ambientProps.push({
+          mesh: orb,
+          kind: 'orbitCruise',
+          radius,
+          baseY,
+          amp: 1.4,
+          speed: (w % 2 === 0 ? 1 : -1) * (0.28 + (w % 3) * 0.08),
+          phase
+        });
+      }
     }
   }
 
@@ -1464,6 +1641,7 @@ export class ChaosScene {
       this.skyUniforms.uZenithColor.value.setHex(zen);
       this.skyUniforms.uHorizonColor.value.setHex(hor);
       this.skyUniforms.uGroundColor.value.setHex(gnd);
+      this.skyUniforms.uSkyMode.value = theme.floorMode ?? 5;
     }
     this.baseFog = {
       color: theme.fog,
@@ -3259,6 +3437,28 @@ export class ChaosScene {
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     const glowRingMat = new THREE.MeshBasicMaterial({ color: player.color });
 
+    // Soft Studio Contact Shadow Grounding Disc (anchors every hero cleanly to tiles & arena floors!)
+    if (!this._contactShadowTex) {
+      const sc = document.createElement('canvas');
+      sc.width = 128;
+      sc.height = 128;
+      const sctx = sc.getContext('2d');
+      const g = sctx.createRadialGradient(64, 64, 8, 64, 64, 60);
+      g.addColorStop(0, 'rgba(3, 7, 18, 0.56)');
+      g.addColorStop(0.55, 'rgba(3, 7, 18, 0.28)');
+      g.addColorStop(1, 'rgba(3, 7, 18, 0)');
+      sctx.fillStyle = g;
+      sctx.fillRect(0, 0, 128, 128);
+      this._contactShadowTex = new THREE.CanvasTexture(sc);
+    }
+    const contactShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.55, 1.55),
+      new THREE.MeshBasicMaterial({ map: this._contactShadowTex, transparent: true, depthWrite: false })
+    );
+    contactShadow.rotation.x = -Math.PI / 2;
+    contactShadow.position.y = 0.03;
+    group.add(contactShadow);
+
     // Glowing Hover Base + Animated Jetpack Thruster Flame (shown on Board, hidden on Mini-Game ground!)
     const hoverRing = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.07, 10, 24), glowRingMat);
     hoverRing.rotation.x = Math.PI / 2;
@@ -4505,6 +4705,7 @@ export class ChaosScene {
       this.skyUniforms.uZenithColor.value.setHex(p.sky[0]);
       this.skyUniforms.uHorizonColor.value.setHex(p.sky[1]);
       this.skyUniforms.uGroundColor.value.setHex(p.sky[2]);
+      if (this.skyUniforms.uSkyMode) this.skyUniforms.uSkyMode.value = p.floorMode;
     }
     if (this.floorUniforms) {
       this.floorUniforms.uFloorMode.value = p.floorMode;
@@ -7039,6 +7240,7 @@ export class ChaosScene {
     this.overdriveLevel = THREE.MathUtils.lerp(this.overdriveLevel, this.overdriveTarget, dt * 2.5);
     this.floorUniforms.uTime.value = elapsed;
     this.floorUniforms.uOverdrive.value = this.overdriveLevel;
+    if (this.skyUniforms?.uTime) this.skyUniforms.uTime.value = elapsed;
     this.portalUniforms.forEach((u) => (u.uTime.value = elapsed));
     this.glbMixers.forEach((m) => m.update(dt));
 
@@ -7299,6 +7501,19 @@ export class ChaosScene {
         } else if (ap.kind === 'spinFloat') {
           ap.mesh.rotation.y = elapsed * ap.speed + ap.phase;
           ap.mesh.position.y = ap.baseY + Math.sin(elapsed * ap.speed + ap.phase) * ap.amp;
+        } else if (ap.kind === 'orbitFlap' || ap.kind === 'orbitCruise') {
+          const ang = elapsed * ap.speed + ap.phase;
+          ap.mesh.position.set(
+            Math.cos(ang) * ap.radius,
+            ap.baseY + Math.sin(elapsed * 1.9 + ap.phase) * ap.amp,
+            Math.sin(ang) * ap.radius
+          );
+          ap.mesh.rotation.y = -ang + (ap.speed > 0 ? 0 : Math.PI);
+          if (ap.wingL && ap.wingR) {
+            const flap = Math.sin(elapsed * 7.5 + ap.phase * 3) * 0.55;
+            ap.wingL.rotation.z = flap;
+            ap.wingR.rotation.z = -flap;
+          }
         }
       }
     }

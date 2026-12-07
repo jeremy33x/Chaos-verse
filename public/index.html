@@ -22,18 +22,19 @@
 </head>
 <body>
   <div id="canvas-container"></div>
+  <div id="cinematic-vignette" class="cinematic-vignette"></div>
 
   <div id="ui-root">
     <!-- ==================== CINEMATIC CONSOLE TITLE SCREEN ==================== -->
     <div id="title-screen" class="title-screen interactive">
       <div class="title-hero-top">
-        <div class="title-kicker">★ MULTIVERSE 3D PARTY EDITION ★</div>
-        <h1 class="title-logo">CHAOS VERSE</h1>
+        <div class="title-kicker">MULTIVERSE 3D PARTY EDITION</div>
+        <h1 class="title-logo" data-text="CHAOS VERSE">CHAOS VERSE</h1>
         <div class="title-sub-pills">
-          <span>🌍 8 3D WORLDS</span>
-          <span>🤖 8 HEROES</span>
-          <span>🎮 80 MINI-GAMES</span>
-          <span>📱 QR PHONES &amp; XBOX PAD</span>
+          <span><em data-cv-icon="globe" data-cv-size="15"></em> 8 WORLDS</span>
+          <span><em data-cv-icon="crown" data-cv-size="15"></em> 8 HEROES</span>
+          <span><em data-cv-icon="arcade" data-cv-size="15"></em> 80 MINI-GAMES</span>
+          <span><em data-cv-icon="dice" data-cv-size="15"></em> XBOX PAD &amp; PHONES</span>
         </div>
       </div>
 
@@ -400,13 +401,7 @@
             <button class="icon-btn" id="btn-hud-qr" title="Phone Controller &amp; Crowd Spectator QR Code">📱 QR / 👁️0</button>
             <button class="icon-btn" id="btn-emote-toggle" title="3D Emote Stickers (E)">🎭</button>
             <button class="icon-btn" id="btn-speed-toggle" title="Host Only: Fast-Forward Transitions &amp; AI Turns (Press or Hold F)">⏩ FF [F]</button>
-            <button class="icon-btn" id="btn-cam-toggle" title="Toggle Camera (C)">🎥 Follow</button>
-            <button class="icon-btn" id="btn-music-toggle" title="Toggle Music">🎵</button>
-            <button class="icon-btn" id="btn-mute-toggle" title="Mute All Audio (M)">🔊</button>
-            <button class="icon-btn" id="btn-hud-fullscreen" title="Toggle Fullscreen">⛶</button>
-            <button class="icon-btn" id="btn-hud-settings" title="Audio, Briefing &amp; Graphics Settings">⚙️</button>
-            <button class="icon-btn" id="btn-legend-toggle" title="Tile &amp; Item Guide">? Guide</button>
-            <button class="icon-btn pause-hud-btn" id="btn-pause-menu" title="Pause Menu (ESC / Xbox MENU)">⏸ Pause</button>
+            <button class="icon-btn pause-hud-btn" id="btn-pause-menu" title="Pause Menu (ESC / Xbox MENU)">⏸ MENU</button>
           </div>
         </div>
 
@@ -996,6 +991,12 @@
         </div>
         <div class="pause-online-note hidden" id="pause-online-note">
           🌐 Online Room stays live in the background while menu is open.
+        </div>
+        <div class="pause-quick-bar">
+          <button class="icon-btn" id="btn-cam-toggle" title="Toggle Camera (C)">🎥 Follow</button>
+          <button class="icon-btn" id="btn-music-toggle" title="Toggle Music">🎵</button>
+          <button class="icon-btn" id="btn-mute-toggle" title="Mute All Audio (M)">🔊</button>
+          <button class="icon-btn" id="btn-hud-fullscreen" title="Toggle Fullscreen">⛶</button>
         </div>
         <div class="pause-action-list" id="pause-action-list">
           <button class="btn-primary pause-action-btn" id="btn-pause-resume">▶ Resume Game</button>

@@ -1714,13 +1714,10 @@ function renderLocalSetup() {
   localConfig.forEach((pilot, idx) => {
     const row = document.createElement('div');
     row.className = 'pilot-row';
+    row.style.setProperty('--pilot-accent', pilot.hex || '#00e5ff');
     row.title = `${pilot.passiveName}: ${pilot.passiveDesc} · ULT: ${pilot.ultName}`;
-    const chassisOpts = CHASSIS_OPTIONS.map(
-      (c) => `<option value="${c.id}" ${pilot.shape === c.id ? 'selected' : ''}>${c.label}</option>`
-    ).join('');
-    const hatOpts = HAT_OPTIONS.map(
-      (h) => `<option value="${h.id}" ${(pilot.hat || 'NONE') === h.id ? 'selected' : ''}>${h.label}</option>`
-    ).join('');
+    const chassisMeta = CHASSIS_OPTIONS.find((c) => c.id === pilot.shape) || CHASSIS_OPTIONS[0];
+    const hatMeta = HAT_OPTIONS.find((h) => h.id === (pilot.hat || 'NONE')) || HAT_OPTIONS[0];
     const teamMeta = localTeamMode ? TEAM_META[idx < 2 ? 0 : 1] : null;
     const teamBadge = teamMeta
       ? `<span class="team-pill-tag" style="background:${teamMeta.hex}25; color:${teamMeta.hex}; border:1px solid ${teamMeta.hex}88;">${teamMeta.short}</span>`
@@ -1730,12 +1727,23 @@ function renderLocalSetup() {
         <span class="pilot-dot" data-color-idx="${idx}" title="Click to cycle 3D Neon Paint color!" style="background:${pilot.hex}; color:${pilot.hex}"></span>
         ${teamBadge}
         <input class="pilot-input" value="${pilot.name}" maxlength="12" data-idx="${idx}" />
-        <select class="chassis-select" data-idx="${idx}" title="${pilot.passiveName}: ${pilot.passiveDesc} · ULT: ${pilot.ultName}">${chassisOpts}</select>
-        <select class="hat-select chassis-select" data-idx="${idx}" title="Choose 3D Hero Hat Accessory" style="max-width:92px;">${hatOpts}</select>
         <button class="role-toggle ${pilot.isBot ? 'bot' : ''}" data-idx="${idx}">
           ${pilot.isBot ? 'AI BOT' : 'HUMAN'}
         </button>
       </div>
+      <div class="pilot-steppers-row">
+        <div class="console-stepper hero-stepper" data-idx="${idx}" title="${pilot.passiveName}: ${pilot.passiveDesc} · ULT: ${pilot.ultName}">
+          <button type="button" class="stepper-arrow" data-step="-1" aria-label="Previous Hero">◀</button>
+          <span class="stepper-val">${chassisMeta.label}</span>
+          <button type="button" class="stepper-arrow" data-step="1" aria-label="Next Hero">▶</button>
+        </div>
+        <div class="console-stepper hat-stepper" data-idx="${idx}" title="Cycle 3D Hero Hat Accessory">
+          <button type="button" class="stepper-arrow" data-step="-1" aria-label="Previous Hat">◀</button>
+          <span class="stepper-val">${hatMeta.label}</span>
+          <button type="button" class="stepper-arrow" data-step="1" aria-label="Next Hat">▶</button>
+        </div>
+      </div>
+      <div class="pilot-ult-micro"><span style="color:${pilot.hex}">${pilot.ultIcon || '⚡'} ${pilot.ultName}</span> · ${pilot.passiveName}</div>
     `;
     list.appendChild(row);
   });
@@ -1754,23 +1762,31 @@ function renderLocalSetup() {
     });
   });
 
-  list.querySelectorAll('.hat-select').forEach((sel) => {
-    sel.addEventListener('change', (e) => {
+  list.querySelectorAll('.hat-stepper .stepper-arrow').forEach((btn) => {
+    btn.addEventListener('click', () => {
       sfx.coin();
-      const i = Number(e.target.dataset.idx);
-      localConfig[i].hat = e.target.value;
+      const stepper = btn.closest('.hat-stepper');
+      const i = Number(stepper.dataset.idx);
+      const dir = Number(btn.dataset.step) || 1;
+      const curIdx = Math.max(0, HAT_OPTIONS.findIndex((h) => h.id === (localConfig[i].hat || 'NONE')));
+      const next = HAT_OPTIONS[(curIdx + dir + HAT_OPTIONS.length) % HAT_OPTIONS.length];
+      localConfig[i].hat = next.id;
+      renderLocalSetup();
       refreshLobbyHeroesOnly(i);
     });
   });
 
-  list.querySelectorAll('.chassis-select:not(.hat-select)').forEach((sel) => {
-    sel.addEventListener('change', (e) => {
+  list.querySelectorAll('.hero-stepper .stepper-arrow').forEach((btn) => {
+    btn.addEventListener('click', () => {
       sfx.coin();
-      const i = Number(e.target.dataset.idx);
-      const chosenShape = e.target.value;
+      const stepper = btn.closest('.hero-stepper');
+      const i = Number(stepper.dataset.idx);
+      const dir = Number(btn.dataset.step) || 1;
+      const curIdx = Math.max(0, CHASSIS_OPTIONS.findIndex((c) => c.id === localConfig[i].shape));
+      const nextChassis = CHASSIS_OPTIONS[(curIdx + dir + CHASSIS_OPTIONS.length) % CHASSIS_OPTIONS.length];
+      const chosenShape = nextChassis.id;
       const presetMatch = PLAYER_PRESETS.find((p) => p.shape === chosenShape);
-      const chassisMatch = CHASSIS_OPTIONS.find((c) => c.id === chosenShape);
-      const template = presetMatch || chassisMatch || PLAYER_PRESETS[0];
+      const template = presetMatch || nextChassis || PLAYER_PRESETS[0];
       localConfig[i].shape = chosenShape;
       localConfig[i].passiveName = template.passiveName || 'Retro Core';
       localConfig[i].passiveDesc = template.passiveDesc || '';
@@ -1780,7 +1796,7 @@ function renderLocalSetup() {
       renderLocalSetup();
       refreshLobbyHeroesOnly(i);
       uiCallbacks.showBanner(
-        `${chassisMatch?.label || chosenShape.toUpperCase()} · ${localConfig[i].ultIcon} ${localConfig[i].ultName}`,
+        `${nextChassis.label} · ${localConfig[i].ultIcon} ${localConfig[i].ultName}`,
         localConfig[i].hex || '#00e5ff'
       );
     });
@@ -3085,31 +3101,45 @@ function renderOnlineRoom(room) {
       : `${preset.defaultName} (AI Bot)`;
     const tag = member ? 'PILOT' : 'AI FILL';
     const shapeHtml = isMe
-      ? `<select class="online-shape-select" style="background:rgba(15,23,42,0.85); color:var(--cyan); border:1px solid rgba(0,229,255,0.45); border-radius:8px; padding:3px 6px; font-size:11px; font-weight:800; cursor:pointer;">${CHASSIS_OPTIONS.map((c) => `<option value="${c.id}" ${c.id === shapeId ? 'selected' : ''}>${c.label}</option>`).join('')}</select>`
+      ? `<div class="console-stepper online-hero-stepper" data-cur="${shapeId}"><button type="button" class="stepper-arrow" data-step="-1">◀</button><span class="stepper-val">${shapeLabel}</span><button type="button" class="stepper-arrow" data-step="1">▶</button></div>`
       : `<span style="font-size:11px; color:var(--cyan); font-weight:800;">${shapeLabel}</span>`;
     const hatHtml = isMe
-      ? `<select class="online-hat-select" style="background:rgba(15,23,42,0.85); color:var(--gold); border:1px solid rgba(255,230,0,0.45); border-radius:8px; padding:3px 6px; font-size:11px; font-weight:800; cursor:pointer;">${HAT_OPTIONS.map((h) => `<option value="${h.id}" ${h.id === hatId ? 'selected' : ''}>${h.label}</option>`).join('')}</select>`
+      ? `<div class="console-stepper online-hat-stepper hat-stepper" data-cur="${hatId}"><button type="button" class="stepper-arrow" data-step="-1">◀</button><span class="stepper-val">${hatLabel}</span><button type="button" class="stepper-arrow" data-step="1">▶</button></div>`
       : `<span style="font-size:11px; color:var(--gold); font-weight:800;">${hatLabel}</span>`;
     return `
-      <div class="pilot-row">
+      <div class="pilot-row" style="--pilot-accent:${preset.hex}">
         <div class="pilot-row-top">
           <span class="pilot-dot" style="background:${preset.hex}; color:${preset.hex}"></span>
           <div style="flex:1; font-weight:800; font-size:13px; color:${member ? '#fff' : 'var(--muted)'}">${label}</div>
+          <span class="role-toggle ${member ? '' : 'bot'}" style="cursor:default; text-align:center;">${tag}</span>
+        </div>
+        <div class="pilot-steppers-row" style="margin-top:6px;">
           ${shapeHtml}
           ${hatHtml}
-          <span class="role-toggle ${member ? '' : 'bot'}" style="cursor:default; text-align:center;">${tag}</span>
         </div>
         <div class="pilot-passive-line"><strong>${shapeMeta.passiveName || preset.passiveName}:</strong> ${shapeMeta.passiveDesc || preset.passiveDesc}</div>
       </div>`;
   }).join('');
 
-  $('online-members-list').querySelector('.online-shape-select')?.addEventListener('change', (e) => {
-    sfx.click();
-    socket?.emit('room:set_shape', { shape: e.target.value });
+  $('online-members-list').querySelectorAll('.online-hero-stepper .stepper-arrow').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sfx.coin();
+      const wrap = btn.closest('.online-hero-stepper');
+      const curIdx = Math.max(0, CHASSIS_OPTIONS.findIndex((c) => c.id === wrap.dataset.cur));
+      const dir = Number(btn.dataset.step) || 1;
+      const next = CHASSIS_OPTIONS[(curIdx + dir + CHASSIS_OPTIONS.length) % CHASSIS_OPTIONS.length];
+      socket?.emit('room:set_shape', { shape: next.id });
+    });
   });
-  $('online-members-list').querySelector('.online-hat-select')?.addEventListener('change', (e) => {
-    sfx.click();
-    socket?.emit('room:set_hat', { hat: e.target.value });
+  $('online-members-list').querySelectorAll('.online-hat-stepper .stepper-arrow').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      sfx.coin();
+      const wrap = btn.closest('.online-hat-stepper');
+      const curIdx = Math.max(0, HAT_OPTIONS.findIndex((h) => h.id === wrap.dataset.cur));
+      const dir = Number(btn.dataset.step) || 1;
+      const next = HAT_OPTIONS[(curIdx + dir + HAT_OPTIONS.length) % HAT_OPTIONS.length];
+      socket?.emit('room:set_hat', { hat: next.id });
+    });
   });
 }
 
@@ -3770,7 +3800,7 @@ $('btn-mute-toggle').addEventListener('click', () => {
   if (engine.phase !== 'IDLE') broadcastTvStateToPhones(engine.getSnapshot());
 });
 
-$('btn-legend-toggle').addEventListener('click', () => {
+$('btn-legend-toggle')?.addEventListener('click', () => {
   sfx.click();
   $('legend-panel').classList.toggle('hidden');
 });
