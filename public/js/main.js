@@ -2918,6 +2918,17 @@ $('btn-hs-launch')?.addEventListener('click', () => {
   $('btn-start-local')?.click();
 });
 
+const TITLE_MENU_IDS = ['btn-title-local', 'btn-title-online', 'btn-title-arcade', 'btn-title-career'];
+let gpTitleIdx = 0;
+
+function focusTitleButton(idx, playSound = false) {
+  gpTitleIdx = ((idx % TITLE_MENU_IDS.length) + TITLE_MENU_IDS.length) % TITLE_MENU_IDS.length;
+  TITLE_MENU_IDS.forEach((id, i) => {
+    $(id)?.classList.toggle('gp-focus', i === gpTitleIdx);
+  });
+  if (playSound) sfx.click();
+}
+
 function enterLobbyFromTitle(tabName = 'local', openCareer = false) {
   sfx.unlock();
   sfx.click();
@@ -2926,7 +2937,13 @@ function enterLobbyFromTitle(tabName = 'local', openCareer = false) {
     titleWelcomeSpoken = true;
     uiCallbacks.hostSpeak('WELCOME TO CHAOS VERSE! Pick a world or jump straight into 80 3D mini-games!', 'hype', 4200, 'welcome');
   }
-  if (tabName === 'local' && !openCareer) {
+  if (openCareer) {
+    renderCareerUI();
+    $('career-modal')?.classList.remove('hidden');
+    updateConsolePromptBar?.();
+    return;
+  }
+  if (tabName === 'local') {
     enterWorldStage();
     return;
   }
@@ -2935,12 +2952,15 @@ function enterLobbyFromTitle(tabName = 'local', openCareer = false) {
   $('hero-stage-overlay')?.classList.add('hidden');
   $('lobby-screen')?.classList.remove('hidden');
   switchLobbyTab(tabName);
-  if (openCareer) {
-    renderCareerUI();
-    $('career-modal')?.classList.remove('hidden');
-  }
   updateConsolePromptBar?.();
 }
+
+TITLE_MENU_IDS.forEach((id, idx) => {
+  $(id)?.addEventListener('mouseenter', () => {
+    gpTitleIdx = idx;
+    TITLE_MENU_IDS.forEach((otherId) => $(otherId)?.classList.remove('gp-focus'));
+  });
+});
 
 $('btn-title-local')?.addEventListener('click', () => enterLobbyFromTitle('local'));
 $('btn-title-online')?.addEventListener('click', () => enterLobbyFromTitle('online'));
@@ -2953,7 +2973,7 @@ $('btn-back-title')?.addEventListener('click', () => {
   updateConsolePromptBar?.();
 });
 
-$('tab-local').addEventListener('click', () => switchLobbyTab('local'));
+$('tab-local').addEventListener('click', () => enterWorldStage());
 $('tab-online').addEventListener('click', () => switchLobbyTab('online'));
 $('tab-arcade').addEventListener('click', () => switchLobbyTab('arcade'));
 
@@ -4678,8 +4698,8 @@ function updateConsolePromptBar() {
       : [[k('ESC'), 'Resume']];
   } else if (!$('title-screen')?.classList.contains('hidden')) {
     items = isXbox
-      ? [[g('cp-a', 'A'), 'Local Party'], [g('cp-x', 'X'), 'Arcade'], [g('cp-y', 'Y'), 'Online']]
-      : [[k('CLICK'), 'Pick Mode'], [k('M'), 'Mute']];
+      ? [[g('cp-key', '◀/▶'), 'Choose'], [g('cp-a', 'A'), 'Select'], [g('cp-x', 'X'), 'Arcade'], [g('cp-y', 'Y'), 'Online']]
+      : [[k('CLICK / ◀▶ + ENTER'), 'Select Mode'], [k('M'), 'Mute']];
   } else if (!$('world-stage-overlay')?.classList.contains('hidden')) {
     items = isXbox
       ? [[g('cp-key', 'LB/RB'), 'World'], [g('cp-x', 'X'), '2v2'], [g('cp-y', 'Y'), 'Rounds'], [g('cp-a', 'A'), 'Select Heroes'], [g('cp-b', 'B'), 'Title']]
@@ -4903,6 +4923,17 @@ window.addEventListener('keydown', (e) => {
 
   if (pauseMenuOpen) return;
 
+  // Title Screen Keyboard Navigation (Arrow Left/Right + Enter/Space)
+  if (!$('title-screen')?.classList.contains('hidden') && $('career-modal')?.classList.contains('hidden')) {
+    if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { e.preventDefault(); focusTitleButton(gpTitleIdx - 1, true); return; }
+    if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { e.preventDefault(); focusTitleButton(gpTitleIdx + 1, true); return; }
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      $(TITLE_MENU_IDS[gpTitleIdx])?.click();
+      return;
+    }
+  }
+
   // Full-Screen World Carousel & 4-Pedestal Hero Select Keyboard Controls
   if (!$('world-stage-overlay')?.classList.contains('hidden') && $('mutators-modal')?.classList.contains('hidden')) {
     if (e.key === 'ArrowLeft') { e.preventDefault(); stepWorldCarousel(-1); return; }
@@ -5020,9 +5051,16 @@ gamepad.onEvent((evt) => {
     return;
   }
 
-  // Cinematic Console Title Screen quick-enter on Xbox Gamepad!
+  // Cinematic Console Title Screen navigation & shortcuts on Xbox Gamepad!
   if (!$('title-screen')?.classList.contains('hidden')) {
-    if (evt.button === 'A' || evt.button === 'MENU') $('btn-title-local')?.click();
+    if (!$('career-modal')?.classList.contains('hidden')) {
+      if (evt.button === 'B') $('btn-close-career')?.click();
+      return;
+    }
+    if (evt.button === 'LEFT' || evt.button === 'LB') focusTitleButton(gpTitleIdx - 1, true);
+    else if (evt.button === 'RIGHT' || evt.button === 'RB') focusTitleButton(gpTitleIdx + 1, true);
+    else if (evt.button === 'A') $(TITLE_MENU_IDS[gpTitleIdx])?.click();
+    else if (evt.button === 'MENU') $('btn-title-local')?.click();
     else if (evt.button === 'X') $('btn-title-arcade')?.click();
     else if (evt.button === 'Y') $('btn-title-online')?.click();
     return;
