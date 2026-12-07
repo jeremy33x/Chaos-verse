@@ -1974,9 +1974,9 @@ const applySettings = () => {
   if ($('set-multi-round')) $('set-multi-round').checked = appSettings.multiRound !== false;
   const hostModeLabels = {
     trio: 'All 3 (Vic, Kenny & Guy)',
-    vic: 'Vic Vandal Only',
-    kenny: 'Kenny Chaos Only',
-    guy: 'Guy LeDouche Only',
+    vic: 'Vic Vandal (Deadpan British Snob)',
+    kenny: 'Kenny Chaos (Raunchy American)',
+    guy: 'Guy LeDouche (Sleazy Euro Creep)',
     off: 'Muted / Off'
   };
   if ($('set-host-mode-val')) $('set-host-mode-val').textContent = hostModeLabels[hMode] || hostModeLabels.trio;

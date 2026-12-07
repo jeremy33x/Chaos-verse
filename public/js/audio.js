@@ -688,8 +688,10 @@ class SoundEngine {
     const priority = [
       'three', 'two', 'one', 'go', 'finish', 'final_frenzy',
       'welcome_vic', 'welcome_kenny', 'welcome_guy',
-      'showtime_kenny', 'showtime_3r_kenny', 'round_2_kenny',
-      'final_round_guy', 'five_seconds_kenny', 'mg_winner_kenny'
+      'showtime_vic', 'showtime_kenny', 'showtime_guy',
+      'showtime_3r_vic', 'showtime_3r_kenny', 'showtime_3r_guy',
+      'round_2_vic', 'round_2_kenny', 'final_round_guy',
+      'five_seconds_kenny', 'mg_winner_vic', 'mg_winner_kenny', 'mg_winner_guy'
     ];
     priority.forEach((id) => {
       this._loadHostBuffer(id).catch(() => {});

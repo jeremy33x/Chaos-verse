@@ -1,10 +1,10 @@
 // Auto-generated MXC-style 3-Host Booth Registry (Vic Vandal, Kenny Chaos & Guy LeDouche)
-// Each clip's on-screen broadcast caption matches the exact pre-recorded natural voice MP3!
+// 3 Distinct Accents & Personalities: Vic (British Anchor), Kenny (American Degenerate), Guy (European Field Creep)
 
 export const HOST_PERSONAS = {
-  vic: { id: 'vic', name: 'VIC VANDAL', role: 'BOOTH ANCHOR', icon: '🎙️', hex: '#ffe600' },
-  kenny: { id: 'kenny', name: 'KENNY CHAOS', role: 'COLOR COMMENTARY', icon: '🕶️', hex: '#ff2a54' },
-  guy: { id: 'guy', name: 'GUY LEDOUCHE', role: 'FIELD REPORTER', icon: '💋', hex: '#c084fc' }
+  vic: { id: 'vic', name: 'VIC VANDAL', role: 'BRITISH BOOTH ANCHOR', icon: '🎙️', hex: '#ffe600' },
+  kenny: { id: 'kenny', name: 'KENNY CHAOS', role: 'UNFILTERED COLOR', icon: '🕶️', hex: '#ff2a54' },
+  guy: { id: 'guy', name: 'GUY LEDOUCHE', role: 'SLEAZY FIELD REPORTER', icon: '💋', hex: '#c084fc' }
 };
 
 export const HOST_QUIP_LIST = [
@@ -34,105 +34,119 @@ export const HOST_QUIP_LIST = [
     "host": "kenny",
     "category": "countdown",
     "mood": "hype",
-    "text": "Go! Tear each other apart!"
+    "text": "Go! Wreck their shit!"
   },
   {
     "id": "finish",
     "host": "vic",
     "category": "finish",
     "mood": "win",
-    "text": "Time's up! Put your hands down, you animals."
+    "text": "Time is up. Put the controllers down, you absolute savages."
   },
   {
     "id": "welcome_vic",
     "host": "vic",
     "category": "welcome",
     "mood": "hype",
-    "text": "Welcome to Chaos Verse, where friendships come to die and dignity goes straight in the dumpster."
+    "text": "Good evening, and welcome to Chaos Verse, where friendships come to die and dignity goes straight into the bin."
   },
   {
     "id": "welcome_kenny",
     "host": "kenny",
     "category": "welcome",
     "mood": "hype",
-    "text": "Alright you degenerates, grab a drink, roll the dice, and try not to embarrass yourselves."
+    "text": "What's up, you degenerates! Grab a beer, roll the damn dice, and try not to embarrass yourselves."
   },
   {
     "id": "welcome_guy",
     "host": "guy",
     "category": "welcome",
     "mood": "hype",
-    "text": "Bonjour, you gorgeous little trainwrecks! Guy LeDouche is here, and tonight is gonna get nasty."
+    "text": "Ooh la la, Guy LeDouche here! Welcome, my gorgeous little disasters. Tonight, we get very, very naughty."
   },
   {
     "id": "showtime_vic",
     "host": "vic",
     "category": "showtime",
     "mood": "hype",
-    "text": "Let's head down to the arena and watch four grown adults lose their minds over imaginary points."
+    "text": "Let us head down to the arena, where four grown adults are about to ruin their evening over shiny pixels."
   },
   {
     "id": "showtime_kenny",
     "host": "kenny",
     "category": "showtime",
     "mood": "hype",
-    "text": "Showtime, baby! Remember, there's no honor here. Play dirty, shove your friends, ruin somebody's night."
+    "text": "Showtime, baby! Play dirty, shove your friends off the edge, and talk as much shit as humanly possible!"
   },
   {
     "id": "showtime_guy",
     "host": "guy",
     "category": "showtime",
     "mood": "hype",
-    "text": "Ooh la la, Guy loves this one! Get in there, rub shoulders, and make it weird!"
+    "text": "Mmm, Guy loves watching from down here on the floor. Get in there, rub bodies, and make it uncomfortable!"
   },
   {
     "id": "showtime_3r_vic",
     "host": "vic",
     "category": "showtime_3r",
     "mood": "hype",
-    "text": "Best of three escalating rounds. That means three separate opportunities to choke on live television."
+    "text": "Best of three escalating rounds. Which gives everyone three separate opportunities to choke spectacularly on live television."
   },
   {
     "id": "showtime_3r_kenny",
     "host": "kenny",
     "category": "showtime_3r",
     "mood": "hype",
-    "text": "Three rounds of pure pain, folks! If you eat shit in round one, don't worry, you can eat shit twice more."
+    "text": "Three rounds of pure pain, assholes! If you eat shit in round one, relax, you've got two more chances to screw it up!"
   },
   {
     "id": "showtime_3r_guy",
     "host": "guy",
     "category": "showtime_3r",
     "mood": "hype",
-    "text": "Three rounds! Oh, Guy likes stamina. Let's see who finishes first and who cries in the corner."
-  },
-  {
-    "id": "round_2_kenny",
-    "host": "kenny",
-    "category": "round_2",
-    "mood": "hype",
-    "text": "Round two! Crank the speed up, I wanna see somebody face-plant into the floor!"
+    "text": "Three whole rounds? Oh, Guy appreciates stamina. Let's see who lasts to the end and who whimpers in the corner."
   },
   {
     "id": "round_2_vic",
     "host": "vic",
     "category": "round_2",
     "mood": "hype",
-    "text": "Right you are, Kenny. Round two is faster, uglier, and deeply personal."
+    "text": "Right you are, Kenny. Round two is faster, uglier, and deeply, deeply personal."
   },
   {
-    "id": "final_round_guy",
+    "id": "round_2_kenny",
+    "host": "kenny",
+    "category": "round_2",
+    "mood": "hype",
+    "text": "Round two! Crank the speed up, I wanna see somebody face-plant straight through the floor!"
+  },
+  {
+    "id": "round_2_guy",
     "host": "guy",
+    "category": "round_2",
+    "mood": "hype",
+    "text": "Ooh, round two already! Things are getting warm and slippery down here, boys!"
+  },
+  {
+    "id": "final_round_vic",
+    "host": "vic",
     "category": "final_round",
     "mood": "drama",
-    "text": "Final round! One point five X points, baby! Get rough, get sweaty, and steal that crown!"
+    "text": "Final round. One point five X points on the table, meaning someone who played terribly all match is about to rob you blind."
   },
   {
     "id": "final_round_kenny",
     "host": "kenny",
     "category": "final_round",
     "mood": "drama",
-    "text": "Final round, assholes! One point five X stakes! Even whoever's been sucking all match can still steal this!"
+    "text": "Final round, dipshits! One point five X stakes! Even whoever's been sucking ass all game can still steal this!"
+  },
+  {
+    "id": "final_round_guy",
+    "host": "guy",
+    "category": "final_round",
+    "mood": "drama",
+    "text": "Final round, baby! One point five X points! Get rough, get sweaty, and take what you want!"
   },
   {
     "id": "final_frenzy",
@@ -142,81 +156,123 @@ export const HOST_QUIP_LIST = [
     "text": "Final frenzy! Speed it up and stop playing like a coward!"
   },
   {
-    "id": "five_seconds_kenny",
-    "host": "kenny",
-    "category": "five_seconds",
-    "mood": "drama",
-    "text": "Five seconds left! Stop sucking and actually press a button, dipshits!"
-  },
-  {
     "id": "five_seconds_vic",
     "host": "vic",
     "category": "five_seconds",
     "mood": "drama",
-    "text": "Five seconds remaining. Now would be a spectacular time to remember how your thumbs work."
+    "text": "Five seconds remaining. Now would be a marvellous time to remember how your thumbs function."
   },
   {
-    "id": "photo_finish_guy",
+    "id": "five_seconds_kenny",
+    "host": "kenny",
+    "category": "five_seconds",
+    "mood": "drama",
+    "text": "Five seconds left! Stop sucking and actually press a button, morons!"
+  },
+  {
+    "id": "five_seconds_guy",
     "host": "guy",
-    "category": "photo_finish",
-    "mood": "win",
-    "text": "Ooh la la! That finish was tighter than my leather pants after taco night!"
+    "category": "five_seconds",
+    "mood": "drama",
+    "text": "Five little seconds left! Hurry up and finish, baby, Guy can't hold it much longer!"
   },
   {
     "id": "photo_finish_vic",
     "host": "vic",
     "category": "photo_finish",
     "mood": "win",
-    "text": "Unbelievable photo finish. Somebody just won by a literal ass-hair, Kenny."
+    "text": "Good heavens, what a photo finish. Somebody just won by a literal millimeter, Kenny."
   },
   {
-    "id": "mg_winner_kenny",
+    "id": "photo_finish_kenny",
     "host": "kenny",
-    "category": "mg_winner",
+    "category": "photo_finish",
     "mood": "win",
-    "text": "Boom! Absolute massacre in the arena! Whoever lost owes the winner a drink."
+    "text": "Holy shit, a photo finish! Whoever came in second is gonna be bitter about that all damn week!"
+  },
+  {
+    "id": "photo_finish_guy",
+    "host": "guy",
+    "category": "photo_finish",
+    "mood": "win",
+    "text": "Ooh la la! That finish was tighter than Guy's leather trousers after taco night!"
   },
   {
     "id": "mg_winner_vic",
     "host": "vic",
     "category": "mg_winner",
     "mood": "win",
-    "text": "Right you are, Kenny. A clinical display of bullying from start to finish."
+    "text": "Right you are, Kenny. A clinical display of shameless bullying from start to finish."
+  },
+  {
+    "id": "mg_winner_kenny",
+    "host": "kenny",
+    "category": "mg_winner",
+    "mood": "win",
+    "text": "Boom! Absolute massacre! Whoever just lost owes the winner a drink, no excuses!"
+  },
+  {
+    "id": "mg_winner_guy",
+    "host": "guy",
+    "category": "mg_winner",
+    "mood": "win",
+    "text": "Magnifique! Such dominance! Guy wants to give the winner a very long, very awkward hug."
+  },
+  {
+    "id": "series_champ_vic",
+    "host": "vic",
+    "category": "series_champ",
+    "mood": "win",
+    "text": "Three-round champion crowned. Frankly, the rest of you should be embarrassed to share the same postcode."
   },
   {
     "id": "series_champ_kenny",
     "host": "kenny",
     "category": "series_champ",
     "mood": "win",
-    "text": "Three-round champion crowned! That wasn't even a fair fight, you just dragged them across the pavement!"
+    "text": "Three-round champ! That wasn't even a contest, you just dragged their faces across the pavement!"
   },
   {
     "id": "series_champ_guy",
     "host": "guy",
     "category": "series_champ",
     "mood": "win",
-    "text": "Magnifique! Three rounds of pure dominance! Guy is getting a little hot under the collar."
+    "text": "Three rounds of pure raw power! Mmm, Guy needs to go lie down with a cold towel."
   },
   {
     "id": "new_record",
     "host": "kenny",
     "category": "new_record",
     "mood": "win",
-    "text": "Holy shit, a brand new high score! Somebody clearly has way too much free time."
+    "text": "Holy shit, a brand new high score! Somebody clearly has way too much free time and zero social life."
   },
   {
     "id": "star_vic",
     "host": "vic",
     "category": "star_captured",
     "mood": "win",
-    "text": "Chaos Star captured. And just like that, everyone else in this room secretly hates your guts."
+    "text": "Chaos Star secured. And just like that, every single person in this room secretly wants to key your car."
   },
   {
     "id": "star_kenny",
     "host": "kenny",
     "category": "star_captured",
     "mood": "win",
-    "text": "Boom! Star locked in! Go ahead and talk your shit while you've got the lead!"
+    "text": "Boom! Star locked in! Go ahead and talk your shit while everybody plots your murder!"
+  },
+  {
+    "id": "star_guy",
+    "host": "guy",
+    "category": "star_captured",
+    "mood": "win",
+    "text": "Ooh, shiny Chaos Star! Don't get too cocky, sweetheart, Guy knows what happens to the leader."
+  },
+  {
+    "id": "heist_vic",
+    "host": "vic",
+    "category": "phantom_heist",
+    "mood": "drama",
+    "text": "Bloody hell, a Phantom Heist. That was daylight robbery of the highest, filthiest order."
   },
   {
     "id": "heist_kenny",
@@ -230,21 +286,28 @@ export const HOST_QUIP_LIST = [
     "host": "guy",
     "category": "phantom_heist",
     "mood": "drama",
-    "text": "Ooh, naughty ghost! Getting robbed from behind like that... Guy is taking notes!"
-  },
-  {
-    "id": "duel_kenny",
-    "host": "kenny",
-    "category": "cyber_duel",
-    "mood": "drama",
-    "text": "Cyber Duel! Two idiots enter, one idiot leaves broke! Kick 'em in the teeth!"
+    "text": "Ooh, naughty ghost! Getting robbed from behind like that... Guy is definitely taking notes!"
   },
   {
     "id": "duel_vic",
     "host": "vic",
     "category": "cyber_duel",
     "mood": "drama",
-    "text": "It's a Cyber Duel. Nothing settles a petty grudge quite like mugging your best friend for Flux."
+    "text": "A Cyber Duel. Nothing settles a petty friendship grudge quite like mugging your mate in broad daylight."
+  },
+  {
+    "id": "duel_kenny",
+    "host": "kenny",
+    "category": "cyber_duel",
+    "mood": "drama",
+    "text": "Cyber Duel! Two idiots step in, one idiot walks out broke! Kick 'em right in the teeth!"
+  },
+  {
+    "id": "duel_guy",
+    "host": "guy",
+    "category": "cyber_duel",
+    "mood": "drama",
+    "text": "Ooh, head-to-head Cyber Duel! Look at that tension... Guy loves when two rivals get physical!"
   },
   {
     "id": "jackpot_guy",
@@ -254,11 +317,18 @@ export const HOST_QUIP_LIST = [
     "text": "Ooh, ka-ching! Somebody just blew the vault wide open and sprayed Flux everywhere! Guy approves!"
   },
   {
+    "id": "jackpot_kenny",
+    "host": "kenny",
+    "category": "vault_jackpot",
+    "mood": "win",
+    "text": "Ka-ching! Vault Jackpot smashed wide open! Everybody else is broke as hell!"
+  },
+  {
     "id": "overdrive_vic",
     "host": "vic",
     "category": "overdrive",
     "mood": "drama",
-    "text": "Hold on to your asses, folks. Overdrive is live, and the double-star bullshit officially begins."
+    "text": "Hold on to your trousers, folks. Overdrive is live, and the double-star nonsense officially begins."
   },
   {
     "id": "boss_kenny",
@@ -272,42 +342,42 @@ export const HOST_QUIP_LIST = [
     "host": "guy",
     "category": "chance_time",
     "mood": "drama",
-    "text": "Oh yes, Chance Time! Time to spin the wheel and ruin somebody's entire evening!"
+    "text": "Oh yes, Chance Time! Spin the naughty wheel and completely ruin somebody's entire evening!"
   },
   {
     "id": "world_event_vic",
     "host": "vic",
     "category": "world_event",
     "mood": "hype",
-    "text": "Heads up, morons. The board is shifting, and knowing you people, half of you are about to walk straight into a trap."
+    "text": "Heads up, you muppets. The board is shifting, and knowing this lot, half of you are about to walk straight into a trap."
   },
   {
     "id": "minigame_time_kenny",
     "host": "kenny",
     "category": "minigame_time",
     "mood": "hype",
-    "text": "Showdown time! Spin the wheel and let's see which poor bastard gets humiliated next!"
+    "text": "Showdown time! Spin that wheel and let's see which poor bastard gets humiliated next!"
   },
   {
     "id": "party_cup_guy",
     "host": "guy",
     "category": "party_cup",
     "mood": "hype",
-    "text": "Party Cup match incoming! Stretch those glutes, people, Guy wants a clean fight... actually, no, make it filthy!"
+    "text": "Party Cup match incoming! Stretch those glutes, people. Guy wants a clean fight... actually, no, make it filthy!"
   },
   {
     "id": "bonus_stars_vic",
     "host": "vic",
     "category": "bonus_stars",
     "mood": "drama",
-    "text": "Hold everything. Time for End-Game Bonus Stars, where whoever played well all game gets completely screwed by math."
+    "text": "Hold everything. Time for End-Game Bonus Stars, where whoever played well all match gets utterly shafted by mathematics."
   },
   {
     "id": "champion_vic",
     "host": "vic",
     "category": "champion",
     "mood": "win",
-    "text": "Ladies and gentlemen, we have a Chaos Verse Champion! The rest of you can walk straight into the ocean."
+    "text": "Ladies and gentlemen, we have a Chaos Verse Champion. The rest of you may kindly walk straight into the sea."
   },
   {
     "id": "mic_check_kenny",
@@ -321,14 +391,14 @@ export const HOST_QUIP_LIST = [
     "host": "kenny",
     "category": "react_hype",
     "mood": "hype",
-    "text": "Oh yeah! Now that's the kind of reckless stupidity I like to see!"
+    "text": "Oh yeah! Now that's the kind of reckless stupidity I live for!"
   },
   {
     "id": "react_hype_guy",
     "host": "guy",
     "category": "react_hype",
     "mood": "hype",
-    "text": "Ooh, Guy likes the energy! Keep it spicy, you filthy animals!"
+    "text": "Ooh, Guy loves the energy! Keep it spicy, you filthy little animals!"
   },
   {
     "id": "react_drama_kenny",
@@ -342,21 +412,21 @@ export const HOST_QUIP_LIST = [
     "host": "vic",
     "category": "react_drama",
     "mood": "drama",
-    "text": "Right you are, Kenny. That might be the single dumbest move in television history."
+    "text": "Right you are, Kenny. That may well be the single dumbest decision in broadcast history."
   },
   {
     "id": "react_win_vic",
     "host": "vic",
     "category": "react_win",
     "mood": "win",
-    "text": "Truly majestic. Like watching a raccoon beat up a pigeon for a french fry."
+    "text": "Truly majestic. Rather like watching a badger beat up a seagull for a kebab."
   },
   {
     "id": "react_win_guy",
     "host": "guy",
     "category": "react_win",
     "mood": "win",
-    "text": "Bravo! Spectacular form! Guy wants to shake your hand... and maybe a little more."
+    "text": "Bravo! Spectacular form! Guy wants to shake your hand... and maybe a little bit more."
   }
 ];
 
