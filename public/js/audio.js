@@ -152,6 +152,14 @@ class SoundEngine {
     this.hostMode = 'trio';
     this._lastHostClipId = null;
     this._lastHostId = null;
+
+    // Studio Multi-Instrument Soundtrack (.m4a) & Sampled Foley Engine!
+    this._studioTrackBuffers = new Map();
+    this._studioTrackLoading = new Map();
+    this._studioActiveTrack = null; // { key, src, gain }
+    this._studioTrackSeq = 0;
+    this._studioSfxBuffers = new Map();
+    this._studioSfxPreloaded = false;
   }
 
   toggleVoice() {
@@ -166,7 +174,7 @@ class SoundEngine {
   setBiome(biome) {
     if (!biome || this.biome === biome) return;
     this.biome = biome;
-    if (this._seqTimer || this._ambientNodes) {
+    if (this._seqTimer || this._ambientNodes || this._studioActiveTrack) {
       this._stopSequencer();
       if (this.musicEnabled && !this.muted) this._startSequencer();
     }
@@ -184,7 +192,7 @@ class SoundEngine {
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
-    if (this.musicEnabled && !this._seqTimer) {
+    if (this.musicEnabled && !this._seqTimer && !this._studioActiveTrack) {
       this._startSequencer();
     }
     return this.ctx;
@@ -304,6 +312,136 @@ class SoundEngine {
   unlock() {
     this._ensureCtx();
     this.preloadHostVoices();
+    this.preloadStudioSfx();
+  }
+
+  _resolveStudioTrackKey() {
+    if (this.musicMode === 'lobby') return 'lobby';
+    if (this.musicMode === 'victory') return 'victory';
+    if (this.musicMode === 'showdown') return 'showdown';
+    if (this.biome === 'tropical' || this.biome === 'candy') return 'tropical';
+    if (this.biome === 'haunted') return 'haunted';
+    if (this.biome === 'frost' || this.biome === 'sky') return 'frost_sky';
+    return 'cyber';
+  }
+
+  _resolveStudioPlaybackRate() {
+    if (this.musicMode === 'showdown' && this.urgent) return 1.12;
+    if (this.musicMode === 'overdrive') return 1.07;
+    return 1.0;
+  }
+
+  async _loadStudioTrackBuffer(key) {
+    if (!this.ctx || typeof fetch !== 'function') return null;
+    if (this._studioTrackBuffers.has(key)) return this._studioTrackBuffers.get(key);
+    if (this._studioTrackLoading.has(key)) return this._studioTrackLoading.get(key);
+    const p = fetch(`/audio/music/${key}.m4a`)
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .then((ab) => (ab && this.ctx ? this.ctx.decodeAudioData(ab.slice(0)) : null))
+      .then((buf) => {
+        if (buf) this._studioTrackBuffers.set(key, buf);
+        this._studioTrackLoading.delete(key);
+        return buf;
+      })
+      .catch(() => {
+        this._studioTrackLoading.delete(key);
+        return null;
+      });
+    this._studioTrackLoading.set(key, p);
+    return p;
+  }
+
+  _stopStudioTrack(fadeSec = 0.35) {
+    const cur = this._studioActiveTrack;
+    this._studioActiveTrack = null;
+    if (!cur || !this.ctx) return;
+    try {
+      const now = this.ctx.currentTime;
+      cur.gain.gain.cancelScheduledValues(now);
+      cur.gain.gain.setValueAtTime(Math.max(0.0001, cur.gain.gain.value), now);
+      cur.gain.gain.exponentialRampToValueAtTime(0.0001, now + fadeSec);
+      cur.src.stop(now + fadeSec + 0.04);
+    } catch { /* already stopped */ }
+  }
+
+  async _startStudioTrack() {
+    if (this.muted || !this.musicEnabled || !this.ctx) return false;
+    const key = this._resolveStudioTrackKey();
+    const rate = this._resolveStudioPlaybackRate();
+    if (this._studioActiveTrack && this._studioActiveTrack.key === key) {
+      try {
+        this._studioActiveTrack.src.playbackRate.setTargetAtTime(rate, this.ctx.currentTime, 0.15);
+      } catch { /* ignore */ }
+      return true;
+    }
+
+    const seq = ++this._studioTrackSeq;
+    const buf = await this._loadStudioTrackBuffer(key);
+    if (!buf || seq !== this._studioTrackSeq || this.muted || !this.musicEnabled || !this.ctx) return false;
+
+    // Fade out previous studio track and stop procedural synth fallback!
+    this._stopStudioTrack(0.5);
+    if (this._seqTimer) {
+      clearInterval(this._seqTimer);
+      this._seqTimer = null;
+    }
+
+    try {
+      const now = this.ctx.currentTime;
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      src.playbackRate.setValueAtTime(rate, now);
+
+      const gain = this.ctx.createGain();
+      const targetGain = this.musicMode === 'lobby' ? 0.36 : this.musicMode === 'showdown' ? 0.44 : 0.38;
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(targetGain, now + 0.55);
+
+      src.connect(gain);
+      gain.connect(this._getMusicDest());
+      src.start(now);
+      this._studioActiveTrack = { key, src, gain };
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  preloadStudioSfx() {
+    if (this._studioSfxPreloaded || !this.ctx || typeof fetch !== 'function') return;
+    this._studioSfxPreloaded = true;
+    const keys = ['star_get', 'achievement', 'coin_chime', 'dice_hit', 'dice_tick', 'trap_boom', 'victory_fanfare'];
+    keys.forEach((k) => {
+      fetch(`/audio/sfx/${k}.m4a`)
+        .then((res) => (res.ok ? res.arrayBuffer() : null))
+        .then((ab) => (ab && this.ctx ? this.ctx.decodeAudioData(ab.slice(0)) : null))
+        .then((buf) => {
+          if (buf) this._studioSfxBuffers.set(k, buf);
+        })
+        .catch(() => {});
+    });
+  }
+
+  _playStudioSfx(key, gainVal = 0.65, rate = 1.0) {
+    if (this.muted) return false;
+    const ctx = this._ensureCtx();
+    if (!ctx) return false;
+    const buf = this._studioSfxBuffers.get(key);
+    if (!buf) return false;
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.setValueAtTime(rate, ctx.currentTime);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(gainVal, ctx.currentTime);
+      src.connect(gain);
+      gain.connect(this._getSfxDest());
+      src.start(ctx.currentTime);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   toggleMute() {
@@ -330,7 +468,7 @@ class SoundEngine {
     if (this.musicMode === mode) return;
     this.musicMode = mode;
     if (mode !== 'showdown') this.urgent = false;
-    if (this._seqTimer) {
+    if (this._seqTimer || this._studioActiveTrack) {
       this._stopSequencer();
       if (this.musicEnabled && !this.muted) this._startSequencer();
     }
@@ -350,6 +488,11 @@ class SoundEngine {
     const next = Boolean(isUrgent);
     if (this.urgent === next) return;
     this.urgent = next;
+    if (this._studioActiveTrack && this.musicMode === 'showdown') {
+      try {
+        this._studioActiveTrack.src.playbackRate.setTargetAtTime(this._resolveStudioPlaybackRate(), this.ctx.currentTime, 0.15);
+      } catch { /* ignore */ }
+    }
     if (this._seqTimer && this.musicMode === 'showdown') {
       this._stopSequencer();
       if (this.musicEnabled && !this.muted) this._startSequencer();
@@ -448,15 +591,28 @@ class SoundEngine {
       clearInterval(this._seqTimer);
       this._seqTimer = null;
     }
+    this._stopStudioTrack(0.35);
     this._stopAmbient();
   }
 
   _startSequencer() {
-    this._stopSequencer();
+    if (this._seqTimer) {
+      clearInterval(this._seqTimer);
+      this._seqTimer = null;
+    }
+    this._stopAmbient();
     if (this.muted || !this.musicEnabled || !this.ctx) return;
 
     const profile = BIOME_PROFILES[this.biome] || BIOME_PROFILES.cyber;
     this._startAmbient(profile);
+
+    // Launch real studio multi-instrument .m4a soundtrack (smooth crossfade); skip oscillator sequencer if studio track is cached!
+    const targetKey = this._resolveStudioTrackKey();
+    if (this._studioTrackBuffers.has(targetKey)) {
+      this._startStudioTrack();
+      return;
+    }
+    this._startStudioTrack();
 
     // 16th-note interval per mode (Final-5-Seconds Urgent Frenzy boosts Showdown to 166 BPM!)
     const baseBpm =
@@ -1057,14 +1213,14 @@ class SoundEngine {
   }
 
   diceTick() {
-    // Tactile acrylic/wooden Mario-Party dice clatter transient!
+    if (this._playStudioSfx('dice_tick', 0.42, 0.9 + Math.random() * 0.24)) return;
     const ctx = this._ensureCtx();
     if (ctx) this._noiseBurst(ctx.currentTime, 0.028, 'bandpass', 2600 + Math.random() * 900, 2.2, 0.11, this._getSfxDest());
     this._tone(520 + Math.random() * 260, 0.038, 'triangle', 0.06, 0, 340);
   }
 
   diceLand(val) {
-    // Punchy block-punch thump + bright resonant chime!
+    if (this._playStudioSfx('dice_hit', 0.62, 0.88 + (Number(val) || 3) * 0.04)) return;
     const ctx = this._ensureCtx();
     if (ctx) this._noiseBurst(ctx.currentTime, 0.055, 'bandpass', 1750, 1.5, 0.13, this._getSfxDest());
     this._tone(150, 0.11, 'sine', 0.14, 0, 52);
@@ -1082,6 +1238,7 @@ class SoundEngine {
   }
 
   coin() {
+    if (this._playStudioSfx('coin_chime', 0.56, 0.97 + Math.random() * 0.06)) return;
     this._tone(880, 0.1, 'sine', 0.11, 0);
     this._tone(1318.5, 0.17, 'triangle', 0.11, 0.065);
   }
@@ -1118,6 +1275,7 @@ class SoundEngine {
   }
 
   trap() {
+    if (this._playStudioSfx('trap_boom', 0.68, 1.0)) return;
     this._tone(240, 0.22, 'sawtooth', 0.1, 0, 88);
     this._tone(175, 0.24, 'square', 0.07, 0.07, 62);
   }
@@ -1154,6 +1312,7 @@ class SoundEngine {
   }
 
   star() {
+    if (this._playStudioSfx('star_get', 0.72, 1.0)) return;
     const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98];
     notes.forEach((f, i) => {
       this._tone(f, 0.26, 'triangle', 0.13, i * 0.06);
@@ -1168,6 +1327,7 @@ class SoundEngine {
   }
 
   victoryFanfare() {
+    if (this._playStudioSfx('victory_fanfare', 0.78, 1.0)) return;
     // Console-style celebratory brassy synth triad + golden arpeggio flourish!
     const seq = [
       [523.25, 0.0, 0.14],
@@ -1313,8 +1473,9 @@ class SoundEngine {
   }
 
   achievementUnlock() {
-    // Iconic radiant Xbox-style Achievement Unlocked two-part chime!
+    // Iconic radiant Xbox-style Achievement Unlocked studio celesta/vibraphone/harp chime!
     if (this.muted) return;
+    if (this._playStudioSfx('achievement', 0.74, 1.0)) return;
     // Warm resonant low-mid "bloop" pop
     this._tone(392.0, 0.14, 'sine', 0.13, 0, 523.25);
     this._tone(587.33, 0.12, 'triangle', 0.08, 0.04, 783.99);
