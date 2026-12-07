@@ -4328,3 +4328,202 @@ body.cutscene-active .host-broadcast-bar {
   .stage-carousel-arrow.left { left: 10px; }
   .stage-carousel-arrow.right { right: 10px; }
 }
+
+/* ==================== 🏪 HERO VAULT STORE (BONUS HEROES) ==================== */
+.vault-pill-btn {
+  border-color: rgba(250, 204, 21, 0.72) !important;
+  color: #fde047 !important;
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.18), rgba(189, 0, 255, 0.18)) !important;
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.22);
+}
+
+.vault-pill-btn.can-afford {
+  border-color: #00ff9d !important;
+  color: #00ff9d !important;
+  box-shadow: 0 0 22px rgba(0, 255, 157, 0.35);
+}
+
+.hero-vault-box {
+  max-width: 720px !important;
+  border-color: rgba(250, 204, 21, 0.65) !important;
+  background: linear-gradient(165deg, rgba(10, 15, 36, 0.97) 0%, rgba(20, 14, 46, 0.97) 100%) !important;
+  text-align: left !important;
+}
+
+.vault-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.vault-kicker {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+  color: var(--cyan);
+}
+
+.vault-wallet-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vault-coin-pill {
+  padding: 6px 13px;
+  border-radius: 999px;
+  font-family: var(--font-display);
+  font-size: 13px;
+  color: #091020;
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.45);
+}
+
+.vault-count-pill {
+  padding: 6px 11px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--cyan);
+  background: rgba(0, 229, 255, 0.14);
+  border: 1px solid rgba(0, 229, 255, 0.45);
+}
+
+.vault-sub-note {
+  margin: 8px 0 12px;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.hero-vault-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+}
+
+.vault-hero-card {
+  position: relative;
+  padding: 12px 13px;
+  border-radius: 14px;
+  background: linear-gradient(155deg, rgba(14, 22, 48, 0.9), rgba(8, 12, 28, 0.94));
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  border-top: 3.5px solid var(--vh-color, var(--gold));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vault-hero-card.unlocked {
+  border-color: rgba(0, 255, 157, 0.55);
+  box-shadow: 0 0 22px rgba(0, 255, 157, 0.14);
+}
+
+.vault-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vault-hero-name {
+  font-family: var(--font-display);
+  font-size: 15px;
+  color: #fff;
+  letter-spacing: 0.6px;
+}
+
+.vault-rarity-pill {
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: #061020;
+  background: var(--vh-color, var(--gold));
+}
+
+.vault-hero-tagline {
+  font-size: 11.5px;
+  color: #cbd5e1;
+  line-height: 1.35;
+}
+
+.vault-hero-kit {
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: rgba(5, 9, 22, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 10.5px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.vault-hero-kit strong {
+  color: #fff;
+}
+
+.vault-free-path {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--cyan);
+}
+
+.vault-action-row {
+  margin-top: auto;
+  padding-top: 4px;
+  display: flex;
+  gap: 7px;
+}
+
+.vault-buy-btn {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(250, 204, 21, 0.7);
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  color: #091020;
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  letter-spacing: 0.7px;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.14s ease;
+}
+
+.vault-buy-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 0 22px rgba(250, 204, 21, 0.55);
+}
+
+.vault-buy-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background: rgba(30, 41, 59, 0.85);
+  border-color: rgba(148, 163, 184, 0.35);
+  color: #94a3b8;
+}
+
+.vault-equip-btn {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1.5px solid #00ff9d;
+  background: rgba(0, 255, 157, 0.16);
+  color: #00ff9d;
+  font-family: var(--font-display);
+  font-size: 12px;
+  letter-spacing: 0.7px;
+  cursor: pointer;
+}
+
+.vault-equip-btn:hover {
+  background: rgba(0, 255, 157, 0.28);
+}
+
+@media (max-width: 680px) {
+  .hero-vault-grid {
+    grid-template-columns: 1fr;
+  }
+}

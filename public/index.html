@@ -32,7 +32,7 @@
         <h1 class="title-logo" data-text="CHAOS VERSE">CHAOS VERSE</h1>
         <div class="title-sub-pills">
           <span><em data-cv-icon="globe" data-cv-size="15"></em> 8 WORLDS</span>
-          <span><em data-cv-icon="crown" data-cv-size="15"></em> 8 HEROES</span>
+          <span><em data-cv-icon="crown" data-cv-size="15"></em> 12 HEROES</span>
           <span><em data-cv-icon="arcade" data-cv-size="15"></em> 80 MINI-GAMES</span>
           <span><em data-cv-icon="dice" data-cv-size="15"></em> XBOX PAD &amp; PHONES</span>
         </div>
@@ -71,6 +71,7 @@
         </div>
         <div class="stage-top-right">
           <button class="stage-nav-btn emerald hidden" id="btn-ws-resume">▶ RESUME MATCH</button>
+          <button class="stage-nav-btn vault-pill-btn" id="btn-ws-vault">🏪 VAULT · 150🪙</button>
           <button class="stage-nav-btn cyan" id="btn-ws-qr">📱 QR</button>
           <button class="stage-nav-btn gold" id="btn-ws-career">🏆 LVL 1</button>
           <button class="stage-nav-btn" id="btn-ws-settings" title="Settings &amp; MXC Hosts">⚙️</button>
@@ -112,6 +113,7 @@
           <div class="stage-summary-pill" id="hs-match-summary">Tropical Lagoon · 10R · FFA</div>
         </div>
         <div class="stage-top-right">
+          <button class="stage-nav-btn vault-pill-btn" id="btn-hs-vault">🏪 HERO VAULT · 150🪙</button>
           <button class="stage-nav-btn cyan" id="btn-hs-qr">📱 QR PHONES</button>
           <button class="btn-primary stage-launch-cta" id="btn-hs-launch">🚀 LAUNCH MATCH!</button>
         </div>
@@ -134,6 +136,29 @@
         <div class="mutator-grid" id="ws-mutator-picker" style="margin-bottom: 14px;"></div>
         <div class="modal-actions">
           <button class="btn-primary" id="btn-close-mutators">✅ Done</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 🏪 HERO VAULT STORE (UNLOCKABLE & PURCHASABLE BONUS HEROES) ==================== -->
+    <div id="hero-vault-modal" class="modal-backdrop interactive hidden" style="z-index: 226;">
+      <div class="modal-box hero-vault-box">
+        <div class="vault-header-row">
+          <div>
+            <div class="vault-kicker">LEGENDARY &amp; MYTHIC 3D CHASSIS</div>
+            <h2 style="margin: 2px 0 0; color: var(--gold);">🏪 HERO VAULT STORE</h2>
+          </div>
+          <div class="vault-wallet-group">
+            <div class="vault-coin-pill" id="vault-coin-balance">🪙 150 COINS</div>
+            <div class="vault-count-pill" id="vault-unlock-count">8 / 12 HEROES</div>
+          </div>
+        </div>
+        <p class="vault-sub-note">
+          Earn <strong>🪙 Chaos Coins</strong> from every Match, Party Cup, Arcade Gold &amp; Achievement — or unlock Bonus Heroes <strong>FREE</strong> by completing their Trophy milestone!
+        </p>
+        <div class="hero-vault-grid" id="hero-vault-grid"></div>
+        <div class="modal-actions" style="margin-top: 14px;">
+          <button class="btn-secondary" id="btn-close-hero-vault">Close Vault</button>
         </div>
       </div>
     </div>

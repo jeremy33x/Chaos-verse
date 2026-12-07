@@ -2346,9 +2346,9 @@ export class ArcadeMinigameController {
     const p0Score = Math.max(0, Math.min(100, Math.round(scoreMap.get(p0.id) ?? 50)));
     const rec = recordArcadeHighScore(this.gameMeta.id, p0Score);
     const medal = getMedalForScore(p0Score);
-    if (typeof window !== 'undefined' && (rec.newAchievements?.length > 0 || rec.newlyUnlocked?.length > 0)) {
+    if (typeof window !== 'undefined' && (rec.newAchievements?.length > 0 || rec.newlyUnlocked?.length > 0 || rec.newlyUnlockedHeroes?.length > 0)) {
       window.dispatchEvent(new CustomEvent('cv:achievements', {
-        detail: { achievements: rec.newAchievements || [], auras: rec.newlyUnlocked || [] }
+        detail: { achievements: rec.newAchievements || [], auras: rec.newlyUnlocked || [], heroes: rec.newlyUnlockedHeroes || [] }
       }));
     }
 

@@ -611,7 +611,7 @@ export function renderVictoryScorecardCanvas(payload, canvasFactory = null) {
   ctx.textAlign = 'left';
   ctx.font = `800 13px ${FONT_SANS}`;
   ctx.fillStyle = 'rgba(226, 232, 240, 0.55)';
-  ctx.fillText('CHAOS VERSE · 8 WORLDS · 8 3D HEROES · 80 MINI-GAMES', padX, footY);
+  ctx.fillText('CHAOS VERSE · 8 WORLDS · 12 3D HEROES · 80 MINI-GAMES', padX, footY);
 
   ctx.textAlign = 'right';
   ctx.font = `800 13px ${FONT_SANS}`;

@@ -110,6 +110,85 @@ export function computeGamerscore(profile) {
   return { earned, total };
 }
 
+export const BONUS_HERO_UNLOCKS = [
+  {
+    id: 'samurai',
+    name: 'Ronin-Blade',
+    icon: '⚔️',
+    rarity: 'LEGENDARY',
+    color: '#ef4444',
+    price: 350,
+    freeAchievements: ['FIRST_WIN'],
+    freeLabel: 'Win 1 Match ("First Crown")',
+    tagline: 'Cyber-Shogun duelist armed with twin crossed neon katanas.'
+  },
+  {
+    id: 'mage',
+    name: 'Chrono-Mage',
+    icon: '🧙',
+    rarity: 'LEGENDARY',
+    color: '#a855f7',
+    price: 500,
+    freeAchievements: ['STAR_HOARDER'],
+    freeLabel: 'Claim 10 Career Stars ("Star Collector")',
+    tagline: 'Arcane multiverse weaver backed by orbiting mana runes.'
+  },
+  {
+    id: 'rex',
+    name: 'Mecha-Rex',
+    icon: '🦖',
+    rarity: 'LEGENDARY',
+    color: '#22c55e',
+    price: 650,
+    freeAchievements: ['GOLD_FOUR'],
+    freeLabel: 'Earn 4 Arcade Gold Medals ("Arcade Ace")',
+    tagline: 'Apex neon kaiju-bot that stomps rivals for instant Flux.'
+  },
+  {
+    id: 'overlord',
+    name: 'Solar-Overlord',
+    icon: '👑',
+    rarity: 'MYTHIC',
+    color: '#facc15',
+    price: 900,
+    freeAchievements: ['HAT_TRICK', 'ALL_WORLDS'],
+    freeLabel: 'Win 3 Matches OR Explore All 8 Worlds',
+    tagline: 'Winged golden sovereign with royal turn-interest & Supernova power.'
+  }
+];
+
+const BONUS_HERO_MAP = new Map(BONUS_HERO_UNLOCKS.map((h) => [h.id, h]));
+
+export function isHeroUnlocked(profile, heroId) {
+  const meta = BONUS_HERO_MAP.get(heroId);
+  if (!meta) return true; // All 8 core heroes unlocked from day one!
+  if (Array.isArray(profile?.unlockedHeroes) && profile.unlockedHeroes.includes(heroId)) return true;
+  const ach = new Set(profile?.unlockedAchievements || []);
+  return meta.freeAchievements.some((id) => ach.has(id));
+}
+
+export function getNewlyUnlockedBonusHeroes(prevProfile, nextProfile) {
+  return BONUS_HERO_UNLOCKS.filter((h) => !isHeroUnlocked(prevProfile, h.id) && isHeroUnlocked(nextProfile, h.id));
+}
+
+export function purchaseHero(heroId) {
+  const meta = BONUS_HERO_MAP.get(heroId);
+  if (!meta) return { ok: false, reason: 'Unknown hero' };
+  const profile = loadProfile();
+  if (isHeroUnlocked(profile, heroId)) {
+    return { ok: true, alreadyUnlocked: true, profile, hero: meta };
+  }
+  const balance = profile.chaosCoins || 0;
+  if (balance < meta.price) {
+    return { ok: false, reason: `Need ${meta.price - balance} more Chaos Coins`, profile, hero: meta };
+  }
+  profile.chaosCoins = balance - meta.price;
+  if (!Array.isArray(profile.unlockedHeroes)) profile.unlockedHeroes = [];
+  profile.unlockedHeroes.push(heroId);
+  saveProfile(profile);
+  return { ok: true, profile, hero: meta };
+}
+
 function defaultProfile() {
   return {
     matchesPlayed: 0,
@@ -126,6 +205,9 @@ function defaultProfile() {
     showdownsWon: 0,
     xp: 0,
     level: 1,
+    chaosCoins: 150,
+    coinsRetroGranted: true,
+    unlockedHeroes: [],
     equippedAura: 'DEFAULT',
     arcadeBest: {},
     favoriteGames: [],
@@ -159,17 +241,27 @@ export function getMedalForScore(score) {
 
 export function recordArcadeHighScore(gameId, score) {
   const profile = loadProfile();
+  const prevSnap = {
+    unlockedHeroes: [...(profile.unlockedHeroes || [])],
+    unlockedAchievements: [...(profile.unlockedAchievements || [])]
+  };
   const prevUnlocked = new Set(COSMETIC_AURAS.filter((a) => a.isUnlocked(profile)).map((a) => a.id));
   if (!profile.arcadeBest) profile.arcadeBest = {};
   const prev = profile.arcadeBest[gameId] || 0;
   const isNewRecord = score > prev;
+  let coinsEarned = 0;
+  if (score >= 90 && prev < 90) coinsEarned += 45; // First-time Gold Medal reward!
+  else if (isNewRecord && score >= 50) coinsEarned += 15;
   if (isNewRecord) {
     profile.arcadeBest[gameId] = score;
   }
   const newlyUnlocked = COSMETIC_AURAS.filter((a) => !prevUnlocked.has(a.id) && a.isUnlocked(profile));
   const newAchievements = evaluateAchievements(profile);
-  if (isNewRecord || newAchievements.length > 0 || newlyUnlocked.length > 0) saveProfile(profile);
-  return { best: profile.arcadeBest[gameId] || score, isNewRecord, newlyUnlocked, newAchievements, profile };
+  coinsEarned += newAchievements.reduce((sum, a) => sum + (a.gs || 50), 0);
+  if (coinsEarned > 0) profile.chaosCoins = (profile.chaosCoins || 0) + coinsEarned;
+  const newlyUnlockedHeroes = getNewlyUnlockedBonusHeroes(prevSnap, profile);
+  if (isNewRecord || newAchievements.length > 0 || newlyUnlocked.length > 0 || coinsEarned > 0) saveProfile(profile);
+  return { best: profile.arcadeBest[gameId] || score, isNewRecord, coinsEarned, newlyUnlocked, newAchievements, newlyUnlockedHeroes, profile };
 }
 
 export function loadProfile() {
@@ -177,8 +269,16 @@ export function loadProfile() {
     if (typeof localStorage === 'undefined') return defaultProfile();
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return defaultProfile();
-    const parsed = { ...defaultProfile(), ...JSON.parse(raw) };
+    const rawObj = JSON.parse(raw);
+    const parsed = { ...defaultProfile(), ...rawObj };
     parsed.level = computeLevel(parsed.xp);
+    if (!rawObj.coinsRetroGranted) {
+      const gs = computeGamerscore(parsed);
+      const retro = 150 + (parsed.wins || 0) * 100 + (parsed.matchesPlayed || 0) * 40 + gs.earned;
+      parsed.chaosCoins = Math.max(parsed.chaosCoins || 0, retro);
+      parsed.coinsRetroGranted = true;
+      saveProfile(parsed);
+    }
     return parsed;
   } catch {
     return defaultProfile();
@@ -232,6 +332,10 @@ export function recordMatchResult({
   teamWin = false
 }) {
   const profile = loadProfile();
+  const prevSnap = {
+    unlockedHeroes: [...(profile.unlockedHeroes || [])],
+    unlockedAchievements: [...(profile.unlockedAchievements || [])]
+  };
   const prevLevel = profile.level;
   const prevUnlocked = new Set(COSMETIC_AURAS.filter((a) => a.isUnlocked(profile)).map((a) => a.id));
 
@@ -287,14 +391,20 @@ export function recordMatchResult({
 
   const newlyUnlocked = COSMETIC_AURAS.filter((a) => !prevUnlocked.has(a.id) && a.isUnlocked(profile));
   const newAchievements = evaluateAchievements(profile);
+  const achCoins = newAchievements.reduce((sum, a) => sum + (a.gs || 50), 0);
+  const coinsEarned = 100 + (won ? 120 : 0) + (stars || 0) * 25 + (showdownsWon || 0) * 20 + achCoins;
+  profile.chaosCoins = (profile.chaosCoins || 0) + coinsEarned;
+  const newlyUnlockedHeroes = getNewlyUnlockedBonusHeroes(prevSnap, profile);
   saveProfile(profile);
 
   return {
     profile,
     xpGained,
+    coinsEarned,
     leveledUp: profile.level > prevLevel,
     newlyUnlocked,
-    newAchievements
+    newAchievements,
+    newlyUnlockedHeroes
   };
 }
 
@@ -309,6 +419,10 @@ export function recordPartyCupResult({
   online = false
 }) {
   const profile = loadProfile();
+  const prevSnap = {
+    unlockedHeroes: [...(profile.unlockedHeroes || [])],
+    unlockedAchievements: [...(profile.unlockedAchievements || [])]
+  };
   const prevLevel = profile.level;
   const prevUnlocked = new Set(COSMETIC_AURAS.filter((a) => a.isUnlocked(profile)).map((a) => a.id));
 
@@ -345,13 +459,19 @@ export function recordPartyCupResult({
 
   const newlyUnlocked = COSMETIC_AURAS.filter((a) => !prevUnlocked.has(a.id) && a.isUnlocked(profile));
   const newAchievements = evaluateAchievements(profile);
+  const achCoins = newAchievements.reduce((sum, a) => sum + (a.gs || 50), 0);
+  const coinsEarned = (won ? 180 : 90) + (wins || 0) * 20 + achCoins;
+  profile.chaosCoins = (profile.chaosCoins || 0) + coinsEarned;
+  const newlyUnlockedHeroes = getNewlyUnlockedBonusHeroes(prevSnap, profile);
   saveProfile(profile);
 
   return {
     profile,
     xpGained,
+    coinsEarned,
     leveledUp: profile.level > prevLevel,
     newlyUnlocked,
-    newAchievements
+    newAchievements,
+    newlyUnlockedHeroes
   };
 }

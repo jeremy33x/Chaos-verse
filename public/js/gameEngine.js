@@ -569,14 +569,14 @@ export class GameEngine {
         isBot: Boolean(p.isBot),
         socketId: p.socketId || null,
         tileId: 0,
-        flux: startFlux,
+        flux: startFlux + (p.shape === 'overlord' ? 5 : 0),
         stars: 0,
         hasShield: p.shape === 'sentinel',
         starDiscount: false,
         frozenTurns: 0,
         items: startItems,
         stats: {
-          totalFluxEarned: startFlux,
+          totalFluxEarned: startFlux + (p.shape === 'overlord' ? 5 : 0),
           starsBought: 0,
           chaosAndItems: 0,
           trapsHit: 0,
@@ -1575,6 +1575,11 @@ export class GameEngine {
     this._clearTurnTimer();
     const player = this.getActivePlayer();
     this._chargeUlt(player, 25);
+    if (player.shape === 'overlord') {
+      this._addFlux(player, 2, player.tileId);
+      this.scene.spawnFloatingText?.(player.tileId, '👑 +2⚡ MIDAS!', '#facc15', player.id);
+      this.ui.log(`👑 MIDAS TOUCH: ${player.name} collected +2⚡ royal turn interest!`, '#facc15');
+    }
     this.phase = 'WAIT_ROLL';
     this.remainingSteps = 0;
     this.lastDiceValue = null;
@@ -1732,6 +1737,60 @@ export class GameEngine {
       const swipeNote = leader && swiped > 0 ? ` & swiped ${swiped}⚡ from ${leader.name}` : '';
       this.ui.log(`🃏 WILD JACKPOT: ${player.name} gained +5⚡, ${lootNote}${swipeNote}!`, player.hex);
       this.ui.renderState(this.getSnapshot());
+    } else if (player.shape === 'samurai') {
+      // ⚔️ CRIMSON SLASH: +6⚡, activates Aegis Shield & blade-dashes +4 spaces forward!
+      this._addFlux(player, 6, player.tileId);
+      player.hasShield = true;
+      this.scene.updateShields(this.players);
+      this.scene.spawnShockwave(player.tileId, '#ef4444');
+      this.ui.log(`⚔️ CRIMSON SLASH: ${player.name} gained +6⚡, Aegis Shield & dashed +4 spaces!`, player.hex);
+      if (!(await this._sleep(440, sid))) return;
+      await this._moveSteps(player, 4, sid, 1);
+      if (sid !== this.sessionId) return;
+      this.phase = 'WAIT_ROLL';
+      this.ui.renderState(this.getSnapshot());
+    } else if (player.shape === 'mage') {
+      // 🔮 TIME WARP: +7⚡, arms Dual Dice (2d6) & drops a free +5⚡ Flux Cache on the board!
+      this._addFlux(player, 7, player.tileId);
+      this.activeRollMod = { type: 'DUAL' };
+      this.scene.setWaitingDice?.(this.turnIndex, true, true);
+      const openTiles = this.board.tiles.filter((t) => t.type !== 'NEXUS' && t.id !== player.tileId && !this.fluxCaches.has(t.id));
+      if (openTiles.length > 0) {
+        const dropTile = openTiles[Math.floor(this.rand() * openTiles.length)];
+        this.fluxCaches.add(dropTile.id);
+        this.scene.syncFluxCaches(this.fluxCaches);
+      }
+      this.scene.spawnFluxOrbs?.(player.tileId, 10);
+      this.ui.log(`🔮 TIME WARP: ${player.name} gained +7⚡, armed Dual Dice & conjured a +5⚡ Flux Cache!`, player.hex);
+      this.ui.renderState(this.getSnapshot());
+    } else if (player.shape === 'rex') {
+      // 🦖 KAIJU ROAR: Shakes 4⚡ from EVERY rival into your pocket & plants an EMP Mine!
+      const curTile = this.board.tiles[player.tileId];
+      if (curTile && curTile.type !== 'NEXUS') {
+        this.tileMines.set(player.tileId, player.id);
+        this.scene.syncTileMines(this.tileMines);
+      }
+      let stolen = 0;
+      this.players.forEach((other) => {
+        if (other.id === player.id || this._areTeammates(player, other)) return;
+        stolen += this._addFlux(other, -4, other.tileId);
+      });
+      if (stolen > 0) this._addFlux(player, stolen, player.tileId);
+      this.scene.triggerShake(0.65, 0.45);
+      this.scene.spawnShockwave(player.tileId, '#22c55e');
+      this.ui.log(`🦖 KAIJU ROAR: ${player.name} shook ${stolen}⚡ straight from rivals & planted an EMP Mine!`, player.hex);
+      this.ui.renderState(this.getSnapshot());
+    } else if (player.shape === 'overlord') {
+      // ☀️ SUPERNOVA CROWN: +10⚡, activates 10⚡ VIP Star Discount & rockets +3 spaces forward!
+      this._addFlux(player, 10, player.tileId);
+      player.starDiscount = true;
+      this.scene.spawnConfetti3D?.(player.tileId, 42);
+      this.ui.log(`☀️ SUPERNOVA CROWN: ${player.name} surged +10⚡, unlocked 10⚡ VIP Star Discount & rocketed +3 spaces!`, player.hex);
+      if (!(await this._sleep(460, sid))) return;
+      await this._moveSteps(player, 3, sid, 1);
+      if (sid !== this.sessionId) return;
+      this.phase = 'WAIT_ROLL';
+      this.ui.renderState(this.getSnapshot());
     } else {
       // DIMENSIONAL BLINK: Teleport 2 tiles behind the Chaos Star!
       let targetTile = 0;
@@ -1859,6 +1918,12 @@ export class GameEngine {
     player.stats.chaosAndItems += 1;
     this.usedItemThisTurn = true;
     sfx.itemUse();
+    if (player.shape === 'mage') {
+      this._addFlux(player, 3, player.tileId);
+      this._chargeUlt(player, 15);
+      this.scene.spawnFloatingText?.(player.tileId, '🧙 +3⚡ ARCANE!', '#c084fc', player.id);
+      this.ui.log(`🧙 ARCANE CONDUIT: ${player.name} refunded +3⚡ & +15% Ult!`, '#c084fc');
+    }
 
     switch (itemId) {
       case 'DUAL_DICE':
@@ -2824,6 +2889,18 @@ export class GameEngine {
     const rivalsHere = othersHere.filter((p) => !this._areTeammates(challenger, p));
     if (rivalsHere.length === 0) return;
 
+    // 🦖 MECHA-REX Passive (Apex Predator): Stomps 4⚡ straight out of the rival on tile impact!
+    if (challenger.shape === 'rex') {
+      const victim = rivalsHere[0];
+      const stomped = this._addFlux(victim, -4, victim.tileId);
+      if (stomped > 0) {
+        this._addFlux(challenger, stomped, challenger.tileId);
+        this.scene.triggerShake(0.45, 0.3);
+        this.scene.spawnFloatingText?.(challenger.tileId, `🦖 STOMP +${stomped}⚡!`, '#22c55e', challenger.id);
+        this.ui.log(`🦖 APEX PREDATOR: ${challenger.name} stomped ${stomped}⚡ right out of ${victim.name}!`, '#22c55e');
+      }
+    }
+
     const defender = rivalsHere[0];
     const isOverdriveDuel = this.overdriveActive || this.homestretchTwist === 'DUEL_MADNESS';
     const maxWager = this.homestretchTwist === 'DUEL_MADNESS' ? 12 : isOverdriveDuel ? 10 : 5;
@@ -2903,6 +2980,11 @@ export class GameEngine {
     const stolen = this._addFlux(loser, -wager, loser.tileId);
     if (stolen > 0) this._addFlux(winner, stolen, winner.tileId);
     winner.stats.duelsWon += 1;
+    if (winner.shape === 'samurai') {
+      this._addFlux(winner, 5, winner.tileId);
+      this.scene.spawnFloatingText?.(winner.tileId, '⚔️ +5⚡ BUSHIDO!', '#ef4444', winner.id);
+      this.ui.log(`⚔️ BUSHIDO DUELIST: ${winner.name} earned +5⚡ Honor Bonus!`, '#ef4444');
+    }
     this._chargeUlt(winner, isOverdriveDuel ? 35 : 20);
     sfx.bonus();
     sfx.crowdCheer?.(0.95);

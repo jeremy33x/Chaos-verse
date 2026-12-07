@@ -4,7 +4,7 @@ import { clearSavedMatch, GameEngine, loadSavedMatch } from './gameEngine.js';
 import { ArcadeMinigameController, MINIGAME_ROSTER, MULTI_ROUND_GAMES } from './minigames.js';
 import { TacticalMinimap } from './minimap.js';
 import { drawQRToCanvas } from './qrcode.js';
-import { ACHIEVEMENTS, COSMETIC_AURAS, computeGamerscore, getMedalForScore, getRankTitle, loadProfile, recordPartyCupResult, setEquippedAura, toggleFavoriteGame } from './profile.js';
+import { ACHIEVEMENTS, BONUS_HERO_UNLOCKS, COSMETIC_AURAS, computeGamerscore, getMedalForScore, getRankTitle, isHeroUnlocked, loadProfile, purchaseHero, recordPartyCupResult, setEquippedAura, toggleFavoriteGame } from './profile.js';
 import { HOST_PERSONAS, sfx } from './audio.js';
 import { gamepad } from './gamepad.js';
 import { buildVictoryScorecardPayload, shareOrDownloadScorecard } from './scorecard.js';
@@ -283,7 +283,7 @@ function _pumpAchievementToastQueue() {
   }, 3600);
 }
 
-function queueAchievementToasts({ achievements = [], auras = [] } = {}) {
+function queueAchievementToasts({ achievements = [], auras = [], heroes = [] } = {}) {
   (achievements || []).forEach((a) => {
     _achToastQueue.push({
       isAura: false,
@@ -291,6 +291,15 @@ function queueAchievementToasts({ achievements = [], auras = [] } = {}) {
       title: a.title,
       gs: a.gs || 50,
       desc: a.desc || ''
+    });
+  });
+  (heroes || []).forEach((h) => {
+    _achToastQueue.push({
+      isAura: true,
+      icon: h.icon || '🤖',
+      title: `HERO UNLOCKED: ${h.name || h.label}`,
+      gs: 0,
+      desc: h.tagline || 'Ready to deploy on the 3D Hero Select Stage!'
     });
   });
   (auras || []).forEach((aura) => {
@@ -305,6 +314,127 @@ function queueAchievementToasts({ achievements = [], auras = [] } = {}) {
   _pumpAchievementToastQueue();
 }
 
+function getUnlockedChassisOptions() {
+  return CHASSIS_OPTIONS.filter((c) => isHeroUnlocked(profile, c.id));
+}
+
+function syncVaultButtons() {
+  const coins = profile?.chaosCoins || 0;
+  const locked = BONUS_HERO_UNLOCKS.filter((h) => !isHeroUnlocked(profile, h.id));
+  const affordable = locked.filter((h) => coins >= h.price).length;
+  const wsBtn = $('btn-ws-vault');
+  const hsBtn = $('btn-hs-vault');
+  if (wsBtn) {
+    wsBtn.textContent = affordable > 0 ? `🏪 VAULT · ${affordable} READY! (${coins}🪙)` : `🏪 VAULT · ${coins}🪙`;
+    wsBtn.classList.toggle('can-afford', affordable > 0);
+  }
+  if (hsBtn) {
+    hsBtn.textContent = affordable > 0 ? `🏪 HERO VAULT · ${affordable} READY! (${coins}🪙)` : `🏪 HERO VAULT · ${coins}🪙`;
+    hsBtn.classList.toggle('can-afford', affordable > 0);
+  }
+}
+
+function equipHeroToSlot(slotIdx, heroId) {
+  const i = Math.max(0, Math.min(localConfig.length - 1, slotIdx));
+  const chassis = CHASSIS_OPTIONS.find((c) => c.id === heroId);
+  if (!chassis) return;
+  const presetMatch = PLAYER_PRESETS.find((p) => p.shape === heroId);
+  const template = presetMatch || chassis;
+  localConfig[i].shape = heroId;
+  localConfig[i].passiveName = template.passiveName || 'Hero Core';
+  localConfig[i].passiveDesc = template.passiveDesc || '';
+  localConfig[i].ultName = template.ultName || 'OVERCLOCK';
+  localConfig[i].ultIcon = template.ultIcon || '⚡';
+  localConfig[i].ultDesc = template.ultDesc || '';
+  renderLocalSetup();
+  renderFighterTray?.();
+  if (!$('hero-stage-overlay')?.classList.contains('hidden')) {
+    scene.updateHeroSelectStage3D?.(_buildPreviewPilots(), i, i);
+  } else if (engine.phase === 'IDLE') {
+    refreshLobbyHeroesOnly(i);
+  }
+}
+
+function renderHeroVault() {
+  profile = loadProfile();
+  syncVaultButtons();
+  const coins = profile.chaosCoins || 0;
+  const unlockedCount = CHASSIS_OPTIONS.filter((c) => isHeroUnlocked(profile, c.id)).length;
+  if ($('vault-coin-balance')) $('vault-coin-balance').textContent = `🪙 ${coins} COINS`;
+  if ($('vault-unlock-count')) $('vault-unlock-count').textContent = `${unlockedCount} / ${CHASSIS_OPTIONS.length} HEROES`;
+
+  const grid = $('hero-vault-grid');
+  if (!grid) return;
+  grid.innerHTML = BONUS_HERO_UNLOCKS.map((h) => {
+    const meta = CHASSIS_OPTIONS.find((c) => c.id === h.id) || {};
+    const unlocked = isHeroUnlocked(profile, h.id);
+    const canBuy = coins >= h.price;
+    const actionHtml = unlocked
+      ? `<button type="button" class="vault-equip-btn" data-equip-hero="${h.id}">✅ UNLOCKED — EQUIP ON P${focusedHeroSlot + 1}</button>`
+      : `<button type="button" class="vault-buy-btn" data-buy-hero="${h.id}" ${canBuy ? '' : 'disabled'}>
+          ${canBuy ? `🪙 UNLOCK FOR ${h.price} COINS` : `🔒 NEED ${h.price - coins} MORE 🪙 (${h.price}🪙)`}
+        </button>`;
+    return `
+      <div class="vault-hero-card ${unlocked ? 'unlocked' : ''}" style="--vh-color:${h.color}">
+        <div class="vault-card-head">
+          <div class="vault-hero-name">${h.icon} ${h.name}</div>
+          <span class="vault-rarity-pill">${h.rarity}</span>
+        </div>
+        <div class="vault-hero-tagline">${h.tagline}</div>
+        <div class="vault-hero-kit">
+          <div><strong>Passive — ${meta.passiveName || ''}:</strong> ${meta.passiveDesc || ''}</div>
+          <div style="margin-top:3px;"><strong>Ult — ${meta.ultIcon || '⚡'} ${meta.ultName || ''}:</strong> ${meta.ultDesc || ''}</div>
+        </div>
+        <div class="vault-free-path">🏆 Free Trophy Shortcut: ${h.freeLabel}</div>
+        <div class="vault-action-row">${actionHtml}</div>
+      </div>`;
+  }).join('');
+
+  grid.querySelectorAll('[data-buy-hero]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.buyHero;
+      const res = purchaseHero(id);
+      if (!res.ok) {
+        sfx.trap?.();
+        uiCallbacks.showBanner(`🔒 ${res.reason}`, '#ff2a54');
+        return;
+      }
+      profile = res.profile;
+      sfx.bankJackpot?.();
+      sfx.achievementUnlock?.();
+      vibrateTouch([35, 30, 55]);
+      renderCareerUI();
+      renderHeroVault();
+      equipHeroToSlot(focusedHeroSlot, id);
+      queueAchievementToasts({ heroes: [res.hero] });
+    });
+  });
+
+  grid.querySelectorAll('[data-equip-hero]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.equipHero;
+      sfx.coin();
+      equipHeroToSlot(focusedHeroSlot, id);
+      $('hero-vault-modal')?.classList.add('hidden');
+      const h = BONUS_HERO_UNLOCKS.find((x) => x.id === id);
+      uiCallbacks.showBanner(`${h?.icon || '🤖'} ${h?.name?.toUpperCase() || id} EQUIPPED ON P${focusedHeroSlot + 1}!`, h?.color || '#00ff9d');
+    });
+  });
+}
+
+function openHeroVault() {
+  sfx.click();
+  renderHeroVault();
+  $('hero-vault-modal')?.classList.remove('hidden');
+}
+
+$('btn-ws-vault')?.addEventListener('click', openHeroVault);
+$('btn-hs-vault')?.addEventListener('click', openHeroVault);
+$('btn-close-hero-vault')?.addEventListener('click', () => {
+  sfx.click();
+  $('hero-vault-modal')?.classList.add('hidden');
+});
+
 window.addEventListener('cv:achievements', (e) => {
   renderCareerUI();
   queueAchievementToasts(e.detail || {});
@@ -317,6 +447,7 @@ function renderCareerUI() {
   const careerTxt = `🏆 LVL ${profile.level} · ${gs.earned}G`;
   $('btn-open-career').textContent = careerTxt;
   if ($('btn-ws-career')) $('btn-ws-career').textContent = careerTxt;
+  syncVaultButtons();
 
   $('career-rank-title').textContent = `LVL ${profile.level} · ${title.toUpperCase()} · ${gs.earned}/${gs.total}G`;
   const xpInLevel = profile.xp % 150;
@@ -1449,7 +1580,7 @@ const uiCallbacks = {
 
     const xpBanner = $('victory-xp-banner');
     if (careerResult) {
-      let msg = `+${careerResult.xpGained} Career XP · LVL ${careerResult.profile.level} ${getRankTitle(careerResult.profile.level)}`;
+      let msg = `+${careerResult.xpGained} XP${careerResult.coinsEarned ? ` · +${careerResult.coinsEarned}🪙` : ''} · LVL ${careerResult.profile.level} ${getRankTitle(careerResult.profile.level)}`;
       if (careerResult.leveledUp) msg = `🎉 RANK UP! ${msg}`;
       if (careerResult.newlyUnlocked.length > 0) {
         msg += ` · Unlocked Aura: ${careerResult.newlyUnlocked.map((a) => `${a.icon} ${a.name}`).join(', ')}!`;
@@ -1457,8 +1588,12 @@ const uiCallbacks = {
       if (careerResult.newAchievements && careerResult.newAchievements.length > 0) {
         msg += ` · 🏆 Trophy: ${careerResult.newAchievements.map((a) => `${a.icon} ${a.title}`).join(', ')}!`;
       }
-      if ((careerResult.newAchievements?.length || 0) > 0 || (careerResult.newlyUnlocked?.length || 0) > 0) {
-        queueAchievementToasts({ achievements: careerResult.newAchievements, auras: careerResult.newlyUnlocked });
+      if ((careerResult.newAchievements?.length || 0) > 0 || (careerResult.newlyUnlocked?.length || 0) > 0 || (careerResult.newlyUnlockedHeroes?.length || 0) > 0) {
+        queueAchievementToasts({
+          achievements: careerResult.newAchievements,
+          auras: careerResult.newlyUnlocked,
+          heroes: careerResult.newlyUnlockedHeroes
+        });
       }
       xpBanner.textContent = msg;
       xpBanner.classList.remove('hidden');
@@ -1784,19 +1919,10 @@ function renderLocalSetup() {
       const stepper = btn.closest('.hero-stepper');
       const i = Number(stepper.dataset.idx);
       const dir = Number(btn.dataset.step) || 1;
-      const curIdx = Math.max(0, CHASSIS_OPTIONS.findIndex((c) => c.id === localConfig[i].shape));
-      const nextChassis = CHASSIS_OPTIONS[(curIdx + dir + CHASSIS_OPTIONS.length) % CHASSIS_OPTIONS.length];
-      const chosenShape = nextChassis.id;
-      const presetMatch = PLAYER_PRESETS.find((p) => p.shape === chosenShape);
-      const template = presetMatch || nextChassis || PLAYER_PRESETS[0];
-      localConfig[i].shape = chosenShape;
-      localConfig[i].passiveName = template.passiveName || 'Retro Core';
-      localConfig[i].passiveDesc = template.passiveDesc || '';
-      localConfig[i].ultName = template.ultName || 'OVERCLOCK';
-      localConfig[i].ultIcon = template.ultIcon || '🧊';
-      localConfig[i].ultDesc = template.ultDesc || '';
-      renderLocalSetup();
-      refreshLobbyHeroesOnly(i);
+      const pool = getUnlockedChassisOptions();
+      const curIdx = Math.max(0, pool.findIndex((c) => c.id === localConfig[i].shape));
+      const nextChassis = pool[(curIdx + dir + pool.length) % pool.length];
+      equipHeroToSlot(i, nextChassis.id);
       uiCallbacks.showBanner(
         `${nextChassis.label} · ${localConfig[i].ultIcon} ${localConfig[i].ultName}`,
         localConfig[i].hex || '#00e5ff'
@@ -1929,6 +2055,7 @@ function enterGameUI(roomCode = null, wipeLabel = null, wipeAccent = null) {
   $('world-stage-overlay')?.classList.add('hidden');
   $('hero-stage-overlay')?.classList.add('hidden');
   $('mutators-modal')?.classList.add('hidden');
+  $('hero-vault-modal')?.classList.add('hidden');
   $('lobby-screen').classList.add('hidden');
   $('career-modal').classList.add('hidden');
   $('victory-modal').classList.add('hidden');
@@ -2410,20 +2537,10 @@ function renderFighterTray() {
 function cycleFighterHero(i, dir = 1) {
   focusedHeroSlot = i;
   sfx.coin();
-  const curIdx = Math.max(0, CHASSIS_OPTIONS.findIndex((c) => c.id === localConfig[i].shape));
-  const nextChassis = CHASSIS_OPTIONS[(curIdx + dir + CHASSIS_OPTIONS.length) % CHASSIS_OPTIONS.length];
-  const chosenShape = nextChassis.id;
-  const presetMatch = PLAYER_PRESETS.find((p) => p.shape === chosenShape);
-  const template = presetMatch || nextChassis || PLAYER_PRESETS[0];
-  localConfig[i].shape = chosenShape;
-  localConfig[i].passiveName = template.passiveName || 'Retro Core';
-  localConfig[i].passiveDesc = template.passiveDesc || '';
-  localConfig[i].ultName = template.ultName || 'OVERCLOCK';
-  localConfig[i].ultIcon = template.ultIcon || '🧊';
-  localConfig[i].ultDesc = template.ultDesc || '';
-  renderFighterTray();
-  renderLocalSetup();
-  scene.updateHeroSelectStage3D?.(_buildPreviewPilots(), i, i);
+  const pool = getUnlockedChassisOptions();
+  const curIdx = Math.max(0, pool.findIndex((c) => c.id === localConfig[i].shape));
+  const nextChassis = pool[(curIdx + dir + pool.length) % pool.length];
+  equipHeroToSlot(i, nextChassis.id);
   uiCallbacks.showBanner(`${nextChassis.label} · ${localConfig[i].ultIcon} ${localConfig[i].ultName}`, localConfig[i].hex || '#00e5ff');
 }
 
@@ -3074,10 +3191,14 @@ function finishPartyCup() {
     const achTxt = cupCareer.newAchievements?.length
       ? ` · 🏆 TROPHY: ${cupCareer.newAchievements.map((a) => `${a.icon} ${a.title}`).join(', ')}`
       : '';
-    if ((cupCareer.newAchievements?.length || 0) > 0 || (cupCareer.newlyUnlocked?.length || 0) > 0) {
-      queueAchievementToasts({ achievements: cupCareer.newAchievements, auras: cupCareer.newlyUnlocked });
+    if ((cupCareer.newAchievements?.length || 0) > 0 || (cupCareer.newlyUnlocked?.length || 0) > 0 || (cupCareer.newlyUnlockedHeroes?.length || 0) > 0) {
+      queueAchievementToasts({
+        achievements: cupCareer.newAchievements,
+        auras: cupCareer.newlyUnlocked,
+        heroes: cupCareer.newlyUnlockedHeroes
+      });
     }
-    xpEl.textContent = `+${cupCareer.xpGained} XP · LVL ${cupCareer.profile.level} ${getRankTitle(cupCareer.profile.level).toUpperCase()}${auraTxt}${achTxt}`;
+    xpEl.textContent = `+${cupCareer.xpGained} XP${cupCareer.coinsEarned ? ` · +${cupCareer.coinsEarned}🪙` : ''} · LVL ${cupCareer.profile.level} ${getRankTitle(cupCareer.profile.level).toUpperCase()}${auraTxt}${achTxt}`;
     xpEl.classList.remove('hidden');
   }
   $('victory-team-box')?.classList.add('hidden');
@@ -3484,9 +3605,10 @@ function renderOnlineRoom(room) {
     btn.addEventListener('click', () => {
       sfx.coin();
       const wrap = btn.closest('.online-hero-stepper');
-      const curIdx = Math.max(0, CHASSIS_OPTIONS.findIndex((c) => c.id === wrap.dataset.cur));
+      const pool = getUnlockedChassisOptions();
+      const curIdx = Math.max(0, pool.findIndex((c) => c.id === wrap.dataset.cur));
       const dir = Number(btn.dataset.step) || 1;
-      const next = CHASSIS_OPTIONS[(curIdx + dir + CHASSIS_OPTIONS.length) % CHASSIS_OPTIONS.length];
+      const next = pool[(curIdx + dir + pool.length) % pool.length];
       socket?.emit('room:set_shape', { shape: next.id });
     });
   });
@@ -4513,6 +4635,10 @@ window.addEventListener('keydown', (e) => {
     }
     if (!$('mutators-modal')?.classList.contains('hidden')) {
       $('mutators-modal').classList.add('hidden');
+      return;
+    }
+    if (!$('hero-vault-modal')?.classList.contains('hidden')) {
+      $('hero-vault-modal').classList.add('hidden');
       return;
     }
     if (!$('hero-stage-overlay')?.classList.contains('hidden')) {

@@ -292,6 +292,60 @@ function buildHelmetHead(mats, variant = 'valkyrie') {
       bell.position.set(s * 0.44, 0.53, 0.02);
       headGrp.add(hornA, bell);
     }
+  } else if (variant === 'samurai') {
+    // ⚔️ RONIN-BLADE: Sculpted Kabuto Shogun Helmet + Golden Crescent Maedate Crest!
+    const neckGuard = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.16, 14, 1, true), mats.accent);
+    neckGuard.position.set(0, -0.08, -0.04);
+    const crestL = new THREE.Mesh(new RoundedBoxGeometry(0.36, 0.09, 0.06, 2, 0.02), mats.gold);
+    crestL.position.set(-0.18, 0.38, 0.24);
+    crestL.rotation.z = -0.58;
+    const crestR = crestL.clone();
+    crestR.position.x = 0.18;
+    crestR.rotation.z = 0.58;
+    const crestGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.085, 0), mats.accent);
+    crestGem.position.set(0, 0.30, 0.28);
+    headGrp.add(neckGuard, crestL, crestR, crestGem);
+  } else if (variant === 'mage') {
+    // 🧙 CHRONO-MAGE: Tall Tilted Arcane Wizard Hat + Golden Star Band!
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.58, 0.06, 20), mats.accent);
+    brim.position.set(0, 0.24, -0.02);
+    brim.rotation.x = -0.14;
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.30, 0.055, 8, 20), mats.gold);
+    band.rotation.x = Math.PI / 2 - 0.14;
+    band.position.set(0, 0.29, -0.03);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.72, 14), mats.accent);
+    cone.position.set(0, 0.62, -0.10);
+    cone.rotation.x = -0.26;
+    const starTip = new THREE.Mesh(new THREE.OctahedronGeometry(0.08, 0), mats.gold);
+    starTip.position.set(0, 0.96, -0.20);
+    headGrp.add(brim, band, cone, starTip);
+  } else if (variant === 'rex') {
+    // 🦖 MECHA-REX: Angular Apex Kaiju Snout Visor + Jagged Glowing Head Crest!
+    const snout = new THREE.Mesh(new RoundedBoxGeometry(0.38, 0.20, 0.34, 2, 0.05), mats.accent);
+    snout.position.set(0, -0.08, 0.34);
+    const jaw = new THREE.Mesh(new RoundedBoxGeometry(0.32, 0.09, 0.28, 2, 0.03), mats.white);
+    jaw.position.set(0, -0.20, 0.31);
+    headGrp.add(snout, jaw);
+    for (let k = 0; k < 3; k++) {
+      const spike = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.26, 4), k === 1 ? mats.gold : mats.accent);
+      spike.position.set(0, 0.34 - k * 0.06, 0.10 - k * 0.18);
+      spike.rotation.x = -0.45;
+      headGrp.add(spike);
+    }
+  } else if (variant === 'overlord') {
+    // 👑 SOLAR-OVERLORD: Floating Radiant 6-Pointed Golden Solar Crown + Halo!
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.055, 8, 24), mats.gold);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.36;
+    headGrp.add(ring);
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      const ray = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.28, 4), k % 2 === 0 ? mats.gold : mats.accent);
+      ray.position.set(Math.cos(a) * 0.33, 0.50, Math.sin(a) * 0.33);
+      ray.rotation.z = -Math.cos(a) * 0.25;
+      ray.rotation.x = Math.sin(a) * 0.25;
+      headGrp.add(ray);
+    }
   }
 
   return headGrp;
@@ -446,6 +500,57 @@ function buildHeroModel(shape, accentHex) {
       gem.position.set(Math.cos(a) * 0.48, 0.16, Math.sin(a) * 0.48);
       wings.add(gem);
     }
+  } else if (shape === 'samurai') {
+    // Twin Crossed Glowing Neon Katanas + Layered Shogun Shoulder Plates!
+    for (const s of [-1, 1]) {
+      const blade = new THREE.Mesh(new RoundedBoxGeometry(0.065, 1.05, 0.04, 2, 0.015), mats.gold);
+      blade.position.set(s * 0.14, 0.26, -0.34);
+      blade.rotation.z = s * 0.54;
+      const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.24, 8), mats.accent);
+      hilt.position.set(s * 0.44, 0.68, -0.34);
+      hilt.rotation.z = s * 0.54;
+      const guard = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.28, 0.30, 2, 0.04), mats.accent);
+      guard.position.set(s * 0.46, 0.24, 0);
+      guard.rotation.z = -s * 0.28;
+      wings.add(blade, hilt, guard);
+    }
+  } else if (shape === 'mage') {
+    // Orbiting Arcane Mana Runes + Floating Celestial Ring behind the shoulders!
+    const runeRing = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.035, 8, 28), mats.gold);
+    runeRing.position.set(0, 0.22, -0.36);
+    wings.add(runeRing);
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2;
+      const rune = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), k % 2 === 0 ? mats.accent : mats.gold);
+      rune.position.set(Math.cos(a) * 0.58, 0.22 + Math.sin(a) * 0.58, -0.36);
+      wings.add(rune);
+    }
+  } else if (shape === 'rex') {
+    // Heavy Cyber-Kaiju Tail + Glowing Jagged Dorsal Spine Plates!
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.88, 6), mats.accent);
+    tail.position.set(0, -0.18, -0.58);
+    tail.rotation.x = -Math.PI * 0.42;
+    wings.add(tail);
+    for (let k = 0; k < 4; k++) {
+      const plate = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.28, 4), k % 2 === 0 ? mats.gold : mats.accent);
+      plate.position.set(0, 0.34 - k * 0.18, -0.36 - k * 0.09);
+      plate.rotation.x = -0.85;
+      wings.add(plate);
+    }
+  } else if (shape === 'overlord') {
+    // Twin Feathered Golden-Plasma Seraph Wings + Solar Halo Core!
+    const haloBack = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.045, 8, 28), mats.gold);
+    haloBack.position.set(0, 0.28, -0.36);
+    wings.add(haloBack);
+    for (const s of [-1, 1]) {
+      for (let f = 0; f < 3; f++) {
+        const feather = new THREE.Mesh(new RoundedBoxGeometry(0.76 - f * 0.14, 0.15, 0.06, 2, 0.03), f === 1 ? mats.gold : mats.accent);
+        feather.position.set(s * (0.56 - f * 0.06), 0.36 - f * 0.18, -0.34);
+        feather.rotation.z = s * (-0.42 + f * 0.22);
+        feather.rotation.y = s * 0.28;
+        wings.add(feather);
+      }
+    }
   } else {
     const cape = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.58, 0.08, 2, 0.03), mats.accent);
     cape.position.set(0, -0.05, -0.36);
@@ -470,7 +575,11 @@ const HEROES = [
   { id: 'classic_cube', color: 0x38bdf8 },
   { id: 'titan', color: 0xff9f1c },
   { id: 'astro', color: 0x00ff9d },
-  { id: 'jester', color: 0xff00c8 }
+  { id: 'jester', color: 0xff00c8 },
+  { id: 'samurai', color: 0xef4444 },
+  { id: 'mage', color: 0xa855f7 },
+  { id: 'rex', color: 0x22c55e },
+  { id: 'overlord', color: 0xfacc15 }
 ];
 
 const exporter = new GLTFExporter();

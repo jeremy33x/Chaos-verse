@@ -195,6 +195,46 @@ export const CHASSIS_OPTIONS = [
     ultName: 'WILD JACKPOT',
     ultIcon: '🃏',
     ultDesc: 'Gain +5⚡, draw a free Tactical Item (+6⚡ if full) & swipe 2⚡ from the #1 leader!'
+  },
+  {
+    id: 'samurai',
+    label: '⚔️ Ronin-Blade',
+    premium: true,
+    passiveName: 'Bushido Duelist',
+    passiveDesc: 'Earns +5⚡ Honor Bonus whenever winning a Cyber Duel.',
+    ultName: 'CRIMSON SLASH',
+    ultIcon: '⚔️',
+    ultDesc: 'Instant +6⚡ Flux, raises an Aegis Shield & blade-dashes +4 spaces forward!'
+  },
+  {
+    id: 'mage',
+    label: '🧙 Chrono-Mage',
+    premium: true,
+    passiveName: 'Arcane Conduit',
+    passiveDesc: 'Using any Tactical Item refunds +3⚡ Mana Flux & +15% Ultimate charge.',
+    ultName: 'TIME WARP',
+    ultIcon: '🔮',
+    ultDesc: 'Gain +7⚡ Flux, arms Dual Dice (2d6) & drops a free +5⚡ Flux Cache on the board!'
+  },
+  {
+    id: 'rex',
+    label: '🦖 Mecha-Rex',
+    premium: true,
+    passiveName: 'Apex Predator',
+    passiveDesc: 'Landing on a rival tile stomps 4⚡ Flux straight out of them before dueling!',
+    ultName: 'KAIJU ROAR',
+    ultIcon: '🦖',
+    ultDesc: 'Shakes 4⚡ Flux from EVERY rival into your pocket & plants a free EMP Mine!'
+  },
+  {
+    id: 'overlord',
+    label: '👑 Solar-Overlord',
+    premium: true,
+    passiveName: 'Midas Touch',
+    passiveDesc: 'Starts every match with +5⚡ bonus Flux & collects +2⚡ interest every turn!',
+    ultName: 'SUPERNOVA CROWN',
+    ultIcon: '☀️',
+    ultDesc: 'Instant +10⚡ Flux, activates 10⚡ VIP Star Discount & rockets +3 spaces!'
   }
 ];
 
