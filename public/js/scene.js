@@ -5950,6 +5950,178 @@ export class ChaosScene {
     this.userZoom = 1;
     this.cinematicFocus = null;
     this.clearHeroTurntable3D();
+    this.exitHeroSelectStage3D();
+  }
+
+  exitHeroSelectStage3D() {
+    if (this._heroSelectStageGroup) {
+      this._heroSelectStageGroup.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
+          else obj.material.dispose();
+        }
+      });
+      this.scene.remove(this._heroSelectStageGroup);
+      this._heroSelectStageGroup = null;
+    }
+    this._heroSelectStage = null;
+    this.playerVisuals?.forEach((pv) => {
+      if (pv?.group) pv.group.scale.setScalar(1);
+    });
+  }
+
+  // 🌟 FULL-SCREEN 4-PEDESTAL SMASH / MARIO-PARTY 3D HERO SELECT STAGE!
+  enterHeroSelectStage3D(players, focusIdx = 0) {
+    this.clearHeroTurntable3D();
+    this.exitHeroSelectStage3D();
+    this.cameraMode = 'menu';
+
+    const stageY = 12.5;
+    const slots = [
+      { x: -4.25, z: 0.35 },
+      { x: -1.42, z: -0.18 },
+      { x: 1.42, z: -0.18 },
+      { x: 4.25, z: 0.35 }
+    ];
+
+    const stageGrp = new THREE.Group();
+    // Sleek Floating Stadium Showcase Deck
+    const deck = new THREE.Mesh(
+      new THREE.CylinderGeometry(7.2, 7.8, 0.55, 48),
+      new THREE.MeshStandardMaterial({ color: 0x0b1228, metalness: 0.78, roughness: 0.24 })
+    );
+    deck.position.set(0, stageY - 0.28, 0);
+    const deckRim = new THREE.Mesh(
+      new THREE.TorusGeometry(7.35, 0.08, 10, 64),
+      new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.65 })
+    );
+    deckRim.rotation.x = Math.PI / 2;
+    deckRim.position.set(0, stageY + 0.02, 0);
+    stageGrp.add(deck, deckRim);
+
+    const pedestals = [];
+    slots.forEach((s, idx) => {
+      const p = players?.[idx];
+      const accentInt = new THREE.Color(p?.hex || '#00e5ff').getHex();
+      const ped = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.02, 1.18, 0.44, 28),
+        new THREE.MeshStandardMaterial({ color: 0x162040, metalness: 0.85, roughness: 0.18 })
+      );
+      ped.position.set(s.x, stageY + 0.22, s.z);
+
+      const trim = new THREE.Mesh(
+        new THREE.TorusGeometry(1.06, 0.065, 10, 36),
+        new THREE.MeshBasicMaterial({ color: accentInt })
+      );
+      trim.rotation.x = Math.PI / 2;
+      trim.position.set(s.x, stageY + 0.45, s.z);
+
+      const holo = new THREE.Mesh(
+        new THREE.TorusGeometry(1.28, 0.032, 8, 36, Math.PI * 1.45),
+        new THREE.MeshBasicMaterial({ color: accentInt, transparent: true, opacity: 0.72 })
+      );
+      holo.rotation.x = Math.PI / 2;
+      holo.position.set(s.x, stageY + 0.48, s.z);
+
+      const beam = new THREE.Mesh(
+        new THREE.ConeGeometry(1.65, 7.6, 20, 1, true),
+        new THREE.MeshBasicMaterial({
+          color: accentInt,
+          transparent: true,
+          opacity: idx === focusIdx ? 0.16 : 0.075,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending
+        })
+      );
+      beam.position.set(s.x, stageY + 4.1, s.z);
+
+      stageGrp.add(ped, trim, holo, beam);
+      pedestals.push({ x: s.x, y: stageY + 0.56, z: s.z, trim, holo, beam });
+    });
+
+    this.scene.add(stageGrp);
+    this._heroSelectStageGroup = stageGrp;
+    this._heroSelectStage = {
+      stageY,
+      pedestals,
+      focusIdx,
+      startTime: performance.now(),
+      hopTimers: [0, 0, 0, 0]
+    };
+
+    // Place all 4 sculpted heroes proudly onto the 4 pedestals!
+    if (Array.isArray(players)) this.initPlayers(players);
+    this._placeHeroesOnSelectStage(focusIdx);
+  }
+
+  _placeHeroesOnSelectStage(focusIdx = 0) {
+    if (!this._heroSelectStage) return;
+    this._heroSelectStage.focusIdx = focusIdx;
+    this._heroSelectStage.pedestals.forEach((ped, idx) => {
+      const pv = this.playerVisuals?.[idx];
+      if (!pv) return;
+      pv.group.position.set(ped.x, ped.y, ped.z);
+      pv.group.rotation.set(0, (idx - 1.5) * -0.14, 0);
+      pv.group.scale.setScalar(1.16);
+      pv.baseY = ped.y;
+      pv.poseMode = idx === focusIdx ? 'celebrate' : 'idle';
+      if (pv.nameSprite) pv.nameSprite.visible = false;
+      if (pv.turnBeacon) pv.turnBeacon.visible = false;
+      if (ped.beam?.material) ped.beam.material.opacity = idx === focusIdx ? 0.18 : 0.075;
+    });
+  }
+
+  updateHeroSelectStage3D(players, pulseSlotIdx = -1, focusIdx = 0) {
+    if (!this._heroSelectStage) {
+      this.enterHeroSelectStage3D(players, focusIdx);
+      return;
+    }
+    if (Array.isArray(players)) {
+      this.initPlayers(players);
+      players.forEach((p, idx) => {
+        const ped = this._heroSelectStage.pedestals[idx];
+        if (!ped || !p?.hex) return;
+        const cInt = new THREE.Color(p.hex).getHex();
+        ped.trim?.material?.color?.setHex(cInt);
+        ped.holo?.material?.color?.setHex(cInt);
+        ped.beam?.material?.color?.setHex(cInt);
+      });
+    }
+    this._placeHeroesOnSelectStage(focusIdx);
+
+    if (pulseSlotIdx >= 0 && pulseSlotIdx < this._heroSelectStage.pedestals.length) {
+      const ped = this._heroSelectStage.pedestals[pulseSlotIdx];
+      const pv = this.playerVisuals?.[pulseSlotIdx];
+      const hex = players?.[pulseSlotIdx]?.hex || '#00e5ff';
+      const cInt = new THREE.Color(hex).getHex();
+      if (pv) {
+        pv.poseMode = 'celebrate';
+        const baseY = ped.y;
+        const baseRotY = (pulseSlotIdx - 1.5) * -0.14;
+        this.spawn3DShockwave({ x: ped.x, y: baseY + 0.08, z: ped.z }, hex);
+        this.spawn3DBurst({ x: ped.x, y: baseY + 1.35, z: ped.z }, cInt, 24);
+        this.activeAnimations.push({
+          startTime: performance.now(),
+          duration: 560,
+          update: (t) => {
+            if (!this._heroSelectStage || !pv?.group) return;
+            const hop = Math.sin(t * Math.PI) * 1.15;
+            pv.group.position.y = baseY + hop;
+            pv.group.rotation.y = baseRotY + t * Math.PI * 2;
+            const stretch = 1 + Math.sin(t * Math.PI) * 0.14;
+            pv.chassis.scale.set(1 / Math.sqrt(stretch), stretch, 1 / Math.sqrt(stretch));
+          },
+          done: () => {
+            if (!pv?.group) return;
+            pv.group.position.y = baseY;
+            pv.group.rotation.y = baseRotY;
+            pv.chassis.scale.setScalar(1);
+          }
+        });
+      }
+    }
   }
 
   clearHeroTurntable3D() {
@@ -7711,7 +7883,23 @@ export class ChaosScene {
       this.cinematicFocus = null;
       const camScale = this.board?.worldScale || 1.0;
       if (this.cameraMode === 'menu') {
-        if (this._garageShowcase && now < this._garageShowcase.endTime) {
+        if (this._heroSelectStage) {
+          const hs = this._heroSelectStage;
+          const tSec = (now - hs.startTime) * 0.001;
+          hs.pedestals.forEach((ped, idx) => {
+            if (ped.holo) ped.holo.rotation.z = tSec * (idx % 2 === 0 ? 1.5 : -1.7);
+            if (ped.beam?.material) {
+              const baseOp = idx === hs.focusIdx ? 0.17 : 0.07;
+              ped.beam.material.opacity = baseOp + Math.sin(tSec * 4 + idx) * 0.03;
+            }
+          });
+          // Heroic low-angle Smash / Mario-Party 4-Pedestal framing (upper 65% of screen clear above fighter tray!)
+          const swayX = Math.sin(tSec * 0.35) * 0.55;
+          const aspect = typeof window !== 'undefined' ? window.innerWidth / Math.max(1, window.innerHeight) : 1.77;
+          const camZ = aspect < 1.35 ? 14.5 : 11.4;
+          targetLook.set(0, hs.stageY + 0.55, 0);
+          desiredCam.set(swayX, hs.stageY + 2.45, camZ);
+        } else if (this._garageShowcase && now < this._garageShowcase.endTime) {
           const gs = this._garageShowcase;
           const pv = this.playerVisuals?.[gs.playerIdx];
           const heroPos = pv ? pv.group.position : gs.pos;

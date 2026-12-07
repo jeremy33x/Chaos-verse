@@ -62,6 +62,82 @@
       </div>
     </div>
 
+    <!-- ==================== CONSOLE STAGE 1: FULL-SCREEN 3D WORLD CAROUSEL ==================== -->
+    <div id="world-stage-overlay" class="console-stage-overlay hidden">
+      <div class="stage-top-bar interactive">
+        <div class="stage-top-left">
+          <button class="stage-nav-btn" id="btn-ws-back-title">◀ TITLE</button>
+          <div class="stage-step-pill">STEP 1 / 2 · CHOOSE WORLD</div>
+        </div>
+        <div class="stage-top-right">
+          <button class="stage-nav-btn emerald hidden" id="btn-ws-resume">▶ RESUME MATCH</button>
+          <button class="stage-nav-btn cyan" id="btn-ws-qr">📱 QR</button>
+          <button class="stage-nav-btn gold" id="btn-ws-career">🏆 LVL 1</button>
+          <button class="stage-nav-btn" id="btn-ws-settings" title="Settings &amp; MXC Hosts">⚙️</button>
+        </div>
+      </div>
+
+      <button class="stage-carousel-arrow left interactive" id="btn-ws-prev" aria-label="Previous World">◀</button>
+      <button class="stage-carousel-arrow right interactive" id="btn-ws-next" aria-label="Next World">▶</button>
+
+      <div class="world-stage-dock interactive">
+        <div class="world-stage-info">
+          <div class="world-stage-kicker" id="ws-world-kicker">SUNLIT PARADISE · WORLD 1 OF 8</div>
+          <h2 class="world-stage-title" id="ws-world-title">TROPICAL LAGOON</h2>
+          <p class="world-stage-gimmick" id="ws-world-gimmick">Rising Tides open boardwalk shortcuts &amp; golden treasure islands!</p>
+        </div>
+
+        <div class="world-stage-strip" id="ws-world-strip"></div>
+
+        <div class="world-stage-controls">
+          <div class="ws-chip-group">
+            <button class="ws-chip" id="btn-ws-size" title="Cycle Board Size (LT / RT)">🗺️ Standard</button>
+            <button class="ws-chip" id="btn-ws-rounds" title="Cycle Match Rounds (Y)">⏱️ 10 Rounds</button>
+            <button class="ws-chip" id="btn-ws-mode" title="Toggle Free-For-All / 2v2 Teams (X)">⚔️ FFA</button>
+            <button class="ws-chip" id="btn-ws-ai" title="Cycle AI Difficulty">🤖 Pro AI</button>
+            <button class="ws-chip" id="btn-ws-reroll" title="Reroll Procedural Map Layout (VIEW)">🎲 Reroll</button>
+            <button class="ws-chip" id="btn-ws-mutators" title="Toggle Chaos Rule Mutators">⚡ Rules</button>
+          </div>
+          <button class="btn-primary stage-primary-cta" id="btn-ws-next-stage">SELECT HEROES ▶</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== CONSOLE STAGE 2: 4-PEDESTAL 3D HERO SELECT STAGE ==================== -->
+    <div id="hero-stage-overlay" class="console-stage-overlay hidden">
+      <div class="stage-top-bar interactive">
+        <div class="stage-top-left">
+          <button class="stage-nav-btn" id="btn-hs-back-worlds">◀ WORLDS</button>
+          <div class="stage-step-pill">STEP 2 / 2 · SELECT HEROES</div>
+          <div class="stage-summary-pill" id="hs-match-summary">Tropical Lagoon · 10R · FFA</div>
+        </div>
+        <div class="stage-top-right">
+          <button class="stage-nav-btn cyan" id="btn-hs-qr">📱 QR PHONES</button>
+          <button class="btn-primary stage-launch-cta" id="btn-hs-launch">🚀 LAUNCH MATCH!</button>
+        </div>
+      </div>
+
+      <div class="hero-stage-tray interactive" id="hs-fighter-tray"></div>
+    </div>
+
+    <!-- ==================== CHAOS MUTATORS & RULES MODAL (FROM WORLD STAGE) ==================== -->
+    <div id="mutators-modal" class="modal-backdrop interactive hidden" style="z-index: 225;">
+      <div class="modal-box" style="max-width: 480px; border-color: var(--violet);">
+        <h2 style="color: #e0aaff; margin-top: 0;">⚡ MATCH RULES &amp; MUTATORS</h2>
+        <div class="section-label">Showdown Mini-Game Frequency</div>
+        <div class="round-picker" id="ws-showdown-picker" style="margin-bottom: 12px;">
+          <button class="round-btn" data-iv="1">Every Round</button>
+          <button class="round-btn active" data-iv="2">Every 2 Rds</button>
+          <button class="round-btn" data-iv="3">Every 3 Rds</button>
+        </div>
+        <div class="section-label">Chaos Rule Mutators (Mix &amp; Match!)</div>
+        <div class="mutator-grid" id="ws-mutator-picker" style="margin-bottom: 14px;"></div>
+        <div class="modal-actions">
+          <button class="btn-primary" id="btn-close-mutators">✅ Done</button>
+        </div>
+      </div>
+    </div>
+
     <!-- ==================== LOBBY / START SCREEN ==================== -->
     <div id="lobby-screen" class="hidden">
       <div class="lobby-card interactive">

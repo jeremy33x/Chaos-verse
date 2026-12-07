@@ -314,7 +314,9 @@ function renderCareerUI() {
   profile = loadProfile();
   const title = getRankTitle(profile.level);
   const gs = computeGamerscore(profile);
-  $('btn-open-career').textContent = `🏆 LVL ${profile.level} · ${gs.earned}G`;
+  const careerTxt = `🏆 LVL ${profile.level} · ${gs.earned}G`;
+  $('btn-open-career').textContent = careerTxt;
+  if ($('btn-ws-career')) $('btn-ws-career').textContent = careerTxt;
 
   $('career-rank-title').textContent = `LVL ${profile.level} · ${title.toUpperCase()} · ${gs.earned}/${gs.total}G`;
   const xpInLevel = profile.xp % 150;
@@ -1921,8 +1923,12 @@ $('btn-guide-controls')?.addEventListener('click', () => { sfx.click(); switchGu
 
 function enterGameUI(roomCode = null, wipeLabel = null, wipeAccent = null) {
   scene.clearHeroTurntable3D?.();
+  scene.exitHeroSelectStage3D?.();
   closePauseMenu?.(true);
   $('title-screen')?.classList.add('hidden');
+  $('world-stage-overlay')?.classList.add('hidden');
+  $('hero-stage-overlay')?.classList.add('hidden');
+  $('mutators-modal')?.classList.add('hidden');
   $('lobby-screen').classList.add('hidden');
   $('career-modal').classList.add('hidden');
   $('victory-modal').classList.add('hidden');
@@ -1975,25 +1981,35 @@ function returnToLobby({ keepOnlineRoom = false, roomSnapshot = null } = {}) {
   $('victory-online-wait')?.classList.add('hidden');
   $('legend-panel').classList.add('hidden');
   $('game-hud').classList.add('hidden');
-  $('lobby-screen').classList.remove('hidden');
+  $('hero-stage-overlay')?.classList.add('hidden');
+  $('mutators-modal')?.classList.add('hidden');
+  scene.exitHeroSelectStage3D?.();
 
   if (keepOnlineRoom && (roomSnapshot || currentRoom)) {
     const snap = roomSnapshot || currentRoom;
     currentRoom = snap;
+    $('world-stage-overlay')?.classList.add('hidden');
+    $('lobby-screen').classList.remove('hidden');
     switchLobbyTab('online');
     renderOnlineRoom(snap);
     sfx.setMusicMode?.('lobby');
-  } else if (currentRoom && socket) {
-    socket.emit('room:leave');
-    clearActiveOnlineRoom();
-    currentRoom = null;
-    $('online-waiting').classList.add('hidden');
-    $('online-entry').classList.remove('hidden');
+  } else {
+    if (currentRoom && socket) {
+      socket.emit('room:leave');
+      clearActiveOnlineRoom();
+      currentRoom = null;
+      $('online-waiting').classList.add('hidden');
+      $('online-entry').classList.remove('hidden');
+    }
+    $('lobby-screen').classList.add('hidden');
+    $('world-stage-overlay')?.classList.remove('hidden');
+    sfx.setMusicMode?.('lobby');
   }
   renderCareerUI();
   renderResumeBanner();
   if (!keepOnlineRoom) {
     refreshLobbyPreview(selectedBoardId, selectedBoardSize);
+    syncWorldStageUI?.();
   }
   broadcastTvStateToPhones(engine.getSnapshot());
   updateConsolePromptBar?.();
@@ -2210,20 +2226,363 @@ function switchLobbyTab(tabName) {
 }
 
 let titleWelcomeSpoken = false;
+let focusedHeroSlot = 0;
+
+function _buildPreviewPilots() {
+  const b = scene.board || getBoard(selectedBoardId, selectedBoardSize, previewBoardSeed);
+  return localConfig.map((p, idx) => ({
+    ...p,
+    tileId: Math.min(b.tiles.length - 1, idx * Math.max(4, Math.floor(b.tiles.length / 5))),
+    hasShield: p.shape === 'sentinel',
+    auraId: idx === 0 ? profile.equippedAura : 'DEFAULT'
+  }));
+}
+
+function syncWorldStageUI() {
+  const idx = Math.max(0, BOARD_LIST.findIndex((b) => b.id === selectedBoardId));
+  const b = BOARD_LIST[idx] || BOARD_LIST[0];
+  const dock = document.querySelector('.world-stage-dock');
+  if (dock) dock.style.setProperty('--ws-accent', b.accent || '#00e5ff');
+  if ($('ws-world-kicker')) $('ws-world-kicker').textContent = `${(b.shortName || b.name).toUpperCase()} · WORLD ${idx + 1} OF ${BOARD_LIST.length}`;
+  if ($('ws-world-title')) $('ws-world-title').textContent = b.name.replace(/^[^\w]+/, '').trim() || b.name;
+  if ($('ws-world-gimmick')) $('ws-world-gimmick').textContent = b.gimmick || 'Race for Chaos Stars & survive 80 3D mini-games!';
+
+  const strip = $('ws-world-strip');
+  if (strip) {
+    strip.innerHTML = BOARD_LIST.map((item) => {
+      const active = item.id === selectedBoardId;
+      return `<button type="button" class="ws-strip-pill ${active ? 'active' : ''}" data-board-id="${item.id}" style="--pill-accent:${item.accent || '#00e5ff'}">${item.shortName || item.name}</button>`;
+    }).join('');
+    strip.querySelectorAll('.ws-strip-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.boardId === selectedBoardId) return;
+        selectedBoardId = btn.dataset.boardId;
+        rerollPreviewSeed();
+        sfx.click();
+        renderBoardPickers();
+        refreshLobbyPreview(selectedBoardId, selectedBoardSize, previewBoardSeed);
+        syncWorldStageUI();
+        broadcastTvStateToPhones(engine.getSnapshot());
+      });
+    });
+  }
+
+  const sizeLbl = BOARD_SIZES[selectedBoardSize]?.label || 'Standard';
+  if ($('btn-ws-size')) $('btn-ws-size').textContent = `🗺️ ${sizeLbl}`;
+  if ($('btn-ws-rounds')) $('btn-ws-rounds').textContent = `⏱️ ${localMaxRounds} Rounds`;
+  if ($('btn-ws-mode')) $('btn-ws-mode').textContent = localTeamMode ? '🤝 2v2 Teams' : '⚔️ FFA';
+  const aiLbl = localAiDifficulty === 'chill' ? 'Chill AI' : localAiDifficulty === 'chaos' ? 'Chaos AI' : 'Pro AI';
+  if ($('btn-ws-ai')) $('btn-ws-ai').textContent = `🤖 ${aiLbl}`;
+  const mutCount = RULE_MUTATORS.filter((m) => localMutators[m.id]).length;
+  const mutBtn = $('btn-ws-mutators');
+  if (mutBtn) {
+    mutBtn.textContent = mutCount > 0 ? `⚡ Rules (${mutCount})` : '⚡ Rules';
+    mutBtn.classList.toggle('has-muts', mutCount > 0);
+  }
+  const saved = loadSavedMatch();
+  $('btn-ws-resume')?.classList.toggle('hidden', !saved);
+}
+
+function stepWorldCarousel(dir = 1) {
+  const idx = BOARD_LIST.findIndex((b) => b.id === selectedBoardId);
+  const next = BOARD_LIST[(idx + dir + BOARD_LIST.length) % BOARD_LIST.length];
+  selectedBoardId = next.id;
+  rerollPreviewSeed();
+  sfx.click();
+  renderBoardPickers();
+  refreshLobbyPreview(selectedBoardId, selectedBoardSize, previewBoardSeed);
+  syncWorldStageUI();
+  broadcastTvStateToPhones(engine.getSnapshot());
+}
+
+function enterWorldStage() {
+  scene.exitHeroSelectStage3D?.();
+  scene.clearHeroTurntable3D?.();
+  $('title-screen')?.classList.add('hidden');
+  $('lobby-screen')?.classList.add('hidden');
+  $('hero-stage-overlay')?.classList.add('hidden');
+  $('world-stage-overlay')?.classList.remove('hidden');
+  refreshLobbyPreview(selectedBoardId, selectedBoardSize, previewBoardSeed);
+  syncWorldStageUI();
+  updateConsolePromptBar?.();
+}
+
+function renderFighterTray() {
+  const tray = $('hs-fighter-tray');
+  if (!tray) return;
+  tray.innerHTML = localConfig.map((pilot, idx) => {
+    const chassisMeta = CHASSIS_OPTIONS.find((c) => c.id === pilot.shape) || CHASSIS_OPTIONS[0];
+    const hatMeta = HAT_OPTIONS.find((h) => h.id === (pilot.hat || 'NONE')) || HAT_OPTIONS[0];
+    const teamMeta = localTeamMode ? TEAM_META[idx < 2 ? 0 : 1] : null;
+    const slotTag = teamMeta ? `${teamMeta.short} P${idx + 1}` : `P${idx + 1}`;
+    return `
+      <div class="fighter-card ${idx === focusedHeroSlot ? 'focused' : ''}" data-slot="${idx}" style="--pilot-accent:${pilot.hex || '#00e5ff'}">
+        <div class="fighter-card-head">
+          <span class="fighter-slot-tag">${slotTag}</span>
+          <input class="fighter-name-input" value="${pilot.name}" maxlength="12" data-idx="${idx}" />
+        </div>
+        <div class="fighter-meta-row">
+          <button type="button" class="fighter-paint-btn" data-paint-idx="${idx}" title="Cycle 3D Neon Paint">
+            <span class="fighter-paint-dot" style="background:${pilot.hex}; color:${pilot.hex}"></span> Paint
+          </button>
+          <button type="button" class="role-toggle ${pilot.isBot ? 'bot' : ''}" data-role-idx="${idx}">
+            ${pilot.isBot ? 'AI BOT' : 'HUMAN'}
+          </button>
+        </div>
+        <div class="console-stepper hs-hero-stepper" data-idx="${idx}" style="margin-bottom:5px;">
+          <button type="button" class="stepper-arrow" data-step="-1" aria-label="Prev Hero">◀</button>
+          <span class="stepper-val">${chassisMeta.label}</span>
+          <button type="button" class="stepper-arrow" data-step="1" aria-label="Next Hero">▶</button>
+        </div>
+        <div class="console-stepper hat-stepper hs-hat-stepper" data-idx="${idx}">
+          <button type="button" class="stepper-arrow" data-step="-1" aria-label="Prev Hat">◀</button>
+          <span class="stepper-val">${hatMeta.label}</span>
+          <button type="button" class="stepper-arrow" data-step="1" aria-label="Next Hat">▶</button>
+        </div>
+        <div class="fighter-ult-box">
+          <div class="fighter-ult-title">${pilot.ultIcon || '⚡'} ${pilot.ultName || 'ULTIMATE'}</div>
+          <div class="fighter-passive-txt">${pilot.passiveName || ''}: ${pilot.passiveDesc || ''}</div>
+        </div>
+      </div>`;
+  }).join('');
+
+  tray.querySelectorAll('.fighter-card').forEach((card) => {
+    card.addEventListener('pointerdown', () => {
+      const s = Number(card.dataset.slot);
+      if (s !== focusedHeroSlot) {
+        focusedHeroSlot = s;
+        tray.querySelectorAll('.fighter-card').forEach((c, i) => c.classList.toggle('focused', i === focusedHeroSlot));
+        scene.updateHeroSelectStage3D?.(null, -1, focusedHeroSlot);
+      }
+    });
+  });
+
+  tray.querySelectorAll('.fighter-name-input').forEach((inp) => {
+    inp.addEventListener('input', (e) => {
+      const i = Number(e.target.dataset.idx);
+      localConfig[i].name = e.target.value.toUpperCase() || PLAYER_PRESETS[i].defaultName;
+    });
+  });
+
+  tray.querySelectorAll('[data-paint-idx]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const i = Number(btn.dataset.paintIdx);
+      focusedHeroSlot = i;
+      sfx.coin();
+      const curIdx = NEON_PAINTS.findIndex((p) => p.hex.toLowerCase() === localConfig[i].hex.toLowerCase());
+      const next = NEON_PAINTS[(curIdx + 1) % NEON_PAINTS.length];
+      localConfig[i].color = next.color;
+      localConfig[i].hex = next.hex;
+      renderFighterTray();
+      renderLocalSetup();
+      scene.updateHeroSelectStage3D?.(_buildPreviewPilots(), i, i);
+    });
+  });
+
+  tray.querySelectorAll('[data-role-idx]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const i = Number(btn.dataset.roleIdx);
+      focusedHeroSlot = i;
+      sfx.click();
+      localConfig[i].isBot = !localConfig[i].isBot;
+      renderFighterTray();
+      renderLocalSetup();
+    });
+  });
+
+  tray.querySelectorAll('.hs-hero-stepper .stepper-arrow').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const i = Number(btn.closest('.hs-hero-stepper').dataset.idx);
+      const dir = Number(btn.dataset.step) || 1;
+      cycleFighterHero(i, dir);
+    });
+  });
+
+  tray.querySelectorAll('.hs-hat-stepper .stepper-arrow').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const i = Number(btn.closest('.hs-hat-stepper').dataset.idx);
+      const dir = Number(btn.dataset.step) || 1;
+      cycleFighterHat(i, dir);
+    });
+  });
+}
+
+function cycleFighterHero(i, dir = 1) {
+  focusedHeroSlot = i;
+  sfx.coin();
+  const curIdx = Math.max(0, CHASSIS_OPTIONS.findIndex((c) => c.id === localConfig[i].shape));
+  const nextChassis = CHASSIS_OPTIONS[(curIdx + dir + CHASSIS_OPTIONS.length) % CHASSIS_OPTIONS.length];
+  const chosenShape = nextChassis.id;
+  const presetMatch = PLAYER_PRESETS.find((p) => p.shape === chosenShape);
+  const template = presetMatch || nextChassis || PLAYER_PRESETS[0];
+  localConfig[i].shape = chosenShape;
+  localConfig[i].passiveName = template.passiveName || 'Retro Core';
+  localConfig[i].passiveDesc = template.passiveDesc || '';
+  localConfig[i].ultName = template.ultName || 'OVERCLOCK';
+  localConfig[i].ultIcon = template.ultIcon || '🧊';
+  localConfig[i].ultDesc = template.ultDesc || '';
+  renderFighterTray();
+  renderLocalSetup();
+  scene.updateHeroSelectStage3D?.(_buildPreviewPilots(), i, i);
+  uiCallbacks.showBanner(`${nextChassis.label} · ${localConfig[i].ultIcon} ${localConfig[i].ultName}`, localConfig[i].hex || '#00e5ff');
+}
+
+function cycleFighterHat(i, dir = 1) {
+  focusedHeroSlot = i;
+  sfx.coin();
+  const curIdx = Math.max(0, HAT_OPTIONS.findIndex((h) => h.id === (localConfig[i].hat || 'NONE')));
+  const next = HAT_OPTIONS[(curIdx + dir + HAT_OPTIONS.length) % HAT_OPTIONS.length];
+  localConfig[i].hat = next.id;
+  renderFighterTray();
+  renderLocalSetup();
+  scene.updateHeroSelectStage3D?.(_buildPreviewPilots(), i, i);
+}
+
+function enterHeroStage() {
+  sfx.click();
+  vibrateTouch(18);
+  $('title-screen')?.classList.add('hidden');
+  $('lobby-screen')?.classList.add('hidden');
+  $('world-stage-overlay')?.classList.add('hidden');
+  $('hero-stage-overlay')?.classList.remove('hidden');
+
+  const b = BOARD_LIST.find((item) => item.id === selectedBoardId) || BOARD_LIST[0];
+  const sizeLbl = BOARD_SIZES[selectedBoardSize]?.label || 'Standard';
+  if ($('hs-match-summary')) {
+    $('hs-match-summary').textContent = `${b.shortName || b.name} · ${sizeLbl} · ${localMaxRounds}R · ${localTeamMode ? '2v2' : 'FFA'}`;
+  }
+  focusedHeroSlot = 0;
+  renderFighterTray();
+  scene.enterHeroSelectStage3D?.(_buildPreviewPilots(), 0);
+  updateConsolePromptBar?.();
+}
+
+function openMutatorsModal() {
+  sfx.click();
+  const grid = $('ws-mutator-picker');
+  if (grid) {
+    grid.innerHTML = RULE_MUTATORS.map((m) => {
+      const active = Boolean(localMutators[m.id]);
+      return `
+        <button type="button" class="mutator-chip ${active ? 'active' : ''}" data-mut-id="${m.id}">
+          <div class="mutator-chip-title">${m.icon} ${m.name}</div>
+          <div class="mutator-chip-desc">${m.desc}</div>
+        </button>`;
+    }).join('');
+    grid.querySelectorAll('.mutator-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        sfx.click();
+        localMutators[btn.dataset.mutId] = !localMutators[btn.dataset.mutId];
+        renderMutatorPicker();
+        syncWorldStageUI();
+        openMutatorsModal();
+      });
+    });
+  }
+  $('ws-showdown-picker')?.querySelectorAll('.round-btn').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.iv) === localShowdownInterval);
+  });
+  $('mutators-modal')?.classList.remove('hidden');
+}
+
+// World Stage & Hero Stage Event Listeners
+$('btn-ws-back-title')?.addEventListener('click', () => {
+  sfx.click();
+  $('world-stage-overlay')?.classList.add('hidden');
+  $('title-screen')?.classList.remove('hidden');
+  updateConsolePromptBar?.();
+});
+$('btn-ws-prev')?.addEventListener('click', () => stepWorldCarousel(-1));
+$('btn-ws-next')?.addEventListener('click', () => stepWorldCarousel(1));
+$('btn-ws-size')?.addEventListener('click', () => {
+  const sizes = ['compact', 'standard', 'grand'];
+  selectedBoardSize = sizes[(sizes.indexOf(selectedBoardSize) + 1) % sizes.length];
+  $('local-size-picker')?.querySelectorAll('.round-btn').forEach((b) => b.classList.toggle('active', b.dataset.size === selectedBoardSize));
+  sfx.click();
+  renderBoardPickers();
+  refreshLobbyPreview(selectedBoardId, selectedBoardSize, previewBoardSeed);
+  syncWorldStageUI();
+});
+$('btn-ws-rounds')?.addEventListener('click', () => {
+  const rList = [5, 10, 15];
+  localMaxRounds = rList[(rList.indexOf(localMaxRounds) + 1) % rList.length];
+  $('local-round-picker')?.querySelectorAll('.round-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.rounds) === localMaxRounds));
+  sfx.click();
+  syncWorldStageUI();
+});
+$('btn-ws-mode')?.addEventListener('click', () => {
+  localTeamMode = !localTeamMode;
+  $('local-mode-picker')?.querySelectorAll('.round-btn').forEach((b) => b.classList.toggle('active', (b.dataset.team === '1') === localTeamMode));
+  sfx.click();
+  renderLocalSetup();
+  syncWorldStageUI();
+});
+$('btn-ws-ai')?.addEventListener('click', () => {
+  const levels = ['chill', 'pro', 'chaos'];
+  localAiDifficulty = levels[(levels.indexOf(localAiDifficulty) + 1) % levels.length];
+  $('local-ai-picker')?.querySelectorAll('.round-btn').forEach((b) => b.classList.toggle('active', b.dataset.ai === localAiDifficulty));
+  sfx.click();
+  syncWorldStageUI();
+});
+$('btn-ws-reroll')?.addEventListener('click', () => {
+  rerollPreviewSeed();
+  sfx.diceLand(6);
+  refreshLobbyPreview(selectedBoardId, selectedBoardSize, previewBoardSeed);
+  uiCallbacks.showBanner('🎲 NEW PROCEDURAL MAP LAYOUT!', '#00e5ff');
+});
+$('btn-ws-mutators')?.addEventListener('click', () => openMutatorsModal());
+$('btn-close-mutators')?.addEventListener('click', () => {
+  sfx.click();
+  $('mutators-modal')?.classList.add('hidden');
+});
+$('ws-showdown-picker')?.querySelectorAll('.round-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    sfx.click();
+    localShowdownInterval = Number(btn.dataset.iv) || 2;
+    $('local-showdown-picker')?.querySelectorAll('.round-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.iv) === localShowdownInterval));
+    $('ws-showdown-picker')?.querySelectorAll('.round-btn').forEach((b) => b.classList.toggle('active', Number(b.dataset.iv) === localShowdownInterval));
+  });
+});
+$('btn-ws-career')?.addEventListener('click', () => {
+  sfx.click();
+  renderCareerUI();
+  $('career-modal')?.classList.remove('hidden');
+});
+$('btn-ws-settings')?.addEventListener('click', () => openSettingsModal());
+$('btn-ws-qr')?.addEventListener('click', () => $('btn-open-qr')?.click());
+$('btn-ws-resume')?.addEventListener('click', () => $('btn-resume-match')?.click());
+$('btn-ws-next-stage')?.addEventListener('click', () => enterHeroStage());
+
+$('btn-hs-back-worlds')?.addEventListener('click', () => {
+  sfx.click();
+  enterWorldStage();
+});
+$('btn-hs-qr')?.addEventListener('click', () => $('btn-open-qr')?.click());
+$('btn-hs-launch')?.addEventListener('click', () => {
+  scene.exitHeroSelectStage3D?.();
+  $('btn-start-local')?.click();
+});
+
 function enterLobbyFromTitle(tabName = 'local', openCareer = false) {
   sfx.unlock();
   sfx.click();
   vibrateTouch(18);
+  if (!titleWelcomeSpoken) {
+    titleWelcomeSpoken = true;
+    uiCallbacks.hostSpeak('WELCOME TO CHAOS VERSE! Pick a world or jump straight into 80 3D mini-games!', 'hype', 4200, 'welcome');
+  }
+  if (tabName === 'local' && !openCareer) {
+    enterWorldStage();
+    return;
+  }
   $('title-screen')?.classList.add('hidden');
+  $('world-stage-overlay')?.classList.add('hidden');
+  $('hero-stage-overlay')?.classList.add('hidden');
   $('lobby-screen')?.classList.remove('hidden');
   switchLobbyTab(tabName);
   if (openCareer) {
     renderCareerUI();
     $('career-modal')?.classList.remove('hidden');
-  }
-  if (!titleWelcomeSpoken) {
-    titleWelcomeSpoken = true;
-    uiCallbacks.hostSpeak('WELCOME TO CHAOS VERSE! Pick a world or jump straight into 80 3D mini-games!', 'hype', 4200, 'welcome');
   }
   updateConsolePromptBar?.();
 }
@@ -3961,6 +4320,14 @@ function updateConsolePromptBar() {
     items = isXbox
       ? [[g('cp-a', 'A'), 'Local Party'], [g('cp-x', 'X'), 'Arcade'], [g('cp-y', 'Y'), 'Online']]
       : [[k('CLICK'), 'Pick Mode'], [k('M'), 'Mute']];
+  } else if (!$('world-stage-overlay')?.classList.contains('hidden')) {
+    items = isXbox
+      ? [[g('cp-key', 'LB/RB'), 'World'], [g('cp-x', 'X'), '2v2'], [g('cp-y', 'Y'), 'Rounds'], [g('cp-a', 'A'), 'Select Heroes'], [g('cp-b', 'B'), 'Title']]
+      : [[k('◀/▶'), 'World'], [k('ENTER'), 'Select Heroes'], [k('ESC'), 'Title']];
+  } else if (!$('hero-stage-overlay')?.classList.contains('hidden')) {
+    items = isXbox
+      ? [[g('cp-key', 'LB/RB'), 'Pilot'], [g('cp-key', '◀/▶'), 'Hero'], [g('cp-y', 'Y'), 'Hat'], [g('cp-x', 'X'), 'Paint'], [g('cp-a', 'A'), 'Launch!'], [g('cp-b', 'B'), 'Worlds']]
+      : [[k('◀/▶'), 'Cycle Hero'], [k('ENTER'), 'Launch Match!'], [k('ESC'), 'Worlds']];
   } else if (!$('victory-modal')?.classList.contains('hidden')) {
     items = isXbox
       ? [[g('cp-a', 'A'), 'Play Again'], [g('cp-y', 'Y'), 'Next World'], [g('cp-x', 'X'), 'Share PNG'], [g('cp-b', 'B'), 'Lobby']]
@@ -4144,6 +4511,18 @@ window.addEventListener('keydown', (e) => {
       $('qr-modal').classList.add('hidden');
       return;
     }
+    if (!$('mutators-modal')?.classList.contains('hidden')) {
+      $('mutators-modal').classList.add('hidden');
+      return;
+    }
+    if (!$('hero-stage-overlay')?.classList.contains('hidden')) {
+      $('btn-hs-back-worlds')?.click();
+      return;
+    }
+    if (!$('world-stage-overlay')?.classList.contains('hidden')) {
+      $('btn-ws-back-title')?.click();
+      return;
+    }
     if (pauseMenuOpen) {
       closePauseMenu();
       return;
@@ -4155,6 +4534,18 @@ window.addEventListener('keydown', (e) => {
   }
 
   if (pauseMenuOpen) return;
+
+  // Full-Screen World Carousel & 4-Pedestal Hero Select Keyboard Controls
+  if (!$('world-stage-overlay')?.classList.contains('hidden') && $('mutators-modal')?.classList.contains('hidden')) {
+    if (e.key === 'ArrowLeft') { e.preventDefault(); stepWorldCarousel(-1); return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepWorldCarousel(1); return; }
+    if (e.key === 'Enter') { e.preventDefault(); enterHeroStage(); return; }
+  }
+  if (!$('hero-stage-overlay')?.classList.contains('hidden')) {
+    if (e.key === 'ArrowLeft') { e.preventDefault(); cycleFighterHero(focusedHeroSlot, -1); return; }
+    if (e.key === 'ArrowRight') { e.preventDefault(); cycleFighterHero(focusedHeroSlot, 1); return; }
+    if (e.key === 'Enter') { e.preventDefault(); $('btn-hs-launch')?.click(); return; }
+  }
 
   const emotePop = $('emote-popover');
   const emotePopOpen = emotePop && !emotePop.classList.contains('hidden');
@@ -4266,6 +4657,48 @@ gamepad.onEvent((evt) => {
     if (evt.button === 'A' || evt.button === 'MENU') $('btn-title-local')?.click();
     else if (evt.button === 'X') $('btn-title-arcade')?.click();
     else if (evt.button === 'Y') $('btn-title-online')?.click();
+    return;
+  }
+
+  // Stage 1: Full-Screen 3D World Carousel Gamepad Controls!
+  if (!$('world-stage-overlay')?.classList.contains('hidden')) {
+    if (!$('mutators-modal')?.classList.contains('hidden')) {
+      if (evt.button === 'B' || evt.button === 'A') $('btn-close-mutators')?.click();
+      return;
+    }
+    if (evt.button === 'LEFT' || evt.button === 'LB') stepWorldCarousel(-1);
+    else if (evt.button === 'RIGHT' || evt.button === 'RB') stepWorldCarousel(1);
+    else if (evt.button === 'LT' || evt.button === 'RT') $('btn-ws-size')?.click();
+    else if (evt.button === 'X') $('btn-ws-mode')?.click();
+    else if (evt.button === 'Y') $('btn-ws-rounds')?.click();
+    else if (evt.button === 'VIEW') $('btn-ws-reroll')?.click();
+    else if (evt.button === 'A' || evt.button === 'MENU') enterHeroStage();
+    else if (evt.button === 'B') $('btn-ws-back-title')?.click();
+    return;
+  }
+
+  // Stage 2: Full-Screen 4-Pedestal Hero Select Stage Gamepad Controls!
+  if (!$('hero-stage-overlay')?.classList.contains('hidden')) {
+    if (evt.button === 'LB' || evt.button === 'RB') {
+      sfx.click();
+      focusedHeroSlot = (focusedHeroSlot + (evt.button === 'RB' ? 1 : 3)) % 4;
+      renderFighterTray();
+      scene.updateHeroSelectStage3D?.(null, -1, focusedHeroSlot);
+    } else if (evt.button === 'LEFT' || evt.button === 'RIGHT') {
+      cycleFighterHero(focusedHeroSlot, evt.button === 'RIGHT' ? 1 : -1);
+    } else if (evt.button === 'Y') {
+      cycleFighterHat(focusedHeroSlot, 1);
+    } else if (evt.button === 'X') {
+      const btn = document.querySelector(`[data-paint-idx="${focusedHeroSlot}"]`);
+      btn?.click();
+    } else if (evt.button === 'VIEW') {
+      const btn = document.querySelector(`[data-role-idx="${focusedHeroSlot}"]`);
+      btn?.click();
+    } else if (evt.button === 'A' || evt.button === 'MENU') {
+      $('btn-hs-launch')?.click();
+    } else if (evt.button === 'B') {
+      $('btn-hs-back-worlds')?.click();
+    }
     return;
   }
 
